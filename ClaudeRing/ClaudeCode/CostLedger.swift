@@ -204,8 +204,12 @@ enum MonthlyDigest {
                        multiple: SubscriptionValue.multiple(of: month.cost, monthlyPrice: monthlyPrice))
     }
 
-    static func text(for summary: Summary) -> (title: String, body: String) {
-        let name = summary.month.formatted(.dateTime.month(.wide))
+    /// The month is named in the calendar's time zone, where its start was
+    /// worked out; in another, its first midnight belongs to the month before.
+    static func text(for summary: Summary, calendar: Calendar = .current) -> (title: String, body: String) {
+        var monthStyle = Date.FormatStyle.dateTime.month(.wide)
+        monthStyle.timeZone = calendar.timeZone
+        let name = summary.month.formatted(monthStyle)
         let cost = summary.cost.formatted(.currency(code: "USD").precision(.fractionLength(0)))
         let tokens = summary.tokens.formatted(.number.notation(.compactName))
         var body = String(localized: "\(cost) zu API-Preisen, \(tokens) Tokens")

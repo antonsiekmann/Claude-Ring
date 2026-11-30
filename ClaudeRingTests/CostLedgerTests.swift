@@ -136,7 +136,7 @@ struct MonthlyDigestTests {
         #expect(summary.cost == 1_840)
         #expect(summary.multiple == 18.4)
         #expect(MonthlyDigest.endedMonth(in: full, monthlyPrice: 100, now: day(12, 2), calendar: berlin, defaults: store.defaults) == nil)
-        let text = MonthlyDigest.text(for: summary)
+        let text = MonthlyDigest.text(for: summary, calendar: berlin)
         #expect(text.title == "November mit Claude Code")
         #expect(text.body.contains("zu API-Preisen"))
         #expect(text.body.hasSuffix("das 18-Fache deines Abos"))

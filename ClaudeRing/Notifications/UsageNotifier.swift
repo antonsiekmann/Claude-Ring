@@ -380,7 +380,7 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
               let summary = MonthlyDigest.endedMonth(in: ledger, monthlyPrice: monthlyPrice, now: now, calendar: calendar,
                                                      defaults: defaults)
         else { return }
-        let text = MonthlyDigest.text(for: summary)
+        let text = MonthlyDigest.text(for: summary, calendar: calendar)
         post(id: MonthlyDigest.notificationID, title: text.title, body: text.body)
     }
 
