@@ -4860,6 +4860,66 @@
           }
         }
       }
+    },
+    "Kosten der Sitzung" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cost this session"
+          }
+        }
+      }
+    },
+    "Reset der Woche in" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Week resets in"
+          }
+        }
+      }
+    },
+    "API-Kosten der Sitzung %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API cost this session %@"
+          }
+        }
+      }
+    },
+    "noch %@ bis zum Reset der Woche" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "week resets in %@"
+          }
+        }
+      }
+    },
+    "„Kosten der Sitzung“ zeigt, was Claude Code seit Beginn der laufenden 5-Stunden-Sitzung auf diesem Mac zu API-Listenpreisen gekostet hätte; ohne laufende Sitzung steht dort, was übrig ist. Dafür liest die App die Protokolle von Claude Code, nur die Zähler." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Cost this session” shows what Claude Code on this Mac would have cost at API list prices since the current 5-hour session began; without a running session, it shows what is left. For this, the app reads Claude Code’s logs, only the counts."
+          }
+        }
+      }
+    },
+    "„Reset der Woche in“ zeigt die Zeit bis zum Reset des Wochenlimits, unter einem Tag in Stunden und Minuten, sonst in Tagen und Stunden. Ohne bekannten Reset steht dort, was übrig ist." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Week resets in” shows the time until the weekly limit resets, in hours and minutes under a day, otherwise in days and hours. Without a known reset, it shows what is left."
+          }
+        }
+      }
     }
   },
   "version" : "1.3"
