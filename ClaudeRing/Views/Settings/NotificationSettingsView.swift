@@ -168,13 +168,24 @@ struct NotificationSettingsView: View {
                 if settings.expensiveSessionAmount != nil {
                     BudgetAmountField(title: "Teuer ab", amount: expensiveSessionAmount)
                 }
+                Toggle("Tagesrückblick am Abend", isOn: $settings.notifiesDailyDigest)
+                if settings.notifiesDailyDigest {
+                    Picker("Uhrzeit", selection: $settings.dailyDigestHour) {
+                        ForEach(DailyDigest.hours, id: \.self) { hour in
+                            Text(DailyDigest.hourText(hour)).tag(hour)
+                        }
+                    }
+                }
                 Toggle("Wochenrückblick nach dem Reset", isOn: $settings.notifiesWeeklyDigest)
                 Toggle("Monatsrückblick am Monatsanfang", isOn: $settings.notifiesMonthlyDigest)
             } header: {
                 Text("Kosten")
             } footer: {
-                Text("Beträge zu API-Listenpreisen, nur Claude Code auf diesem Mac; dafür liest die App die Protokolle von Claude Code, nur die Zähler. Das Tagesbudget meldet sich höchstens einmal am Tag, das Wochenbudget einmal pro Woche, gezählt ab dem letzten Reset des Wochenlimits. Eine laufende Claude-Code-Sitzung meldet sich einmal, sobald sie samt Subagenten mehr als den eingestellten Betrag gekostet hat (braucht die Statusanzeige unter Claude Code); ein Klick holt ihr Terminal nach vorn, nach ihrem Ende die Statistik. Der Wochenrückblick kommt nach dem Reset des Wochenlimits, mit seinem Höchststand, den Tokens und den Kosten der Woche; der Monatsrückblick am Monatsersten, mit dem Vormonat im Vergleich zum Abo.")
-                    .foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Beträge zu API-Listenpreisen, nur Claude Code auf diesem Mac; dafür liest die App die Protokolle von Claude Code, nur die Zähler. Das Tagesbudget meldet sich höchstens einmal am Tag, das Wochenbudget einmal pro Woche, gezählt ab dem letzten Reset des Wochenlimits. Eine laufende Claude-Code-Sitzung meldet sich einmal, sobald sie samt Subagenten mehr als den eingestellten Betrag gekostet hat (braucht die Statusanzeige unter Claude Code); ein Klick holt ihr Terminal nach vorn, nach ihrem Ende die Statistik. Der Wochenrückblick kommt nach dem Reset des Wochenlimits, mit seinem Höchststand, den Tokens und den Kosten der Woche; der Monatsrückblick am Monatsersten, mit dem Vormonat im Vergleich zum Abo.")
+                    Text("Der Tagesrückblick kommt einmal am Tag ab der gewählten Uhrzeit: Kosten, Tokens und Arbeitszeit des Tages und, soweit der Verlauf es kennt, wie viel vom Wochenlimit heute genutzt wurde. Hat Claude Code bis dahin nichts getan, kommt keiner.")
+                }
+                .foregroundStyle(.secondary)
             }
             .disabled(!settings.notificationsEnabled)
 

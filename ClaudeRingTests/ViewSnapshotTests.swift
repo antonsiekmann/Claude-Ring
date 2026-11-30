@@ -256,6 +256,20 @@ struct ViewSnapshotTests {
                        name: "settings-notifications-budgets")
     }
 
+    /// The evening summary switched on, with its time and its paragraph
+    /// under the cost section.
+    @Test(.enabled(if: directory != nil))
+    func `Render the daily digest in the notification settings`() async throws {
+        let settings = AppSettings(defaults: store.defaults)
+        settings.notificationsEnabled = true
+        settings.notifiesDailyDigest = true
+        settings.dailyDigestHour = 21
+        let notifier = UsageNotifier(settings: settings, defaults: store.defaults, authorizationStatus: { .authorized })
+        await notifier.refreshAuthorization()
+        try Self.write(NotificationSettingsView(settings: settings, notifier: notifier).frame(width: 520),
+                       name: "settings-notifications-daily-digest")
+    }
+
     /// Long names and waits, a working folder and more sessions than rows.
     @Test(.enabled(if: directory != nil))
     func `Render many Claude Code sessions`() throws {

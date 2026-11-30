@@ -340,6 +340,7 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
     /// and the digests. Internal for tests.
     nonisolated static let statisticsNotificationIDs: Set<String> = [
         BudgetAlert.notificationID, WeeklyBudgetAlert.notificationID, WeeklyDigest.notificationID, MonthlyDigest.notificationID,
+        DailyDigest.notificationID,
     ]
 
     /// Call after each scan of the transcripts and with every change of the
@@ -425,6 +426,18 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
         else { return }
         let text = MonthlyDigest.text(for: summary, calendar: calendar)
         post(id: MonthlyDigest.notificationID, title: text.title, body: text.body)
+    }
+
+    /// After each scan: today's summary once, from the hour in the settings
+    /// on. Only asked while it can go out, so a pause or missing permission
+    /// keeps the day for later.
+    func checkDailyDigest(records: [TokenUsageRecord], samples: [UsageSample], now: Date = .now, calendar: Calendar = .current) {
+        guard settings.notificationsEnabled, settings.notifiesDailyDigest, !settings.notificationsArePaused(at: now), isAuthorized,
+              let summary = DailyDigest.due(hour: settings.dailyDigestHour, records: records, samples: samples, now: now,
+                                            calendar: calendar, defaults: defaults)
+        else { return }
+        let text = DailyDigest.text(for: summary)
+        post(id: DailyDigest.notificationID, title: text.title, body: text.body)
     }
 
     /// Once that version or a newer one runs, its announcement goes from the
