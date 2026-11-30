@@ -27,11 +27,18 @@ struct ModelPricing: Equatable, Sendable {
 /// API list prices of the Claude models, to show what Claude Code's tokens
 /// would have cost on the API.
 ///
-/// The numbers are those on platform.claude.com/docs/en/about-claude/pricing
-/// as of 30 November 2026, the same as in Claude Code's own model catalog.
+/// The numbers are those on the pricing page (`pageURL`) on the day of
+/// `pricesAsOf`, the same as in Claude Code's own model catalog.
 /// A model not listed here is priced like the newest model of its family and
 /// marked as an estimate.
 enum APIPricing {
+    /// The day all prices below were taken from the pricing page, in the
+    /// Gregorian calendar. Change it together with them: the statistics and
+    /// the popover tell it, so nobody takes old prices for current ones.
+    static let pricesAsOf = DateComponents(year: 2026, month: 11, day: 30)
+    /// Anthropic's pricing page, which always has the current prices.
+    static let pageURL = URL(string: "https://platform.claude.com/docs/en/about-claude/pricing")
+
     /// $10 per 1,000 web searches.
     static let webSearch = 0.01
     /// US-only inference (`inference_geo: "us"`) costs 1.1 times as much.
@@ -148,5 +155,25 @@ enum APIPricing {
         let family = parts[familyIndex].prefix(1).uppercased() + parts[familyIndex].dropFirst()
         let version = (parts[..<familyIndex] + parts[(familyIndex + 1)...]).filter { $0.allSatisfy(\.isNumber) }
         return version.isEmpty ? family : "\(family) \(version.joined(separator: "."))"
+    }
+}
+
+// MARK: - Date of the prices
+
+extension APIPricing {
+    /// "Listenpreise vom 30. November 2026": which prices the amounts are at,
+    /// for the statistics and the popover's tooltip.
+    static func pricesAsOfNote(_ day: DateComponents = pricesAsOf, locale: Locale = .autoupdatingCurrent) -> String {
+        String(localized: "Listenpreise vom \(pricesAsOfText(day, locale: locale))")
+    }
+
+    /// The day in the long date style of the locale and its calendar:
+    /// "30. November 2026", "November 30, 2026". Taken as midnight UTC and
+    /// written out in UTC, so no time zone turns it into the day before.
+    static func pricesAsOfText(_ day: DateComponents = pricesAsOf, locale: Locale = .autoupdatingCurrent) -> String {
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = .gmt
+        guard let date = gregorian.date(from: day) else { return "" }
+        return date.formatted(Date.FormatStyle(date: .long, time: .omitted, locale: locale, calendar: locale.calendar, timeZone: .gmt))
     }
 }

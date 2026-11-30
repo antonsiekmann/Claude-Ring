@@ -5280,6 +5280,36 @@
           }
         }
       }
+    },
+    "Listenpreise vom %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "List prices as of %@"
+          }
+        }
+      }
+    },
+    "Preise ansehen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View Prices"
+          }
+        }
+      }
+    },
+    "Die aktuellen API-Preise auf der Website von Anthropic öffnen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open the current API prices on Anthropic’s website"
+          }
+        }
+      }
     }
   },
   "version" : "1.3"

@@ -425,6 +425,7 @@ struct TokenUsageCard: View {
     var monthlyPrice: Double?
     /// Today's most expensive projects, for today's tooltip.
     var todayProjects: [UsageShare] = []
+    @Environment(\.locale) private var locale
 
     /// A few names keep the tooltip short; the statistics list them all.
     static let projectLimit = 3
@@ -473,6 +474,8 @@ struct TokenUsageCard: View {
             }
             .font(.caption)
             .foregroundStyle(.secondary)
+            // The prices are built into the app and get older with it.
+            .help(APIPricing.pricesAsOfNote(locale: locale))
         }
         .card()
     }
