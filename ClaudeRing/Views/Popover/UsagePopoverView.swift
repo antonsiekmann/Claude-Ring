@@ -491,9 +491,14 @@ struct TokenUsageCard: View {
     }
 
     /// The tooltip: tokens by kind and the cost per model; for the month
-    /// also how it compares with the subscription, for today the most
-    /// expensive projects.
-    static func details(_ window: TokenUsageWindow, monthlyPrice: Double? = nil, todayProjects: [UsageShare] = []) -> String {
+    /// also how it compares with the subscription and, from its third day,
+    /// what it comes to at the pace so far; for today the most expensive
+    /// projects. `now` and `calendar` should match those the month's window
+    /// was worked out with.
+    static func details(
+        _ window: TokenUsageWindow, monthlyPrice: Double? = nil, todayProjects: [UsageShare] = [], now: Date = .now,
+        calendar: Calendar = .current
+    ) -> String {
         let totals = window.totals
         let counts = totals.counts
         let tokens = { (value: Int) in value.formatted(.number.notation(.compactName)) }
@@ -511,11 +516,29 @@ struct TokenUsageCard: View {
                 lines.append(String(localized: "\(multiple.formatted(.percent.precision(.fractionLength(0)))) deines Abos (\(price) im Monat)"))
             }
         }
+        if window.id == .month, let projected = MonthProjection.cost(soFar: totals.cost, now: now, calendar: calendar) {
+            lines.append(projectionLine(projected, monthlyPrice: monthlyPrice))
+        }
         if window.id == .today, !todayProjects.isEmpty {
             lines.append(String(localized: "Teuerste Projekte heute:"))
             lines += todayProjects.map { "\($0.name): \($0.cost.formatted(.currency(code: "USD")))" }
         }
         return lines.joined(separator: "\n")
+    }
+
+    /// "Hochgerechnet auf den Monat: etwa 1.900 $", next to the subscription
+    /// like the line about the month so far when its price is known.
+    private static func projectionLine(_ projected: Double, monthlyPrice: Double?) -> String {
+        let amount = MonthProjection.formatted(projected)
+        guard let multiple = SubscriptionValue.multiple(of: projected, monthlyPrice: monthlyPrice) else {
+            return String(localized: "Hochgerechnet auf den Monat: etwa \(amount)")
+        }
+        if multiple >= 1 {
+            let factor = multiple.formatted(.number.precision(.fractionLength(multiple < 3 ? 1 : 0)))
+            return String(localized: "Hochgerechnet auf den Monat: etwa \(amount), das \(factor)-Fache deines Abos")
+        }
+        let percent = multiple.formatted(.percent.precision(.fractionLength(0)))
+        return String(localized: "Hochgerechnet auf den Monat: etwa \(amount), \(percent) deines Abos")
     }
 }
 

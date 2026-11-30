@@ -9,15 +9,25 @@ struct PeriodRow: View {
     let isCurrent: Bool
     /// The highest cost of the periods shown, where the bar is full.
     let highest: Double
+    /// The running month's total at the pace so far, shown below its name;
+    /// nil for every other row.
+    var projection: Double?
 
     var body: some View {
         GridRow {
-            HStack(spacing: 6) {
-                name
-                if isCurrent {
-                    PeriodTag(text: "bisher")
-                } else if !period.isComplete {
-                    PeriodTag(text: "unvollständig")
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(spacing: 6) {
+                    name
+                    if isCurrent {
+                        PeriodTag(text: "bisher")
+                    } else if !period.isComplete {
+                        PeriodTag(text: "unvollständig")
+                    }
+                }
+                if let projection {
+                    Text("Hochgerechnet: etwa \(projection, format: MonthProjection.style)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
