@@ -4391,6 +4391,46 @@
         }
       }
     },
+    "Arbeitszeit" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Working time"
+          }
+        }
+      }
+    },
+    "pro Arbeitstag" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "per working day"
+          }
+        }
+      }
+    },
+    "pro Arbeitsstunde" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "per working hour"
+          }
+        }
+      }
+    },
+    "Die Zeit zwischen den Antworten derselben Sitzung, ihre Subagenten eingeschlossen. Pausen über %lld Minuten zählen nicht, gleichzeitige Sitzungen zählen jede für sich. Der Schnitt gilt für die Tage, an denen Claude Code gearbeitet hat." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The time between the answers of the same session, its subagents included. Pauses of more than %lld minutes don’t count, and sessions running at the same time each count on their own. The average covers the days Claude Code worked."
+          }
+        }
+      }
+    },
     "Stunde" : {
       "localizations" : {
         "en" : {

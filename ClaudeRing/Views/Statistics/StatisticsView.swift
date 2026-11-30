@@ -83,6 +83,11 @@ struct StatisticsContent: View {
                 let chart = DailyCostChart(statistics: statistics)
                 DailyCostSection(statistics: statistics, chart: chart, initialSelection: selectedDay, grouping: grouping)
 
+                let workingTime = WorkingTime(records: tokenUsage.records, statistics: statistics)
+                if !workingTime.isEmpty {
+                    WorkingTimeSection(workingTime: workingTime, initialSelection: selectedDay)
+                }
+
                 SubscriptionSection(settings: settings, monitor: monitor, apiValue: statistics.cost)
 
                 if let ledger, !ledger.days.isEmpty {

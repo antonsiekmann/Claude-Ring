@@ -364,6 +364,26 @@ struct ViewSnapshotTests {
             .frame(width: StatisticsView.minimumSize.width), name: "statistics-sessions")
     }
 
+    /// The working time alone, two by two at the window's minimum width and
+    /// in one row with the busiest day under the pointer, then in the window
+    /// below the daily cost.
+    @Test(.enabled(if: directory != nil))
+    func `Render the working time of the statistics`() throws {
+        let records = Self.workingTimeRecords()
+        let workingTime = WorkingTime(records: records, statistics: TokenStatistics(records: records))
+        try Self.write(WorkingTimeSection(workingTime: workingTime).padding(20)
+            .frame(width: StatisticsView.minimumSize.width), name: "statistics-working-time-narrow")
+        let busiest = workingTime.daily.max { $0.seconds < $1.seconds }?.start
+        try Self.write(WorkingTimeSection(workingTime: workingTime, initialSelection: busiest).padding(20)
+            .frame(width: 720), name: "statistics-working-time")
+
+        let settings = AppSettings(defaults: store.defaults)
+        let tokens = TokenUsageStore(directory: FileManager.default.temporaryDirectory.appending(path: "statistics-\(UUID())"))
+        tokens.showPreview(records: records)
+        try Self.write(StatisticsContent(tokenUsage: tokens, settings: settings, monitor: UsageMonitor(settings: settings))
+            .padding(20).frame(width: 720), name: "statistics-working-time-window")
+    }
+
     /// The note about a disturbance at Anthropic, and the settings for it and
     /// for finished Claude Code turns.
     @Test(.enabled(if: directory != nil))
@@ -640,6 +660,51 @@ struct ViewSnapshotTests {
                     cost: cost, isEstimate: model.id == "claude-sonnet-9", sessionID: "\(offset)-\(project)",
                     projectKey: "-Users-me-\(project)", cwd: "/Users/me/\(project)", isSidechain: index == 3
                 ))
+            }
+        }
+        return records
+    }
+
+    /// Four weeks of work in bursts of answers a minute or two apart, two to
+    /// four bursts on a weekday and a weekend only now and then. A session
+    /// comes back after a pause, and now and then a subagent answers beside
+    /// the main conversation. Built step by step for the CI's compiler.
+    private static func workingTimeRecords(now: Date = .now) -> [TokenUsageRecord] {
+        let calendar = Calendar.current
+        let today: Date = calendar.startOfDay(for: now)
+        let projects: [String] = ["claude-ring", "shop-app"]
+        var records: [TokenUsageRecord] = []
+        for offset in 0..<30 {
+            guard let day: Date = calendar.date(byAdding: .day, value: -offset, to: today) else { continue }
+            let weekday: Int = calendar.component(.weekday, from: day)
+            let isWeekend: Bool = weekday == 1 || weekday == 7
+            if isWeekend && offset % 4 != 0 { continue }
+            let bursts: Int = isWeekend ? 1 : 2 + offset % 3
+            for burst in 0..<bursts {
+                let project: String = projects[burst % 2]
+                let session: String = "\(offset)-\(project)"
+                let start: Date = day.addingTimeInterval(Double(9 * 3_600 + burst * 6_300))
+                let length: Double = Double(25 + (offset * 17 + burst * 31) % 80) * 60
+                var time: Double = 0
+                var step: Int = 0
+                while time <= length {
+                    let date: Date = start.addingTimeInterval(time)
+                    records.append(TokenUsageRecord(
+                        date: date, model: "claude-opus-5-5",
+                        counts: TokenCounts(input: 600, output: 3_000, cacheWrite5m: 9_000, cacheRead: 250_000),
+                        cost: 0.8, sessionID: session, projectKey: "-Users-me-\(project)", cwd: "/Users/me/\(project)"
+                    ))
+                    if step % 9 == 4 {
+                        records.append(TokenUsageRecord(
+                            date: date.addingTimeInterval(40), model: "claude-haiku-5-5",
+                            counts: TokenCounts(input: 300, output: 1_200, cacheRead: 60_000),
+                            cost: 0.04, sessionID: session, projectKey: "-Users-me-\(project)", cwd: "/Users/me/\(project)",
+                            isSidechain: true
+                        ))
+                    }
+                    time += Double(50 + (step * 37) % 120)
+                    step += 1
+                }
             }
         }
         return records
