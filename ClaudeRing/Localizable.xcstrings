@@ -4031,6 +4031,156 @@
         }
       }
     },
+    "Claude-Status abfragen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Get Claude Status"
+          }
+        }
+      }
+    },
+    "Ob die Statusseite von Anthropic eine Störung bei Claude meldet, mit dem neuesten Vorfall. Ist die letzte Abfrage von Claude Ring älter als eine Minute, fragt die Aktion status.claude.com selbst ab, ohne Daten über dich." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Whether Anthropic’s status page reports a problem with Claude, with the newest incident. If Claude Ring’s last check is more than a minute old, the action asks status.claude.com itself, without sending anything about you."
+          }
+        }
+      }
+    },
+    "Normal" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Operational"
+          }
+        }
+      }
+    },
+    "Wartungsarbeiten" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maintenance"
+          }
+        }
+      }
+    },
+    "Teilweise Störung" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Partially degraded"
+          }
+        }
+      }
+    },
+    "Teilweiser Ausfall" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Partial outage"
+          }
+        }
+      }
+    },
+    "Größerer Ausfall" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Major outage"
+          }
+        }
+      }
+    },
+    "Claude: alles normal" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude: all systems operational"
+          }
+        }
+      }
+    },
+    "Bei Claude läuft alles normal" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude is running normally"
+          }
+        }
+      }
+    },
+    "Dazu ein weiterer Vorfall" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus one more incident"
+          }
+        }
+      }
+    },
+    "Dazu %lld weitere Vorfälle" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus %lld more incidents"
+          }
+        }
+      }
+    },
+    "Zustand" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "State"
+          }
+        }
+      }
+    },
+    "Überschrift" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Headline"
+          }
+        }
+      }
+    },
+    "Vorfälle" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Incidents"
+          }
+        }
+      }
+    },
+    "Die Statusseite von Anthropic ist gerade nicht erreichbar." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anthropic’s status page can’t be reached right now."
+          }
+        }
+      }
+    },
     "Verlauf der Limits" : {
       "localizations" : {
         "en" : {

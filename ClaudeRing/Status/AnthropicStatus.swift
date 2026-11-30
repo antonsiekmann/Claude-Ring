@@ -179,6 +179,9 @@ struct AnthropicStatusClient: Sendable {
     /// status.anthropic.com redirects here.
     static let summaryURL = URL(string: "https://status.claude.com/api/v2/summary.json")!
     static let shared = AnthropicStatusClient()
+    /// For a request someone waits for, such as the Shortcuts action: fails
+    /// right away without a connection instead of waiting for one.
+    static let onDemand = AnthropicStatusClient(session: AnthropicStatusClient.makeSession(waitsForConnectivity: false))
 
     private let session: URLSession
 
@@ -188,13 +191,13 @@ struct AnthropicStatusClient: Sendable {
 
     /// Ephemeral, without cache or cookies, and quick to give up: the status
     /// is extra information, and the next check comes in ten minutes. After
-    /// waking up, a request waits a little for the network.
-    static func makeSession() -> URLSession {
+    /// waking up, a regular check waits a little for the network.
+    static func makeSession(waitsForConnectivity: Bool = true) -> URLSession {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
         configuration.urlCache = nil
         configuration.httpCookieStorage = nil
-        configuration.waitsForConnectivity = true
+        configuration.waitsForConnectivity = waitsForConnectivity
         configuration.timeoutIntervalForRequest = 10
         configuration.timeoutIntervalForResource = 30
         return URLSession(configuration: configuration)
@@ -238,7 +241,8 @@ final class AnthropicStatusStore {
     @ObservationIgnored private var isFetching = false
     @ObservationIgnored private var pollingTask: Task<Void, Never>?
     @ObservationIgnored private var lastAttempt: Date?
-    @ObservationIgnored private var lastSuccess: Date?
+    /// When the page last answered: the time of `status` while there is one.
+    @ObservationIgnored private(set) var lastSuccess: Date?
     /// Nil until the first answer after starting.
     @ObservationIgnored private var knownIncidents: Set<String>?
     /// The incidents of the last answer, to notice those that ended. Failed
@@ -247,9 +251,10 @@ final class AnthropicStatusStore {
     @ObservationIgnored private let logger = Logger(subsystem: "eu.siekmann.ClaudeRing", category: "status")
 
     /// Opening the popover checks again when the last check is older.
-    static let minimumGap: TimeInterval = 60
+    /// Nonisolated for the Shortcuts action, which follows the same rules.
+    nonisolated static let minimumGap: TimeInterval = 60
     /// An answer this old goes once newer checks fail, so no outdated note stays.
-    static let maximumAge: TimeInterval = 30 * 60
+    nonisolated static let maximumAge: TimeInterval = 30 * 60
 
     init(
         fetch: @escaping @Sendable () async throws -> AnthropicStatus = { try await AnthropicStatusClient.shared.fetch() },

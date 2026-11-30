@@ -208,7 +208,8 @@ final class AppSettings {
 
     // MARK: Claude status
     /// Asks Anthropic's public status page and shows incidents in the
-    /// popover. Off asks nothing at all.
+    /// popover. Off asks nothing on its own; only the Shortcuts action
+    /// still asks when someone runs it.
     var checksAnthropicStatus: Bool {
         didSet { defaults.set(checksAnthropicStatus, forKey: Key.checksAnthropicStatus) }
     }
