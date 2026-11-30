@@ -3291,16 +3291,6 @@
         }
       }
     },
-    "Kommt, wenn eine Sitzung im Terminal fertig ist, nachdem sie mindestens so lange gearbeitet hat, mit Projektordner und Dauer. Nach einem Abbruch mit Esc kommt keine. Ein Klick holt das Terminal nach vorn." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Arrives when a session in the terminal is done after working at least this long, with its project folder and duration. None comes after you stop it with Esc. Clicking it brings the terminal to the front."
-          }
-        }
-      }
-    },
     "Claude Code ist fertig" : {
       "localizations" : {
         "en" : {
@@ -4457,6 +4447,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The most expensive sessions, subagents included."
+          }
+        }
+      }
+    },
+    "Kommt, wenn eine Sitzung im Terminal fertig ist, nachdem sie mindestens so lange gearbeitet hat, mit Projektordner und Dauer; nicht, solange ihr Terminal vorn ist, und nicht nach einem Abbruch mit Esc. Ein Klick holt das Terminal nach vorn. Braucht die Statusanzeige unter Claude Code." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrives when a session in the terminal is done after working at least this long, with its project folder and duration; not while its terminal is in front, and not after you stop it with Esc. Clicking it brings the terminal to the front. Needs the status display under Claude Code."
           }
         }
       }

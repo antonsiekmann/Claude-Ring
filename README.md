@@ -198,6 +198,9 @@ Anfragen kostet das nicht. Nach einem Kontowechsel beginnt der Verlauf neu.
   App das Tempo mit einer Ausgleichsgeraden und rechnet vom aktuellen Stand aus, wann 100 % erreicht
   wären. Pausen zählen mit ihrer Dauer, Werte aus der Zeit vor einem Reset gar nicht. Gezeigt wird sie
   ab zwei Werten, die mindestens zehn Minuten auseinanderliegen, und nur, solange die Nutzung steigt.
+  Fürs Wochenlimit braucht sie einen Tag mit Nacht: Werte über 24 Stunden, sonst zählt der Verbrauch
+  vor dem ersten Wert als gleichmäßig verteilt seit dem Reset. Am ersten Tag einer Woche gibt es keine
+  Vorhersage; ein arbeitsreicher Morgen sagt nichts über sieben Tage.
 - **Mitteilung:** Unter **Einstellungen ▸ Mitteilungen ▸ Vorhersage** (standardmäßig aus) kommt etwa
   30 Minuten vor dem erwarteten Zeitpunkt „Sitzungslimit voraussichtlich um 16:40 erreicht“, höchstens
   einmal pro Sitzung und nur, wenn das vor dem Reset liegt. Die App prüft bei jedem neuen Stand, die
@@ -205,8 +208,9 @@ Anfragen kostet das nicht. Nach einem Kontowechsel beginnt der Verlauf neu.
   eigenen Schalter: „Wochenlimit voraussichtlich morgen um 14:00 erreicht“ kommt bis zu einen Tag
   vorher, einmal pro Woche und ebenfalls nur, wenn das vor dem Reset liegt.
 - **Diagramm:** Der Verlauf erscheint auch als Diagramm, die Sitzung der letzten 24 Stunden und die
-  Woche der letzten 7 Tage, Resets als gestrichelte Linien. Lücken entstehen, solange der Mac schläft
-  oder die App nicht läuft. Es steht im Statistikfenster.
+  Woche der letzten 7 Tage, Resets als gestrichelte Linien. Zeiten ohne Abruf (Mac im Ruhezustand,
+  App beendet) überbrückt das Diagramm mit einer geraden Linie; nur ein Reset unterbricht sie. Es steht
+  im Statistikfenster.
 
 ### Statistik
 

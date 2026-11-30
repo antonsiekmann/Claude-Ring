@@ -11,6 +11,9 @@ enum UsageForecast: Equatable, Sendable {
     /// The samples must span at least this long; a few minutes of usage
     /// say nothing about the pace.
     static let minimumSpan: TimeInterval = 10 * 60
+    /// For the week the readings must cover a day, with its night: a working
+    /// morning says nothing about the pace over seven days.
+    static let weeklyMinimumSpan: TimeInterval = 24 * 3_600
 
     /// How long the windows the history keeps last. Their start is the
     /// reset time minus this.
@@ -39,11 +42,23 @@ enum UsageForecast: Equatable, Sendable {
         }
         // Usage only grows within a window. Less means it started over, as
         // after an early reset or a change of plan; what came before is void.
-        if let drop = points.indices.dropFirst().last(where: { points[$0].used < points[$0 - 1].used - 1 }) {
+        let drop = points.indices.dropFirst().last(where: { points[$0].used < points[$0 - 1].used - 1 })
+        if let drop {
             points.removeFirst(drop)
         }
+        let isWeekly = window.id == "weekly"
+        let minimumSpan = isWeekly ? Self.weeklyMinimumSpan : Self.minimumSpan
+        // Usage is 0 when a window starts. Readings of less than a day, as
+        // after a weekend asleep or right after an update, would stretch a
+        // few busy hours over the week; then what was used before the first
+        // reading counts as spread evenly since the start. On the first day
+        // of a week that still leaves too little to tell.
+        if isWeekly, drop == nil, let first = points.first, let last = points.last,
+           last.date.timeIntervalSince(first.date) < minimumSpan, first.date > start {
+            points.insert(Point(date: start, used: 0), at: 0)
+        }
         guard let first = points.first, let last = points.last,
-              last.date.timeIntervalSince(first.date) >= Self.minimumSpan,
+              last.date.timeIntervalSince(first.date) >= minimumSpan,
               let slope = Self.slope(of: points), slope > 0
         else { return nil }
 

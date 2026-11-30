@@ -104,6 +104,9 @@ struct ViewSnapshotTests {
                   counts: .init(input: 5_000, output: 3_100_000, cacheWrite5m: 9_000_000, cacheWrite1h: 1_000_000, cacheRead: 410_000_000), cost: 199.80),
         ])
         try Self.write(UsagePopoverView(monitor: monitor, settings: settings, sessions: sessions, updater: updater, openSettings: {}, tokenUsage: tokens), name: "popover-full")
+        let smallScreen = PopoverLayout()
+        smallScreen.maxHeight = 560
+        try Self.write(UsagePopoverView(monitor: monitor, settings: settings, sessions: sessions, updater: updater, openSettings: {}, tokenUsage: tokens, layout: smallScreen), name: "popover-small-screen")
         let askingLogin = LaunchAtLogin(
             readStatus: { .notRegistered }, register: {}, unregister: {}, isAvailable: true,
             defaults: TestDefaults().defaults, build: "1.2.6 (31)", previousVersion: AppVersion("1.2.5"),

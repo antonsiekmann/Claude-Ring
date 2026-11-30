@@ -80,7 +80,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         sessions.onRateLimited = { monitor.refreshUnlessBackingOff() }
         observeHookStatus()
         uninstaller.stopApp = { [weak self] in self?.stopEverything() }
-        hotKey.onPress = { [weak self] in self?.statusItemController?.togglePopover() }
+        hotKey.onPress = { [weak self] in self?.statusItemController?.togglePopover(fromKeyboard: true) }
         observeHotKeySetting()
 
         let showsWelcome = WelcomePolicy.shouldShow(

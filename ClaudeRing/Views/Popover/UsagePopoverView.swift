@@ -17,6 +17,8 @@ struct UsagePopoverView: View {
     var tokenUsage: TokenUsageStore?
     var launchAtLogin: LaunchAtLogin?
     var anthropicStatus: AnthropicStatusStore?
+    /// How tall the popover may get; nil leaves it at its content.
+    var layout: PopoverLayout?
 
     /// Cards inside derive their corner radius from this shape, so they stay
     /// concentric with the popover.
@@ -33,6 +35,27 @@ struct UsagePopoverView: View {
         VStack(alignment: .leading, spacing: 12) {
             PopoverHeader(planName: monitor.planName)
 
+            // On a small screen the cards scroll; header and footer stay.
+            ScrollView {
+                cards
+            }
+            .scrollBounceBehavior(.basedOnSize)
+
+            PopoverFooter(
+                lastUpdated: monitor.lastUpdated,
+                isRefreshing: monitor.isRefreshing,
+                refresh: { monitor.refreshNow() },
+                openSettings: openSettings
+            )
+        }
+        .padding(Self.padding)
+        .frame(width: 340)
+        .frame(maxHeight: layout?.maxHeight)
+        .containerShape(.rect(cornerRadius: Self.containerRadius))
+    }
+
+    private var cards: some View {
+        VStack(alignment: .leading, spacing: 12) {
             if let snapshot = monitor.snapshot {
                 if let session = snapshot.session {
                     SessionHero(info: session, thresholds: settings.thresholds, history: monitor.history)
@@ -96,18 +119,15 @@ struct UsagePopoverView: View {
             if let release = updater.availableRelease, updater.showsBanner {
                 UpdateBanner(release: release, updater: updater)
             }
-
-            PopoverFooter(
-                lastUpdated: monitor.lastUpdated,
-                isRefreshing: monitor.isRefreshing,
-                refresh: { monitor.refreshNow() },
-                openSettings: openSettings
-            )
         }
-        .padding(Self.padding)
-        .frame(width: 340)
-        .containerShape(.rect(cornerRadius: Self.containerRadius))
     }
+}
+
+/// How tall the popover may get: the screen below the menu bar. The status
+/// item sets it before the popover opens, as that can be another screen.
+@MainActor @Observable
+final class PopoverLayout {
+    var maxHeight: CGFloat?
 }
 
 // MARK: - Header

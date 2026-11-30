@@ -174,7 +174,10 @@ account switch the history starts over.
 - **Forecast:** from the values of the current window (reset minus 5 hours or 7 days), the app
   estimates the pace with a least-squares line and works out from the current value when 100% would be
   reached. Pauses count with their length, values from before a reset not at all. It shows once there
-  are two values at least ten minutes apart, and only while usage grows.
+  are two values at least ten minutes apart, and only while usage grows. For the weekly limit it needs
+  a day with its night: values over 24 hours, or else what was used before the first value counts as
+  spread evenly since the reset. On the first day of a week there is no forecast; a busy morning says
+  nothing about seven days.
 - **Notification:** under **Settings ▸ Notifications ▸ Forecast** (off by default), “Session limit
   expected at 4:40 PM” comes about 30 minutes before the expected time, at most once per session and
   only when that is before the reset. The app checks with every new value, so it may come up to one
@@ -182,8 +185,8 @@ account switch the history starts over.
   expected to be reached tomorrow at 2:00 PM” comes up to a day ahead, once a week and likewise only
   when that is before the reset.
 - **Chart:** the history also shows as a chart, the session over the last 24 hours and the week over
-  the last 7 days, with resets as dashed lines. Gaps appear while the Mac sleeps or the app isn't
-  running. It is part of the statistics window.
+  the last 7 days, with resets as dashed lines. Times without readings (Mac asleep, app not running)
+  are bridged by a straight line; only a reset breaks it. It is part of the statistics window.
 
 ### Statistics
 

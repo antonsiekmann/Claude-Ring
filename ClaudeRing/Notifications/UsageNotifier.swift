@@ -251,8 +251,14 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
+    /// Whether the app a session runs in is the active one; tests decide
+    /// themselves. Internal for tests.
+    @ObservationIgnored var isInFront: @MainActor (ClaudeSession) -> Bool = { HostApp.of($0)?.isActive == true }
+
     private func announceDone(_ finished: DoneAlertTracker.Finished, ending: TurnEnding) {
         guard settings.notificationsEnabled, settings.notifiesWhenDone else { return }
+        // Whoever looks at the terminal sees that it's done.
+        guard !isInFront(finished.session) else { return }
         guard isAuthorized else {
             recheckAuthorization { [weak self] in self?.announceDone(finished, ending: ending) }
             return

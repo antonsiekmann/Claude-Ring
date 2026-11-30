@@ -182,13 +182,13 @@ struct WeeklyForecastAlertTests {
                       scopedWeekly: [], breakdown: [], planName: nil)
     }
 
-    /// A week at 80 % that grew for twelve hours at a pace that reaches the
-    /// limit `hours` after `date`.
+    /// A week at 80 % that grew for a day at a pace that reaches the limit
+    /// `hours` after `date`. A day of readings, so the forecast goes by them.
     private func history(reachingLimitIn hours: Double, resetsAt: Date, at date: Date? = nil) -> UsageHistory {
         let date = date ?? now
         let history = UsageHistory(defaults: nil)
         let pace = 20 / hours
-        history.record(weekly(80 - pace * 12, resetsAt: resetsAt), at: date.addingTimeInterval(-12 * 3_600))
+        history.record(weekly(80 - pace * 24, resetsAt: resetsAt), at: date.addingTimeInterval(-24 * 3_600))
         history.record(weekly(80, resetsAt: resetsAt), at: date)
         return history
     }

@@ -109,6 +109,40 @@ struct UsageForecastTests {
         #expect(UsageForecast(window: current, samples: weekly(perDay: 8), now: now) == .lastsUntilReset)
     }
 
+    /// Weekly readings, hours relative to now.
+    private func weekly(_ readings: [(hours: Double, used: Double)], resetsAt: Date) -> [UsageSample] {
+        readings.map {
+            UsageSample(date: now.addingTimeInterval($0.hours * 3_600), session: nil,
+                        weekly: .init(usedPercent: $0.used, resetsAt: resetsAt))
+        }
+    }
+
+    @Test func `Counts a short stretch of the week from its start`() {
+        // The week started two days ago, while the Mac slept.
+        let reset = now.addingTimeInterval(5 * 86_400)
+
+        // Half an hour of work after the weekend: the week easily lasts.
+        #expect(UsageForecast(window: window(1, resetsAt: reset, id: "weekly"),
+                              samples: weekly([(-0.5, 0), (0, 1)], resetsAt: reset), now: now) == .lastsUntilReset)
+
+        // Right after an update: 40 % in two days runs out in about three more, not tomorrow.
+        let forecast = UsageForecast(window: window(41, resetsAt: reset, id: "weekly"),
+                                     samples: weekly([(-0.5, 40), (0, 41)], resetsAt: reset), now: now)
+        guard case .runsOut(let date)? = forecast else {
+            Issue.record("Expected a time, got \(String(describing: forecast))")
+            return
+        }
+        #expect(date > now.addingTimeInterval(2 * 86_400) && date < now.addingTimeInterval(4 * 86_400))
+    }
+
+    @Test func `Gives no weekly forecast on the first day of a week`() {
+        // The week started two hours ago, and a busy start would run it out tonight.
+        let reset = now.addingTimeInterval(7 * 86_400 - 2 * 3_600)
+
+        #expect(UsageForecast(window: window(4, resetsAt: reset, id: "weekly"),
+                              samples: weekly([(-1.5, 0), (0, 4)], resetsAt: reset), now: now) == nil)
+    }
+
     @Test func `Gives no forecast without a reset ahead, for a used-up window or another limit`() {
         let samples = session([(-60, 10), (-30, 25), (0, 40)])
 

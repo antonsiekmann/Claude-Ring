@@ -24,8 +24,9 @@ Release-Job ab.
   eingeschlossen, und wie voll ihr Kontext ist; ab 80 % in Orange, dann komprimiert Claude Code bald.
   Ein Klick auf eine Sitzung holt ihr Terminal oder ihren Editor nach vorn.
 - Neue Mitteilung „Claude Code ist fertig“, wenn eine Sitzung nach mindestens einer Minute Arbeit
-  fertig ist (einstellbar von 30 Sekunden bis 5 Minuten), mit Projektordner und Arbeitszeit. Beendet
-  das Nutzungslimit oder ein API-Fehler die Arbeit, sagt die Mitteilung das.
+  fertig ist (einstellbar von 30 Sekunden bis 5 Minuten), mit Projektordner und Arbeitszeit; nicht,
+  solange ihr Terminal vorn ist. Beendet das Nutzungslimit oder ein API-Fehler die Arbeit, sagt die
+  Mitteilung das. Bei eingeschalteten Mitteilungen ist sie standardmäßig an.
 - Claude-Status: Meldet die Statusseite von Anthropic eine Störung, zeigt das Popover einen ruhigen
   Hinweis mit dem neuesten Vorfall und einem Link; auf Wunsch kommt eine Mitteilung pro neuer
   Störung. Abschaltbar unter Einstellungen ▸ Mitteilungen ▸ Claude-Status.
@@ -57,6 +58,8 @@ Release-Job ab.
 - Ein 403 von einem VPN, Proxy oder einer Firewall heißt jetzt so („Die Abfrage wurde abgewiesen“)
   statt „Anthropic drosselt die Abfragen“; die App wartet weiter wie bei einer Drosselung.
 - „Wert“ unter Einstellungen ▸ Menüleiste ist ein Aufklappmenü wie Stil und Limit.
+- Einstellungen und Popover passen auf kleine Bildschirme: Was nicht passt, scrollt; Kopf und Knöpfe
+  des Popovers bleiben stehen.
 
 ### Behoben
 

@@ -44,7 +44,7 @@ struct SettingsWindowTests {
         for index in [1, 2, 3, 4, 0, 4, 1, 2, 3, 0] {
             tabs.selectedTabViewItemIndex = index
             spin(0.35) // the animation takes 0.2 s
-            let expected = try #require(tabs.tabViewItems[index].viewController).preferredContentSize.height
+            let expected = fitted(try #require(tabs.tabViewItems[index].viewController).preferredContentSize.height, in: window)
             let actual = window.contentRect(forFrameRect: window.frame).height
             #expect(abs(actual - expected) < 1, "Tab \(index): window \(actual), tab \(expected)")
         }
@@ -65,8 +65,65 @@ struct SettingsWindowTests {
         }
         spin(0.4)
 
-        let expected = try #require(tabs.tabViewItems[2].viewController).preferredContentSize.height
+        let expected = fitted(try #require(tabs.tabViewItems[2].viewController).preferredContentSize.height, in: window)
         #expect(abs(window.contentRect(forFrameRect: window.frame).height - expected) < 1)
+    }
+
+    /// A tab taller than the screen allows: the window stays on the screen,
+    /// and the tab scrolls inside it.
+    @Test func `Keeps a tall tab on a small screen and lets it scroll`() throws {
+        let controller = makeController()
+        let window = try #require(controller.window)
+        let tabs = try #require(window.contentViewController as? SettingsTabViewController)
+        let screen = NSRect(x: 0, y: 0, width: 1_470, height: 640)
+        tabs.visibleFrame = { screen }
+        window.alphaValue = 0
+        window.orderFrontRegardless()
+        defer { window.orderOut(nil) }
+
+        tabs.selectedTabViewItemIndex = SettingsWindowController.Tab.notifications.rawValue
+        spin(0.4)
+
+        let content = window.contentRect(forFrameRect: window.frame)
+        let chrome = window.frame.height - content.height
+        let tab = try #require(tabs.tabViewItems[3].viewController)
+        // The tab reports only what fits, so the window can't be pushed taller.
+        #expect(abs(tab.preferredContentSize.height - content.height) < 1)
+        #expect(abs(content.height - SettingsTabViewController.maximumContentHeight(chrome: chrome, visible: screen)) < 1)
+        #expect(window.frame.minY >= screen.minY && window.frame.maxY <= screen.maxY)
+        let scrollView = try #require(Self.firstScrollView(in: tab.view))
+        let documentHeight = try #require(scrollView.documentView).frame.height
+        #expect(documentHeight > scrollView.contentView.bounds.height + 50, "The form doesn't scroll")
+    }
+
+    @Test func `Moves a window up that would reach below the screen`() {
+        let screen = NSRect(x: 0, y: 0, width: 1_470, height: 900)
+        let low = NSRect(x: 100, y: 100, width: 520, height: 300)
+
+        let rect = SettingsTabViewController.contentRect(for: NSSize(width: 520, height: 700), current: low, chrome: 52, visible: screen)
+
+        #expect(rect.height == 700)
+        #expect(rect.minY == SettingsTabViewController.screenMargin)
+        #expect(rect.maxY + 52 <= screen.maxY)
+    }
+
+    /// The height the window gets for a tab: all of it, or what the screen allows.
+    private func fitted(_ height: CGFloat, in window: NSWindow) -> CGFloat {
+        guard let visible = (window.screen ?? NSScreen.main)?.visibleFrame else { return height }
+        let chrome = window.frame.height - window.contentRect(forFrameRect: window.frame).height
+        return min(height, SettingsTabViewController.maximumContentHeight(chrome: chrome, visible: visible))
+    }
+
+    private static func firstScrollView(in view: NSView) -> NSScrollView? {
+        if let scrollView = view as? NSScrollView, scrollView.documentView != nil {
+            return scrollView
+        }
+        for subview in view.subviews {
+            if let found = firstScrollView(in: subview) {
+                return found
+            }
+        }
+        return nil
     }
 
     @Test func `Shows every tab in the toolbar and marks the selected one`() throws {

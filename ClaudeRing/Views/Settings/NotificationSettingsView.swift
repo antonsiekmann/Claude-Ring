@@ -112,7 +112,7 @@ struct NotificationSettingsView: View {
                 }
                 .disabled(!settings.notifiesWhenDone)
             } footer: {
-                Text("Kommt, wenn eine Sitzung im Terminal fertig ist, nachdem sie mindestens so lange gearbeitet hat, mit Projektordner und Dauer. Nach einem Abbruch mit Esc kommt keine. Ein Klick holt das Terminal nach vorn.")
+                Text("Kommt, wenn eine Sitzung im Terminal fertig ist, nachdem sie mindestens so lange gearbeitet hat, mit Projektordner und Dauer; nicht, solange ihr Terminal vorn ist, und nicht nach einem Abbruch mit Esc. Ein Klick holt das Terminal nach vorn. Braucht die Statusanzeige unter Claude Code.")
                     .foregroundStyle(.secondary)
             }
             .disabled(!settings.notificationsEnabled)

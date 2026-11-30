@@ -30,7 +30,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         // which pulled the window back to their height after each switch.
         let tabController = SettingsTabViewController()
         func addTab(_ view: some View, title: String, symbol: String) {
-            let host = NSHostingController(rootView: view.frame(width: 520))
+            let host = NSHostingController(rootView: SettingsTabContent(layout: tabController.layout, content: view))
             host.sizingOptions = .preferredContentSize
             host.title = title
             let item = NSTabViewItem(viewController: host)
@@ -82,6 +82,11 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         NSApp.activate()
     }
 
+    /// On another screen another height fits.
+    func windowDidChangeScreen(_ notification: Notification) {
+        tabController.fitWindow(animated: false)
+    }
+
     func windowWillClose(_ notification: Notification) {
         AppActivation.windowWillClose(window)
     }
@@ -97,9 +102,50 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
 /// controller only swaps the content, without its own transition and toolbar;
 /// the window animates once per switch to the height the new tab reports in
 /// place, and the new tab fades in during that animation.
+/// How tall a settings tab may get: what fits on the screen below the
+/// window's title bar and toolbar. A taller form scrolls.
+@MainActor @Observable
+final class SettingsLayout {
+    var maxHeight: CGFloat?
+}
+
+/// A settings tab at the window's width and at most the height that fits.
+private struct SettingsTabContent<Content: View>: View {
+    let layout: SettingsLayout
+    let content: Content
+
+    var body: some View {
+        content
+            .frame(width: 520)
+            .frame(maxHeight: layout.maxHeight)
+    }
+}
+
 @MainActor
 final class SettingsTabViewController: NSTabViewController {
     private static let animationDuration: TimeInterval = 0.2
+
+    /// The tallest tab that fits on `visible` below a title bar and toolbar
+    /// `chrome` high. Internal for tests.
+    nonisolated static func maximumContentHeight(chrome: CGFloat, visible: NSRect) -> CGFloat {
+        visible.height - chrome - 2 * screenMargin
+    }
+
+    /// Where the content of a tab of `size` goes: the top edge stays, unless
+    /// the window would then reach below the screen; then it moves up. At
+    /// most as tall as the screen allows. Internal for tests.
+    nonisolated static func contentRect(for size: NSSize, current: NSRect, chrome: CGFloat, visible: NSRect?) -> NSRect {
+        guard let visible else {
+            return NSRect(x: current.minX, y: current.maxY - size.height, width: size.width, height: size.height)
+        }
+        let height = min(size.height, maximumContentHeight(chrome: chrome, visible: visible))
+        var top = min(current.maxY, visible.maxY - chrome)
+        let lowest = visible.minY + screenMargin
+        if top - height < lowest {
+            top = min(lowest + height, visible.maxY - chrome)
+        }
+        return NSRect(x: current.minX, y: top - height, width: size.width, height: height)
+    }
 
     override init(nibName: NSNib.Name?, bundle: Bundle?) {
         super.init(nibName: nibName, bundle: bundle)
@@ -150,20 +196,39 @@ final class SettingsTabViewController: NSTabViewController {
         fitWindow(animated: animates)
     }
 
+    /// Room kept free above and below a window that a tab makes as tall as the screen.
+    nonisolated static let screenMargin: CGFloat = 20
+
+    /// The screen area the window has to fit in; tests set a small one.
+    var visibleFrame: () -> NSRect? = { nil }
+    /// How tall the tabs may report themselves.
+    let layout = SettingsLayout()
+
     /// Resizes the window to the selected tab, keeping its top edge in place.
+    /// A tab taller than the screen allows scrolls inside the window.
     func fitWindow(animated: Bool) {
         guard let window = view.window, tabViewItems.indices.contains(selectedTabViewItemIndex),
               let content = tabViewItems[selectedTabViewItemIndex].viewController
         else { return }
+        let current = window.contentRect(forFrameRect: window.frame)
+        let chrome = window.frame.height - current.height
+        let visible = visibleFrame() ?? (window.screen ?? NSScreen.main)?.visibleFrame
+        // The tab view controller holds the window at the size a tab reports,
+        // so the tabs report at most what fits; a change comes back here
+        // through preferredContentSizeDidChange.
+        let maxHeight = visible.map { Self.maximumContentHeight(chrome: chrome, visible: $0) }
+        if layout.maxHeight != maxHeight {
+            layout.maxHeight = maxHeight
+        }
         content.view.layoutSubtreeIfNeeded()
         let size = content.preferredContentSize
         guard size.width > 0, size.height > 0 else { return }
 
-        let current = window.contentRect(forFrameRect: window.frame)
-        guard abs(current.height - size.height) > 0.5 || abs(current.width - size.width) > 0.5 else { return }
-        let target = window.frameRect(forContentRect: NSRect(
-            x: current.minX, y: current.maxY - size.height, width: size.width, height: size.height
-        ))
+        let rect = Self.contentRect(for: size, current: current, chrome: chrome, visible: visible)
+        guard abs(current.height - rect.height) > 0.5 || abs(current.width - rect.width) > 0.5
+            || abs(current.minY - rect.minY) > 0.5
+        else { return }
+        let target = window.frameRect(forContentRect: rect)
         guard animated else {
             window.setFrame(target, display: true)
             return

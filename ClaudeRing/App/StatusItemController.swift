@@ -91,11 +91,16 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
             sessions: sessions,
             updater: updater,
             openSettings: { [weak self] in self?.openSettingsFromPopover() },
-            closePopover: { [weak self] in self?.popover.performClose(nil) },
+            // A session row brought its terminal forward, which keeps the focus.
+            closePopover: { [weak self] in
+                self?.previousApp = nil
+                self?.popover.performClose(nil)
+            },
             installer: installer,
             tokenUsage: tokenUsage,
             launchAtLogin: launchAtLogin,
-            anthropicStatus: anthropicStatus
+            anthropicStatus: anthropicStatus,
+            layout: popoverLayout
         ))
         hostingController.sizingOptions = .preferredContentSize
         popover.contentViewController = hostingController
@@ -228,9 +233,20 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         }
     }
 
+    /// How tall the popover may get on the screen it opens on.
+    private let popoverLayout = PopoverLayout()
+    /// Room for the popover's arrow and some space below the menu bar and
+    /// above the bottom of the screen.
+    private static let popoverScreenMargin: CGFloat = 32
+    /// The app that was active before the popover opened, to give the focus
+    /// back when the popover closes by keyboard.
+    private var previousApp: NSRunningApplication?
+    private var closesByKeyboard = false
+
     /// For a click on the icon and for the global shortcut.
-    func togglePopover() {
+    func togglePopover(fromKeyboard: Bool = false) {
         if popover.isShown {
+            closesByKeyboard = fromKeyboard
             popover.performClose(nil)
             return
         }
@@ -246,6 +262,11 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         monitor.refreshIfStale()
         tokenUsage?.refreshIfStale()
         anthropicStatus?.refreshIfStale()
+        if let screen = button.window?.screen ?? NSScreen.main {
+            popoverLayout.maxHeight = screen.visibleFrame.height - Self.popoverScreenMargin
+        }
+        let frontmost = NSWorkspace.shared.frontmostApplication
+        previousApp = frontmost == .current ? nil : frontmost
         // An accessory app must be active, or clicks outside won't close the popover.
         NSApp.activate()
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
@@ -261,9 +282,30 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
             && NSScreen.screens.contains { $0.frame.contains(window.frame) }
     }
 
+    func popoverWillClose(_ notification: Notification) {
+        // Esc, or a shortcut such as ⌘, in the popover.
+        if NSApp.currentEvent?.type == .keyDown {
+            closesByKeyboard = true
+        }
+    }
+
     func popoverDidClose(_ notification: Notification) {
         popoverClosedAt = .now
         statusItem.button?.highlight(false)
+        let previous = previousApp
+        let byKeyboard = closesByKeyboard
+        previousApp = nil
+        closesByKeyboard = false
+        // A click elsewhere already moved the focus. After the keyboard it
+        // goes back to where it was, unless the popover opened a window,
+        // which shows by the next turn of the run loop.
+        guard byKeyboard, let previous else { return }
+        DispatchQueue.main.async {
+            guard NSApp.isActive, !previous.isTerminated,
+                  !NSApp.windows.contains(where: { $0.isVisible && $0.styleMask.contains(.titled) })
+            else { return }
+            HostApp.activate(previous)
+        }
     }
 
     /// Opens the statistics window; set by the app delegate.

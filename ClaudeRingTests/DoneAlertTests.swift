@@ -146,7 +146,7 @@ struct DoneNotificationTests {
     private let log = NotificationLog()
 
     private func makeNotifier(
-        _ settings: AppSettings, ending: TurnEnding? = .finished, delay: Duration = .zero
+        _ settings: AppSettings, ending: TurnEnding? = .finished, delay: Duration = .zero, inFront: Bool = false
     ) async -> UsageNotifier {
         let log = log
         let notifier = UsageNotifier(
@@ -155,6 +155,7 @@ struct DoneNotificationTests {
             deliver: { log.deliver($0) }
         )
         notifier.turnEnding = { _ in ending }
+        notifier.isInFront = { _ in inFront }
         notifier.withdrawDelivered = { log.withdraw($0) }
         notifier.doneDelay = delay
         await notifier.refreshAuthorization()
@@ -206,6 +207,15 @@ struct DoneNotificationTests {
         try await waitUntil { !log.delivered.isEmpty }
 
         #expect(log.delivered.map(\.content.title) == ["Claude Code hat das Nutzungslimit erreicht"])
+    }
+
+    @Test func `Stays quiet while the session's terminal is in front`() async throws {
+        let notifier = await makeNotifier(enabledSettings(), inFront: true)
+
+        runTurn(notifier, seconds: 300)
+        try await Task.sleep(for: .milliseconds(100))
+
+        #expect(log.delivered.isEmpty)
     }
 
     @Test func `Stays quiet after an interruption`() async throws {
