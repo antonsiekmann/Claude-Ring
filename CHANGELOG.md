@@ -23,7 +23,14 @@ Release-Job ab.
 - Kurzbefehle: „Claude-Status abfragen“ sagt, ob status.claude.com eine Störung bei Claude meldet, mit
   dem neuesten Vorfall.
 - Einstellungen ▸ Allgemein: „Gesammelte Daten löschen …“ löscht nach einer Rückfrage den Verlauf der
-  Limits und die Tagessummen; Einstellungen und die Protokolle von Claude Code bleiben.
+  Limits und die Tagessummen; gesammelt wird danach ab dem nächsten Tag. Einstellungen und die
+  Protokolle von Claude Code bleiben.
+- Popover: Die Karte „Claude Code“ nennt das Modell jeder Sitzung, wenn Platz ist, sonst im Tooltip.
+- Ein Rechtsklick auf eine Sitzung, im Popover und in der Statistik, zeigt ihr Protokoll im Finder.
+- Mitteilungen ▸ Kosten: „Wochenbudget überwachen“ meldet sich einmal pro Woche, wenn die Kosten seit dem
+  Reset des Wochenlimits den Betrag übersteigen; die Token-Karte zeigt es wie das Tagesbudget.
+- Statistik: Unter „Kosten pro Tag“ steht, von wann die eingebauten Listenpreise sind, mit einem Link zur
+  Preisseite von Anthropic.
 
 ### Behoben
 

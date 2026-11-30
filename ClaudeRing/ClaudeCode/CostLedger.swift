@@ -48,8 +48,14 @@ final class CostLedger {
 
     private struct Stored: Codable {
         var timeZone: String?
+        /// When the person deleted the collected days: only later ones count.
+        var collectingSince: Date?
         var days: [String: Day]
     }
+
+    /// After "Gesammelte Daten löschen", days are collected again from the
+    /// day after; the transcripts would otherwise bring back 30 days at once.
+    @ObservationIgnored private var collectingSince: Date?
 
     init(fileURL: URL?) {
         self.fileURL = fileURL
@@ -57,6 +63,7 @@ final class CostLedger {
            let stored = try? JSONDecoder().decode(Stored.self, from: data) {
             days = stored.days
             timeZone = stored.timeZone
+            collectingSince = stored.collectingSince
         }
     }
 
@@ -68,7 +75,10 @@ final class CostLedger {
         from records: some Sequence<TokenUsageRecord>, coveredSince start: Date? = nil, now: Date = .now,
         calendar: Calendar = .current
     ) {
-        let start = start ?? now.addingTimeInterval(-Self.coverage)
+        var start = start ?? now.addingTimeInterval(-Self.coverage)
+        if let collectingSince, collectingSince > start {
+            start = collectingSince
+        }
         guard let firstFullDay = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: start)) else { return }
         var sums: [String: Day] = [:]
         var day = calendar.startOfDay(for: firstFullDay)
@@ -166,18 +176,15 @@ final class CostLedger {
         days.keys.min().flatMap { Self.date(for: $0, calendar: calendar) }
     }
 
-    /// Forgets every day and deletes the file, nothing else in its folder:
-    /// the hook script lives there too. The next scan starts over with the
-    /// days Claude Code's transcripts still cover, in the time zone of then.
-    func removeAll() {
+    /// Forgets every day; the file then only keeps when that was, nothing
+    /// else in its folder changes (the hook script lives there too). Later
+    /// scans collect the days from the next one on, not the 30 days Claude
+    /// Code's transcripts would still bring back.
+    func removeAll(now: Date = .now) {
         days = [:]
         timeZone = nil
-        guard let fileURL, FileManager.default.fileExists(atPath: fileURL.path) else { return }
-        do {
-            try FileManager.default.removeItem(at: fileURL)
-        } catch {
-            logger.error("Could not delete the daily costs: \(error.localizedDescription, privacy: .public)")
-        }
+        collectingSince = now
+        save()
     }
 
     nonisolated static func key(for date: Date, calendar: Calendar) -> String {
@@ -195,7 +202,8 @@ final class CostLedger {
         guard let fileURL else { return }
         do {
             try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try JSONEncoder().encode(Stored(timeZone: timeZone, days: days)).write(to: fileURL, options: .atomic)
+            try JSONEncoder().encode(Stored(timeZone: timeZone, collectingSince: collectingSince, days: days))
+                .write(to: fileURL, options: .atomic)
         } catch {
             logger.error("Could not save the daily costs: \(error.localizedDescription, privacy: .public)")
         }
@@ -265,16 +273,26 @@ enum MonthsCSV {
     /// Months are named like `2026-11` in the calendar's time zone, where
     /// their starts were worked out. `complete` is true only for a month that
     /// is over and known from its first day on: the running month still grows.
+    /// ISO year and month where the calendar's months are the Gregorian
+    /// ones, also for the Japanese, Buddhist and ROC calendars, whose years
+    /// would read as 0008 or 2569; the calendar's own year and month for the
+    /// others, whose months don't line up with Gregorian ones.
+    static func label(for start: Date, calendar: Calendar) -> String {
+        switch calendar.identifier {
+        case .gregorian, .iso8601, .buddhist, .japanese, .republicOfChina:
+            start.formatted(Date.ISO8601FormatStyle(timeZone: calendar.timeZone).year().month())
+        default:
+            String(CostLedger.key(for: start, calendar: calendar).prefix(7))
+        }
+    }
+
     static func make(_ months: [CostLedger.Month], now: Date, calendar: Calendar) -> String {
         // Without a month to compare with, no month claims to be complete.
         let thisMonth = calendar.dateInterval(of: .month, for: now)?.start ?? .distantPast
         var lines = [header.joined(separator: ",")]
         for month in months.sorted(by: { $0.start < $1.start }) {
             let fields = [
-                // The calendar's own year and month, like the card: in a
-                // non-Gregorian calendar, ISO labels would not match its months.
-                String(CostLedger.key(for: month.start, calendar: calendar).prefix(7)), TokenUsageCSV.decimal(month.cost),
-                String(month.tokens),
+                label(for: month.start, calendar: calendar), TokenUsageCSV.decimal(month.cost), String(month.tokens),
                 String(month.isComplete && month.start < thisMonth),
             ]
             lines.append(fields.map(TokenUsageCSV.escape).joined(separator: ","))

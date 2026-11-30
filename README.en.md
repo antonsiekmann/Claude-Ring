@@ -71,8 +71,9 @@ Applications. Open it again any time via **right-click ▸ Setup…** or **Setti
 - **Context nearly full:** shortly before Claude Code compacts a session's conversation on its own, a
   notification comes once: from 90% with a context window of 1 million tokens, from 72% with 200,000.
   After a compaction it can come again. Can be turned off under Notifications ▸ Claude Code.
-- **Daily budget and weekly summary:** optionally, Claude Ring tells you once a day when Claude Code
-  used more than an amount you set at API prices, and after the weekly limit resets it sums up the
+- **Budgets and summaries:** optionally, Claude Ring tells you once a day when Claude Code used more
+  than an amount you set at API prices, and once a week when the cost since the weekly limit's last
+  reset passes a weekly budget of its own; after the weekly limit resets it sums up the
   week: the weekly limit's peak, the week's tokens and cost. At the start of a month an optional
   monthly summary compares the month before at API prices with the subscription, when Claude Ring
   knows every day of it; during a pause it waits up to a week. Under Notifications ▸ Cost, off by
@@ -83,8 +84,9 @@ Applications. Open it again any time via **right-click ▸ Setup…** or **Setti
 - **Popover (click):** a large ring for the session with a reset countdown, cards for the weekly limits,
   weekly usage by area, Claude Code's token usage with its value at API prices, and the running Claude
   Code sessions. Next to each session stands what it would have cost at API prices so far and how full
-  its context is, in orange when it will be compacted soon. Clicking a session brings its terminal or
-  editor to the front.
+  its context is, in orange when it will be compacted soon; before the cost stands the model of its
+  latest answer when the project name leaves room. Clicking a session brings its terminal or editor to
+  the front, right-clicking shows its transcript in Finder.
   In the popover, ⌘R refreshes, ⌘, opens the settings and Esc closes it; the buttons' tooltips name the
   shortcuts. The first button in the footer opens the statistics. Dragged away from the menu bar, the
   popover stays open as a small window above the others; it closes with its close button, a click on
@@ -144,7 +146,8 @@ cost on the API: for the current session (the same 5-hour window as the ring), t
 (up to the weekly reset), the calendar month so far and the last 30 days; the month's tooltip compares
 it with the subscription, today's names the day's three most expensive projects. A row's tooltip lists input, output, cache writes and
 cache reads, and the cost per model. Below it stands the pace: what the last hour cost. With a daily
-budget (Notifications ▸ Cost), a bar shows how much of it today used, orange from 80% and red from 100%.
+or weekly budget (Notifications ▸ Cost), a bar each shows how much of it today or this week used,
+orange from 80% and red from 100%.
 
 **Per session:** the “Claude Code” card shows what each running session would have cost so far,
 subagents included, and below it how full its context is: the tokens of the latest request of its main
@@ -217,7 +220,9 @@ as the “Token usage” card, and it can be resized.
 - **Cost per day:** bars stacked by model, with the 30-day total, today and the tokens above them. The
   four most expensive models get a color each, the others show in gray as “Other”. Resting the pointer
   on a day lists its models with their amounts. The “Model | Project” switch splits the bars by project
-  instead, with the four most expensive projects in color.
+  instead, with the four most expensive projects in color. Below it stands when the built-in list
+  prices are from, such as “List prices as of November 30, 2026”; “View Prices” opens Anthropic's
+  current pricing page.
 - **Your subscription’s value:** for example “30 days at API prices: $1,840 – 9 times your
   subscription”. You enter the monthly price in US dollars in the window. Without one, the list price
   of Pro ($20), Max 5x ($100) or Max 20x ($200) applies; for other plans the comparison appears once
@@ -241,7 +246,8 @@ as the “Token usage” card, and it can be resized.
   extra, and the balance of both.
 - **Sessions:** how many there were in the 30 days, what one cost on average, the share of the cost
   that fell on subagents, and the five most expensive with project, period, model, tokens and cost.
-  Subagents count for the session that started them.
+  Subagents count for the session that started them. Right-clicking shows a session's transcript in
+  Finder (`~/.claude/projects/<project>/<session ID>.jsonl`) without opening it.
 - **When Claude Code works:** a heat map of the cost by weekday and hour in local time; the stronger
   the cell, the more.
 - **Limits' history:** the chart from the section “History and forecast”, and below it how often the
@@ -353,8 +359,9 @@ instead.
 
 **Settings ▸ General ▸ Delete Collected Data…** deletes, after asking, what Claude Ring collects over
 time: the limits' history (for the forecast, the chart and the weekly summary) and the daily totals
-behind weeks and months in `~/Library/Application Support/ClaudeRing/daily-costs.json`. Settings,
-hooks, the sign-in and Claude Code's transcripts stay as they are.
+behind weeks and months in `~/Library/Application Support/ClaudeRing/daily-costs.json`. Collecting
+starts again with the next day, not once more from the last 30 days of transcripts. Settings, hooks,
+the sign-in and Claude Code's transcripts stay as they are.
 
 ## Remove completely
 

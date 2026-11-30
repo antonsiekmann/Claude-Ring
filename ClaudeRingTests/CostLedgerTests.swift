@@ -116,7 +116,6 @@ struct CostLedgerTests {
         #expect(ledger.days.isEmpty)
         #expect(ledger.months(now: day(11, 3), calendar: berlin).isEmpty)
         #expect(ledger.coveredSinceDate(calendar: berlin) == nil)
-        #expect(!FileManager.default.fileExists(atPath: file.path))
         #expect(FileManager.default.fileExists(atPath: script.path))
         #expect(CostLedger(fileURL: file).days.isEmpty)
         // Again, without a file: nothing to do.
@@ -124,18 +123,25 @@ struct CostLedgerTests {
         #expect(ledger.days.isEmpty)
     }
 
-    @Test func `Starts over after forgetting`() {
+    @Test func `Collects only the days after forgetting`() {
         let file = folder.url.appending(path: "daily-costs.json")
         let ledger = CostLedger(fileURL: file)
         ledger.update(from: [record(day(11, 2), cost: 8)], coveredSince: day(11, 1), now: day(11, 3), calendar: berlin)
-        ledger.removeAll()
+        ledger.removeAll(now: day(11, 3, hour: 12))
 
-        // Less than before: the forgotten value no longer counts as the day's highest.
-        ledger.update(from: [record(day(11, 2), cost: 3)], coveredSince: day(11, 1), now: day(11, 3, hour: 13), calendar: berlin)
+        // The transcripts still hold 2 and 3 Nov, but the days were deleted on 3 Nov.
+        let again = [record(day(11, 2), cost: 3), record(day(11, 3, hour: 14), cost: 1)]
+        ledger.update(from: again, coveredSince: day(11, 1), now: day(11, 3, hour: 15), calendar: berlin)
+        #expect(ledger.days.isEmpty)
 
-        #expect(ledger.days == ["2026-11-02": .init(cost: 3, tokens: 1_000), "2026-11-03": .init(cost: 0, tokens: 0)])
-        #expect(ledger.months(now: day(11, 3, hour: 13), calendar: berlin).map(\.cost) == [3])
+        // From the next day on, days count again, also after a relaunch.
+        ledger.update(from: again + [record(day(11, 4), cost: 2)], coveredSince: day(11, 1), now: day(11, 4, hour: 15),
+                      calendar: berlin)
+        #expect(ledger.days == ["2026-11-04": .init(cost: 2, tokens: 1_000)])
         #expect(CostLedger(fileURL: file).days == ledger.days)
+        let relaunched = CostLedger(fileURL: file)
+        relaunched.update(from: again, coveredSince: day(11, 1), now: day(11, 4, hour: 16), calendar: berlin)
+        #expect(relaunched.days["2026-11-02"] == nil)
     }
 
     @Test func `Counts the days anew after a change of time zone`() {

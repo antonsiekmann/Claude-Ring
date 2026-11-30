@@ -77,8 +77,9 @@ Willkommensfenster benutzt hat, bekommt es nach dem Update nicht zu sehen.
 - **Kontext fast voll:** Kurz bevor Claude Code die Unterhaltung einer Sitzung von selbst komprimiert,
   kommt einmal eine Mitteilung: bei einem Kontextfenster von 1 Mio. Tokens ab 90 %, bei 200.000 ab 72 %.
   Nach dem Komprimieren kann sie wieder kommen. Abschaltbar unter Mitteilungen ▸ Claude Code.
-- **Tagesbudget und Wochenrückblick:** Auf Wunsch meldet sich Claude Ring einmal am Tag, wenn Claude
-  Code mehr als einen eingestellten Betrag zu API-Preisen verbraucht hat, und nach dem Reset des
+- **Budgets und Rückblicke:** Auf Wunsch meldet sich Claude Ring einmal am Tag, wenn Claude Code mehr
+  als einen eingestellten Betrag zu API-Preisen verbraucht hat, und einmal pro Woche, wenn die Kosten
+  seit dem letzten Reset des Wochenlimits ein eigenes Wochenbudget übersteigen; nach dem Reset des
   Wochenlimits mit einem Rückblick: Höchststand des Wochenlimits, Tokens und Kosten der Woche. Zu
   Monatsbeginn kommt auf Wunsch ein Monatsrückblick: der Vormonat zu API-Preisen im Vergleich zum Abo,
   wenn Claude Ring jeden seiner Tage kennt; während einer Pause wartet er bis zu einer Woche. Unter
@@ -91,8 +92,9 @@ Willkommensfenster benutzt hat, bekommt es nach dem Update nicht zu sehen.
   von Claude Code mit seinem Wert zu API-Preisen und die laufenden Claude-Code-Sitzungen mit
   Projektordner und Zustand. Sitzungen, die Claude Code im Hintergrund ausführt (Agentenübersicht,
   `claude --bg`), tragen den Hinweis „Hintergrund“. Neben jeder Sitzung steht, was sie bisher zu
-  API-Preisen gekostet hätte und wie voll ihr Kontext ist, in Orange, wenn er bald komprimiert wird. Ein Klick auf eine
-  Sitzung holt ihr Terminal oder ihren Editor nach vorn. Im Popover aktualisiert ⌘R, ⌘, öffnet die
+  API-Preisen gekostet hätte, davor das Modell ihrer letzten Antwort, wenn der Projektname Platz dafür
+  lässt, und wie voll ihr Kontext ist, in Orange, wenn er bald komprimiert wird. Ein Klick auf eine
+  Sitzung holt ihr Terminal oder ihren Editor nach vorn, ein Rechtsklick zeigt ihr Protokoll im Finder. Im Popover aktualisiert ⌘R, ⌘, öffnet die
   Einstellungen und Esc schließt es; die Tooltips der Knöpfe nennen die Kürzel. Der erste Knopf der
   Fußleiste öffnet die Statistik. Von der Menüleiste weggezogen, bleibt das Popover als kleines Fenster
   über den anderen offen; es schließt mit seinem Schließknopf, einem Klick aufs Symbol oder dem
@@ -129,7 +131,7 @@ Willkommensfenster benutzt hat, bekommt es nach dem Update nicht zu sehen.
 | Allgemein | Bei der Anmeldung öffnen, Willkommensfenster, Tastenkürzel zum Öffnen (aus, ⌃⌥⌘C, ⌃⌥⌘U oder ⌃⌥⌘ Leertaste), Abrufintervall (1 bis 10 Min., Standard 5 Min.), Updates, gesammelte Daten löschen, vollständig entfernen |
 | Menüleiste | Stil (Ring und Zahl, zwei Balken, nur Zahlen), Limit, Wert (übrig, genutzt, Kosten heute, Kosten der Sitzung, Reset in, Reset der Woche in), Farben, Statuspunkt, Live-Vorschau |
 | Popover | Abschnitte ein- und ausblenden |
-| Mitteilungen | Warn- und kritische Schwelle (färben auch Ring und Balken), Wochenlimit, Meldung nach Sitzungs-Reset, Vorwarnung vor dem Sitzungs- und dem Wochenlimit, wartendes Claude Code, fertiges Claude Code (ab 30 Sek. bis 5 Min. Arbeit), Kontext fast voll, Tagesbudget, Wochenrückblick, Claude-Status (Hinweis im Popover, Mitteilung bei neuer Störung), neue Version |
+| Mitteilungen | Warn- und kritische Schwelle (färben auch Ring und Balken), Wochenlimit, Meldung nach Sitzungs-Reset, Vorwarnung vor dem Sitzungs- und dem Wochenlimit, wartendes Claude Code, fertiges Claude Code (ab 30 Sek. bis 5 Min. Arbeit), Kontext fast voll, Tages- und Wochenbudget, Wochen- und Monatsrückblick, Claude-Status (Hinweis im Popover, Mitteilung bei neuer Störung), neue Version |
 | Claude Code | Statusanzeige einrichten oder entfernen, Token-Status (Einrichten geht auch direkt im Tab Menüleiste und im Popover) |
 | Statistik (eigenes Fenster) | Monatspreis deines Abos für den Vergleich mit den API-Preisen |
 
@@ -165,8 +167,9 @@ heute, die laufende Woche (bis zum Wochen-Reset), den laufenden Kalendermonat un
 der Tooltip des Monats vergleicht ihn mit dem Abo, der von „Heute“ nennt die drei teuersten Projekte
 des Tages. Der Tooltip einer Zeile
 nennt Eingabe, Ausgabe, Cache-Schreiben und Cache-Lesen sowie die Kosten pro Modell. Darunter steht
-das Tempo: was die letzte Stunde gekostet hat. Mit einem Tagesbudget (Mitteilungen ▸ Kosten) zeigt ein
-Balken, wie viel davon heute verbraucht ist, ab 80 % orange und ab 100 % rot.
+das Tempo: was die letzte Stunde gekostet hat. Mit einem Tages- oder Wochenbudget (Mitteilungen ▸
+Kosten) zeigt je ein Balken, wie viel davon heute bzw. in der laufenden Woche verbraucht ist, ab 80 %
+orange und ab 100 % rot.
 
 **Pro Sitzung:** Die Karte „Claude Code“ zeigt bei jeder laufenden Sitzung, was sie bisher gekostet
 hätte, Subagenten eingeschlossen, und darunter, wie voll ihr Kontext ist: die Tokens der letzten
@@ -241,7 +244,9 @@ Protokollen, Preisen und Grenzen wie die Karte „Token-Verbrauch“ und lässt 
 - **Kosten pro Tag:** gestapelte Balken nach Modell, darüber die Summe der 30 Tage, heute und die
   Tokens. Die vier teuersten Modelle haben eine eigene Farbe, die übrigen stehen grau unter „Andere“.
   Der Zeiger auf einem Tag zeigt dessen Modelle mit ihren Beträgen. Der Umschalter „Modell | Projekt“
-  teilt die Balken stattdessen nach Projekt auf, mit den vier teuersten Projekten in Farbe.
+  teilt die Balken stattdessen nach Projekt auf, mit den vier teuersten Projekten in Farbe. Darunter
+  steht, von wann die eingebauten Listenpreise sind, etwa „Listenpreise vom 30. November 2026“;
+  „Preise ansehen“ öffnet die aktuelle Preisseite von Anthropic.
 - **Wert deines Abos:** etwa „30 Tage zu API-Preisen: 1.840 $ – das 9-Fache deines Abos“. Den
   Monatspreis in US-Dollar trägst du im Fenster ein. Ohne Eintrag gilt der Listenpreis von Pro (20 $),
   Max 5x (100 $) oder Max 20x (200 $); bei anderen Plänen erscheint der Vergleich erst mit einem Preis.
@@ -265,7 +270,8 @@ Protokollen, Preisen und Grenzen wie die Karte „Token-Verbrauch“ und lässt 
   steht, was das Schreiben in den Cache mehr gekostet hat, und die Bilanz aus beidem.
 - **Sitzungen:** wie viele es in den 30 Tagen gab, was eine im Schnitt gekostet hat, welcher Anteil
   der Kosten auf Subagenten fiel, und die fünf teuersten mit Projekt, Zeitraum, Modell, Tokens und
-  Kosten. Subagenten zählen zu der Sitzung, die sie gestartet hat.
+  Kosten. Subagenten zählen zu der Sitzung, die sie gestartet hat. Ein Rechtsklick zeigt das Protokoll
+  einer Sitzung im Finder (`~/.claude/projects/<Projekt>/<Sitzungs-ID>.jsonl`), ohne es zu öffnen.
 - **Wann Claude Code arbeitet:** eine Heatmap der Kosten nach Wochentag und Stunde in Ortszeit; je
   kräftiger die Zelle, desto mehr.
 - **Verlauf der Limits:** das Diagramm aus dem Abschnitt „Verlauf und Vorhersage“ und darunter, wie oft
@@ -422,6 +428,7 @@ würde also ebenfalls angeboten.
 **Einstellungen ▸ Allgemein ▸ Gesammelte Daten löschen …** löscht nach einer Rückfrage, was Claude Ring
 mit der Zeit sammelt: den Verlauf der Limits (für Vorhersage, Diagramm und Wochenrückblick) und die
 Tagessummen für Wochen und Monate in `~/Library/Application Support/ClaudeRing/daily-costs.json`.
+Gesammelt wird danach ab dem nächsten Tag, nicht noch einmal aus den Protokollen der letzten 30 Tage.
 Einstellungen, Hooks, die Anmeldung und die Protokolle von Claude Code bleiben unverändert.
 
 ## Vollständig entfernen

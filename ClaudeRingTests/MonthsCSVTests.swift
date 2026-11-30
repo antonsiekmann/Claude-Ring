@@ -59,6 +59,27 @@ struct MonthsCSVTests {
             """)
     }
 
+    @Test func `Labels months by ISO where they are the Gregorian ones`() {
+        var japanese = Calendar(identifier: .japanese)
+        japanese.timeZone = TimeZone(identifier: "Asia/Tokyo")!
+        var buddhist = Calendar(identifier: .buddhist)
+        buddhist.timeZone = TimeZone(identifier: "Asia/Bangkok")!
+        var hijri = Calendar(identifier: .islamicUmmAlQura)
+        hijri.timeZone = TimeZone(identifier: "Asia/Riyadh")!
+        // The same first of November, made with the Gregorian calendar in each zone.
+        var tokyo = Calendar(identifier: .gregorian)
+        tokyo.timeZone = japanese.timeZone
+        var bangkok = Calendar(identifier: .gregorian)
+        bangkok.timeZone = buddhist.timeZone
+        let novemberJapan: Date = tokyo.date(from: DateComponents(year: 2026, month: 11, day: 1))!
+        let novemberThailand: Date = bangkok.date(from: DateComponents(year: 2026, month: 11, day: 1))!
+        let hijriMonth: Date = hijri.date(from: DateComponents(year: 1448, month: 6, day: 1))!
+
+        #expect(MonthsCSV.label(for: novemberJapan, calendar: japanese) == "2026-11")
+        #expect(MonthsCSV.label(for: novemberThailand, calendar: buddhist) == "2026-11")
+        #expect(MonthsCSV.label(for: hijriMonth, calendar: hijri) == "1448-06")
+    }
+
     @Test func `Writes only the header without months`() {
         #expect(MonthsCSV.make([], now: date(11, 30), calendar: berlin) == "month,cost_usd,tokens,complete\r\n")
     }
