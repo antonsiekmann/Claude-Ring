@@ -24,7 +24,7 @@ enum SessionCostAlert {
 
     /// Followed by the session's id: each session has a notification of its own.
     static let notificationPrefix = "session-cost-"
-    /// The announced sessions, each with the amount it passed then.
+    /// The announced sessions, each with the amount it passed and its cost then.
     static let announcedKey = "sessionCostAlertAnnounced"
     /// How many announcements are kept, the newest first; far more than
     /// sessions run at the same time.
@@ -32,13 +32,17 @@ enum SessionCostAlert {
 
     private struct Announcement: Codable {
         let amount: Double
+        /// What the session had cost then: an amount raised to no more than
+        /// that is no news about it.
+        let cost: Double
         let date: Date
     }
 
     /// The sessions in `costs` (US dollars by session id) that passed
-    /// `amount` and weren't told at that amount or a higher one yet. After
-    /// the amount was raised, a session can pass it anew; a lowered amount
-    /// doesn't tell a session again.
+    /// `amount` and weren't told at that amount or a higher one, or with a
+    /// cost of at least that much, yet. After the amount was raised above what
+    /// a session had cost when it was told, it can pass it anew; a lowered
+    /// amount doesn't tell a session again.
     ///
     /// Call only while the notification can go out: the sessions returned
     /// count as announced from here on.
@@ -47,8 +51,8 @@ enum SessionCostAlert {
         var announced = load(from: defaults)
         var due: [Due] = []
         for (id, cost) in costs where cost >= amount {
-            if let previous = announced[id], previous.amount >= amount { continue }
-            announced[id] = Announcement(amount: amount, date: now)
+            if let previous = announced[id], max(previous.amount, previous.cost) >= amount { continue }
+            announced[id] = Announcement(amount: amount, cost: cost, date: now)
             due.append(Due(sessionID: id, cost: cost))
         }
         guard !due.isEmpty else { return [] }

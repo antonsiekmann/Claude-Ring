@@ -35,6 +35,13 @@ Release-Job ab.
   Arbeitsstunde zu API-Listenpreisen gekostet hat.
 - Mitteilungen ▸ Kosten: „Teure Sitzungen melden“ meldet sich einmal pro laufender Sitzung, sobald sie
   samt Subagenten mehr als den eingestellten Betrag gekostet hat.
+- Mitteilungen ▸ Kosten: „Tagesrückblick am Abend“ fasst ab einer wählbaren Uhrzeit (standardmäßig
+  20 Uhr) zusammen, was Claude Code heute gekostet hat, mit Tokens, Arbeitszeit und dem Anteil am
+  Wochenlimit; ein Klick öffnet die Statistik.
+- Token-Verbrauch: Der Tooltip der Zeile „Monat“ rechnet die Kosten ab dem dritten Tag beim bisherigen
+  Tempo auf den ganzen Monat hoch; die Statistik zeigt die Hochrechnung unter dem laufenden Monat.
+- Statistik: „Wochenlimit pro Tag“ unter dem Verlauf der Limits zeigt, wie viel vom Wochenlimit jeder
+  der letzten 7 Tage verbraucht hat.
 
 ### Behoben
 

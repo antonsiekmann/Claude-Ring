@@ -34,6 +34,14 @@ struct SessionCostAlertTests {
         #expect(due(["a": 120], amount: 50).isEmpty)
     }
 
+    @Test func `Doesn't tell a session again when the amount is raised to less than it had cost`() {
+        #expect(due(["a": 61]) == [.init(sessionID: "a", cost: 61)])
+
+        // Raised for fewer notifications: the session was past 55 dollars when it was told.
+        #expect(due(["a": 62], amount: 55).isEmpty)
+        #expect(due(["a": 70], amount: 65) == [.init(sessionID: "a", cost: 70)])
+    }
+
     @Test func `Says nothing without an amount`() {
         #expect(due(["a": 500], amount: nil).isEmpty)
         #expect(due(["a": 500], amount: 0).isEmpty)

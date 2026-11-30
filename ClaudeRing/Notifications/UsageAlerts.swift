@@ -67,7 +67,8 @@ struct BudgetAlert {
 
 /// Tells once per week when Claude Code's cost at API list prices passes the
 /// weekly budget set in the settings. The week is the weekly limit's window,
-/// as in the token card's "Woche" row; without a known reset, the last 7 days.
+/// as in the token card's "Woche" row; `checkedWeek` says which week counts
+/// while no reading of it is at hand.
 struct WeeklyBudgetAlert {
     /// The span the cost is counted over.
     struct Week: Equatable {
@@ -93,14 +94,23 @@ struct WeeklyBudgetAlert {
         return Week(start: now.addingTimeInterval(-7 * 86_400), isLimitWindow: false)
     }
 
-    /// The week to check the budget against now, or nil to wait. Between a
-    /// weekly reset and the next reading the limit's window is unknown; the
-    /// last 7 days then would mostly be the week before and could use up the
-    /// new week's notification. They stand in only without any weekly window.
-    static func checkedWeek(weekly: UsageWindowInfo?, now: Date) -> Week? {
-        guard let weekly else { return week(weeklyReset: nil, now: now) }
-        guard let resetsAt = weekly.resetsAt, resetsAt > now else { return nil }
-        return week(weeklyReset: resetsAt, now: now)
+    /// The week to check the budget against now: while a weekly reset lies
+    /// ahead, the limit's window. Without one, such as between a reset and the
+    /// next reading while the screen is locked, the Mac sleeps or the app was
+    /// quit across the reset, the week that began with the reset seen last
+    /// (`WeeklyDigest.lastResetKey`), counted on in steps of 7 days after a
+    /// longer time without a reading. The last 7 days would then mostly be the
+    /// week before and could use up the new week's notification; they stand
+    /// in only when no weekly reset was ever seen.
+    static func checkedWeek(weeklyReset: Date?, lastReset: Date?, now: Date) -> Week {
+        // Before a reading, such as after switching accounts, the reset as last read.
+        if let reset = weeklyReset ?? lastReset, reset > now {
+            return week(weeklyReset: reset, now: now)
+        }
+        guard let lastReset else { return week(weeklyReset: nil, now: now) }
+        let length: TimeInterval = 7 * 86_400
+        let passed = (now.timeIntervalSince(lastReset) / length).rounded(.down)
+        return Week(start: lastReset.addingTimeInterval(passed * length), isLimitWindow: true)
     }
 
     /// Call only while the notification can go out: the week counts as

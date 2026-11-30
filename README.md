@@ -82,8 +82,11 @@ Willkommensfenster benutzt hat, bekommt es nach dem Update nicht zu sehen.
   seit dem letzten Reset des Wochenlimits ein eigenes Wochenbudget übersteigen; nach dem Reset des
   Wochenlimits mit einem Rückblick: Höchststand des Wochenlimits, Tokens und Kosten der Woche. Zu
   Monatsbeginn kommt auf Wunsch ein Monatsrückblick: der Vormonat zu API-Preisen im Vergleich zum Abo,
-  wenn Claude Ring jeden seiner Tage kennt; während einer Pause wartet er bis zu einer Woche. Unter
-  Mitteilungen ▸ Kosten, standardmäßig aus.
+  wenn Claude Ring jeden seiner Tage kennt; während einer Pause wartet er bis zu einer Woche. Abends
+  kommt auf Wunsch ein Tagesrückblick, standardmäßig ab 20 Uhr (einstellbar von 16 bis 23 Uhr): Kosten
+  zu API-Preisen, Tokens und Arbeitszeit des Tages und, soweit der Verlauf der Limits es kennt, wie viel
+  vom Wochenlimit heute genutzt wurde. Schläft der Mac zu dieser Uhrzeit, kommt er nach dem Aufwachen;
+  hat Claude Code bis dahin nichts getan, kommt keiner. Unter Mitteilungen ▸ Kosten, standardmäßig aus.
 - **Teure Sitzungen:** Auf Wunsch kommt eine Mitteilung, sobald eine laufende Claude-Code-Sitzung samt
   Subagenten mehr als einen eingestellten Betrag zu API-Preisen gekostet hat, einmal pro Sitzung; ein
   Klick holt ihr Terminal nach vorn. Braucht die Statusanzeige unter Claude Code, standardmäßig aus.
@@ -134,7 +137,7 @@ Willkommensfenster benutzt hat, bekommt es nach dem Update nicht zu sehen.
 | Allgemein | Bei der Anmeldung öffnen, Willkommensfenster, Tastenkürzel zum Öffnen (aus, ⌃⌥⌘C, ⌃⌥⌘U oder ⌃⌥⌘ Leertaste), Abrufintervall (1 bis 10 Min., Standard 5 Min.), Updates, gesammelte Daten löschen, vollständig entfernen |
 | Menüleiste | Stil (Ring und Zahl, zwei Balken, nur Zahlen), Limit, Wert (übrig, genutzt, Kosten heute, Kosten der Sitzung, Reset in, Reset der Woche in), Farben, Statuspunkt, Live-Vorschau |
 | Popover | Abschnitte ein- und ausblenden |
-| Mitteilungen | Warn- und kritische Schwelle (färben auch Ring und Balken), Wochenlimit, Meldung nach Sitzungs-Reset, Vorwarnung vor dem Sitzungs- und dem Wochenlimit, wartendes Claude Code, fertiges Claude Code (ab 30 Sek. bis 5 Min. Arbeit), Kontext fast voll, Tages- und Wochenbudget, Wochen- und Monatsrückblick, Claude-Status (Hinweis im Popover, Mitteilung bei neuer Störung), neue Version |
+| Mitteilungen | Warn- und kritische Schwelle (färben auch Ring und Balken), Wochenlimit, Meldung nach Sitzungs-Reset, Vorwarnung vor dem Sitzungs- und dem Wochenlimit, wartendes Claude Code, fertiges Claude Code (ab 30 Sek. bis 5 Min. Arbeit), Kontext fast voll, Tages- und Wochenbudget, Tagesrückblick (mit Uhrzeit), Wochen- und Monatsrückblick, teure Sitzungen, Claude-Status (Hinweis im Popover, Mitteilung bei neuer Störung), neue Version |
 | Claude Code | Statusanzeige einrichten oder entfernen, Token-Status (Einrichten geht auch direkt im Tab Menüleiste und im Popover) |
 | Statistik (eigenes Fenster) | Monatspreis deines Abos für den Vergleich mit den API-Preisen |
 
@@ -167,8 +170,9 @@ noch als Rückfall.
 Die Karte „Token-Verbrauch“ zeigt, wie viele Tokens Claude Code auf diesem Mac verbraucht hat und was
 sie über die API gekostet hätten: für die laufende Sitzung (dasselbe 5-Stunden-Fenster wie der Ring),
 heute, die laufende Woche (bis zum Wochen-Reset), den laufenden Kalendermonat und die letzten 30 Tage;
-der Tooltip des Monats vergleicht ihn mit dem Abo, der von „Heute“ nennt die drei teuersten Projekte
-des Tages. Der Tooltip einer Zeile
+der Tooltip des Monats vergleicht ihn mit dem Abo und rechnet ihn ab dem dritten Tag beim bisherigen
+Tempo auf den ganzen Monat hoch, etwa „Hochgerechnet auf den Monat: etwa 1.900 $, das 19-Fache deines
+Abos“; der von „Heute“ nennt die drei teuersten Projekte des Tages. Der Tooltip einer Zeile
 nennt Eingabe, Ausgabe, Cache-Schreiben und Cache-Lesen sowie die Kosten pro Modell. Darunter steht
 das Tempo: was die letzte Stunde gekostet hat. Mit einem Tages- oder Wochenbudget (Mitteilungen ▸
 Kosten) zeigt je ein Balken, wie viel davon heute bzw. in der laufenden Woche verbraucht ist, ab 80 %
@@ -237,6 +241,11 @@ Daten löschen …“.
   App beendet) überbrückt das Diagramm mit einer geraden Linie; nur ein Reset unterbricht sie. Gibt es
   eine Vorhersage, setzt eine schräge gestrichelte Linie Sitzung und Woche fort: bis 100 % zum
   erwarteten Zeitpunkt oder bis zum Reset mit dem dann erwarteten Stand. Es steht im Statistikfenster.
+- **Wochenlimit pro Tag:** Darunter zeigt ein Balken pro Tag, wie viel vom Wochenlimit jeder der letzten
+  7 Tage verbraucht hat, nach Kalendertagen in Ortszeit. Nach einem Reset zählt die neue Woche ab 0; ein
+  Rückgang ohne Reset, etwa nach einem Planwechsel, zählt nicht als Verbrauch. Aufgezeichnet wird nur,
+  solange die App läuft: Ein Tag ohne Abruf zeigt einen Strich, und was in der Zeit verbraucht wurde,
+  zählt zum nächsten Tag mit Abruf. Ist der Stand vor und nach solchen Tagen gleich, zeigen sie 0 %.
 
 ### Statistik
 
@@ -262,7 +271,9 @@ Protokollen, Preisen und Grenzen wie die Karte „Token-Verbrauch“ und lässt 
 - **Monate:** Kosten und Tokens der letzten bis zu 12 Monate. Dafür sammelt Claude Ring die Summen
   jedes Tages dauerhaft in `~/Library/Application Support/ClaudeRing/daily-costs.json`, unabhängig
   davon, dass Claude Code seine Protokolle nach einiger Zeit löscht. Ein Tag behält seinen höchsten
-  Wert; der laufende Monat heißt „bisher“, ein erst teilweise erfasster „unvollständig“. „Monate als
+  Wert; der laufende Monat heißt „bisher“ und zeigt ab seinem dritten Tag, was der ganze Monat beim
+  bisherigen Tempo kosten würde („Hochgerechnet: etwa 1.900 $“), sofern alle seine Tage erfasst sind;
+  ein erst teilweise erfasster Monat heißt „unvollständig“. „Monate als
   CSV exportieren …“ sichert alle erfassten Monate mit Kosten, Tokens und ob der Monat abgeschlossen
   und vollständig erfasst ist.
 - **Projekte und Modelle:** Kosten, Tokens und Anteil, die teuersten zuerst. Ein Projekt heißt nach dem
@@ -281,7 +292,8 @@ Protokollen, Preisen und Grenzen wie die Karte „Token-Verbrauch“ und lässt 
   einer Sitzung im Finder (`~/.claude/projects/<Projekt>/<Sitzungs-ID>.jsonl`), ohne es zu öffnen.
 - **Wann Claude Code arbeitet:** eine Heatmap der Kosten nach Wochentag und Stunde in Ortszeit; je
   kräftiger die Zelle, desto mehr.
-- **Verlauf der Limits:** das Diagramm aus dem Abschnitt „Verlauf und Vorhersage“ und darunter, wie oft
+- **Verlauf der Limits:** das Diagramm aus dem Abschnitt „Verlauf und Vorhersage“ mit dem Wochenlimit
+  pro Tag und darunter, wie oft
   das Sitzungslimit in den letzten 7 Tagen aufgebraucht war. „Verlauf als CSV exportieren …“ sichert
   jeden Abruf mit Sitzung, Woche und ihren Resets, in Ortszeit nach ISO 8601.
 - **Zusammenfassung kopieren und teilen:** legt die wichtigsten Zahlen als Text in die Zwischenablage

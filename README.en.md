@@ -76,8 +76,11 @@ Applications. Open it again any time via **right-click ▸ Setup…** or **Setti
   reset passes a weekly budget of its own; after the weekly limit resets it sums up the
   week: the weekly limit's peak, the week's tokens and cost. At the start of a month an optional
   monthly summary compares the month before at API prices with the subscription, when Claude Ring
-  knows every day of it; during a pause it waits up to a week. Under Notifications ▸ Cost, off by
-  default.
+  knows every day of it; during a pause it waits up to a week. In the evening an optional daily
+  summary arrives, from 8 PM by default (adjustable from 4 PM to 11 PM): the day's cost at API prices,
+  its tokens and working time and, as far as the limits' history knows, how much of the weekly limit
+  was used today. If the Mac is asleep at that time, it comes after waking; if Claude Code hasn't done
+  anything by then, none arrives. Under Notifications ▸ Cost, off by default.
 - **Expensive sessions:** optionally, a notification comes once per session when a running Claude Code
   session, subagents included, cost more than an amount you set at API prices; clicking it brings its
   terminal forward. Needs the status display under Claude Code, off by default.
@@ -147,7 +150,9 @@ in the menu bar only appears when you can do something, or when the data is olde
 The “Token usage” card shows how many tokens Claude Code used on this Mac and what they would have
 cost on the API: for the current session (the same 5-hour window as the ring), today, the current week
 (up to the weekly reset), the calendar month so far and the last 30 days; the month's tooltip compares
-it with the subscription, today's names the day's three most expensive projects. A row's tooltip lists input, output, cache writes and
+it with the subscription and, from the third day on, projects it to the whole month at the pace so far,
+such as “Projected for the month: about $1,900, 19 times your subscription”; today's names the day's
+three most expensive projects. A row's tooltip lists input, output, cache writes and
 cache reads, and the cost per model. Below it stands the pace: what the last hour cost. With a daily
 or weekly budget (Notifications ▸ Cost), a bar each shows how much of it today or this week used,
 orange from 80% and red from 100%.
@@ -213,6 +218,11 @@ account switch the history starts over, and so it does after “Delete Collected
   are bridged by a straight line; only a reset breaks it. With a forecast, a sloping dashed line
   continues the session and the week: to 100% at the expected time, or to the reset at the value
   expected then. It is part of the statistics window.
+- **Weekly limit per day:** below it, a bar per day shows how much of the weekly limit each of the last
+  7 days used, by calendar day in local time. After a reset the new week counts from 0; a drop without
+  a reset, such as after a change of plan, doesn't count as usage. Usage is recorded only while the app
+  is running: a day without a refresh shows a dash, and what was used meanwhile counts toward the next
+  day with a refresh. If the value is the same before and after such days, they show 0%.
 
 ### Statistics
 
@@ -238,8 +248,9 @@ as the “Token usage” card, and it can be resized.
   starts on the first weekday set in System Settings.
 - **Months:** cost and tokens of the last up to 12 months. For this, Claude Ring keeps each day's totals
   in `~/Library/Application Support/ClaudeRing/daily-costs.json`, whether or not Claude Code has
-  deleted its transcripts since. A day keeps its highest value; the current month says “so far”, one
-  known only in part “incomplete”. “Export Months as CSV…” saves all recorded months with cost,
+  deleted its transcripts since. A day keeps its highest value; the current month says “so far” and,
+  from its third day, what the whole month comes to at that pace (“Projected: about $1,900”) when all
+  of its days are recorded; one known only in part says “incomplete”. “Export Months as CSV…” saves all recorded months with cost,
   tokens and whether the month is over and fully recorded.
 - **Projects and models:** cost, tokens and share, the most expensive first. A project is named after
   the folder Claude Code was started in (the shortest working folder in its transcripts); the tooltip
@@ -257,7 +268,8 @@ as the “Token usage” card, and it can be resized.
   Finder (`~/.claude/projects/<project>/<session ID>.jsonl`) without opening it.
 - **When Claude Code works:** a heat map of the cost by weekday and hour in local time; the stronger
   the cell, the more.
-- **Limits' history:** the chart from the section “History and forecast”, and below it how often the
+- **Limits' history:** the chart from the section “History and forecast” with the weekly limit per
+  day, and below it how often the
   session limit was used up in the last 7 days. “Export History as CSV…” saves every reading with the
   session, the week and their resets, in local time as ISO 8601.
 - **Copy and share the summary:** puts the main numbers on the clipboard as text, or shares them with
