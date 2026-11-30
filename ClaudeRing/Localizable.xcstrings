@@ -5040,6 +5040,26 @@
           }
         }
       }
+    },
+    "Wochen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weeks"
+          }
+        }
+      }
+    },
+    "KW %lld · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Week %lld · %@"
+          }
+        }
+      }
     }
   },
   "version" : "1.3"

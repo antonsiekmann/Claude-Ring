@@ -15,16 +15,20 @@ final class CostLedger {
         var tokens: Int
     }
 
-    struct Month: Equatable, Sendable, Identifiable {
+    /// The totals of a calendar month or week.
+    struct Period: Equatable, Sendable, Identifiable {
         /// Midnight of its first day.
         let start: Date
         let cost: Double
         let tokens: Int
-        /// Whether the ledger knows the month from its first day on.
+        /// Whether the ledger knows every one of its days up to today.
         let isComplete: Bool
 
         var id: Date { start }
     }
+
+    typealias Month = Period
+    typealias Week = Period
 
     /// Local dates as "2026-11-30"; days without answers are there with zero.
     private(set) var days: [String: Day] = [:]
@@ -121,24 +125,38 @@ final class CostLedger {
     /// Totals per calendar month, the latest first. A month is complete when
     /// every one of its days up to today has an entry.
     func months(now: Date = .now, calendar: Calendar = .current) -> [Month] {
+        periods(of: .month, now: now, calendar: calendar)
+    }
+
+    /// Totals per calendar week, the latest first, complete like the months.
+    /// A week starts on the calendar's first weekday: Monday in Germany,
+    /// Sunday in the US.
+    func weeks(now: Date = .now, calendar: Calendar = .current) -> [Week] {
+        periods(of: .weekOfYear, now: now, calendar: calendar)
+    }
+
+    /// The days summed per month or week, for the periods the ledger has at
+    /// least one day of.
+    private func periods(of component: Calendar.Component, now: Date, calendar: Calendar) -> [Period] {
         var sums: [Date: (day: Day, entries: Int)] = [:]
         for (key, day) in days {
             guard let date = Self.date(for: key, calendar: calendar),
-                  let start = calendar.dateInterval(of: .month, for: date)?.start
+                  let start = calendar.dateInterval(of: component, for: date)?.start
             else { continue }
-            var month = sums[start] ?? (Day(cost: 0, tokens: 0), 0)
-            month.day.cost += day.cost
-            month.day.tokens += day.tokens
-            month.entries += 1
-            sums[start] = month
+            var period = sums[start] ?? (Day(cost: 0, tokens: 0), 0)
+            period.day.cost += day.cost
+            period.day.tokens += day.tokens
+            period.entries += 1
+            sums[start] = period
         }
         let today = calendar.startOfDay(for: now)
         return sums
             .map { start, sum in
-                let end = min(calendar.date(byAdding: .month, value: 1, to: start) ?? start,
+                let end = min(calendar.date(byAdding: component, value: 1, to: start) ?? start,
                               calendar.date(byAdding: .day, value: 1, to: today) ?? today)
+                // Counted in days, not hours: a week with a clock change has 167 or 169 of them.
                 let expected = calendar.dateComponents([.day], from: start, to: end).day ?? 0
-                return Month(start: start, cost: sum.day.cost, tokens: sum.day.tokens, isComplete: sum.entries >= expected)
+                return Period(start: start, cost: sum.day.cost, tokens: sum.day.tokens, isComplete: sum.entries >= expected)
             }
             .sorted { $0.start > $1.start }
     }

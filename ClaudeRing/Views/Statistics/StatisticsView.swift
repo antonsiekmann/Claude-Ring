@@ -34,7 +34,7 @@ struct StatisticsContent: View {
     let tokenUsage: TokenUsageStore
     let settings: AppSettings
     let monitor: UsageMonitor
-    /// The months, from the daily totals kept beyond the 30 days.
+    /// The months and weeks, from the daily totals kept beyond the 30 days.
     var ledger: CostLedger?
     var exportCSV: () -> Void = {}
     var exportHistoryCSV: () -> Void = {}
@@ -88,6 +88,7 @@ struct StatisticsContent: View {
                 if let ledger, !ledger.days.isEmpty {
                     MonthsSection(months: ledger.months(calendar: calendar), coveredSince: ledger.coveredSinceDate(calendar: calendar),
                                   export: exportMonthsCSV)
+                    WeeksSection(weeks: ledger.weeks(calendar: calendar))
                 }
 
                 UsageShareSection(
