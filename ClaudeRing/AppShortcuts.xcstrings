@@ -1,0 +1,56 @@
+{
+  "sourceLanguage" : "de",
+  "strings" : {
+    "${applicationName} API-Kosten" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "new",
+            "values" : [
+              "${applicationName} API-Kosten",
+              "API-Kosten von Claude Code mit ${applicationName}",
+              "${applicationName} Kosten ${period}"
+            ]
+          }
+        },
+        "en" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName} API cost",
+              "Claude Code API cost with ${applicationName}",
+              "${applicationName} cost ${period}"
+            ]
+          }
+        }
+      }
+    },
+    "${applicationName} Nutzung abfragen" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "new",
+            "values" : [
+              "${applicationName} Nutzung abfragen",
+              "Claude-Nutzung mit ${applicationName} abfragen",
+              "Wie viel ist in ${applicationName} übrig"
+            ]
+          }
+        },
+        "en" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Check usage with ${applicationName}",
+              "Get my Claude usage from ${applicationName}",
+              "How much is left in ${applicationName}"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.3"
+}

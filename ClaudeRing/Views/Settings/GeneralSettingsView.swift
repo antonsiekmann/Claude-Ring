@@ -6,6 +6,8 @@ struct GeneralSettingsView: View {
     let uninstaller: AppUninstaller
     let updater: AppUpdater
     var openWelcome: () -> Void = {}
+    /// Whether the global shortcut could be registered.
+    var hotKey: GlobalHotKey?
 
     var body: some View {
         Form {
@@ -15,6 +17,8 @@ struct GeneralSettingsView: View {
                     Button("Willkommensfenster öffnen …", action: openWelcome)
                 }
             }
+
+            HotKeySection(settings: settings, hotKey: hotKey)
 
             Section {
                 Picker("Nutzung abrufen", selection: $settings.refreshInterval) {
@@ -50,6 +54,55 @@ struct GeneralSettingsView: View {
         }
         .formStyle(.grouped)
         .onAppear { launchAtLogin.refresh() }
+    }
+}
+
+/// The global shortcut for the popover: which combination is active, and
+/// why not when another app or macOS has it.
+private struct HotKeySection: View {
+    @Bindable var settings: AppSettings
+    let hotKey: GlobalHotKey?
+
+    var body: some View {
+        Section {
+            Toggle("Tastenkürzel zum Öffnen", isOn: $settings.opensWithHotKey)
+                // The other app may have quit since.
+                .onAppear { hotKey?.retry() }
+            Picker("Kombination", selection: $settings.hotKey) {
+                ForEach(HotKeyCombination.allCases) { combination in
+                    Text(verbatim: combination.title).tag(combination)
+                }
+            }
+            .disabled(!settings.opensWithHotKey)
+            if settings.opensWithHotKey, let problem {
+                Label(problem, systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(.orange)
+            }
+        } header: {
+            Text("Tastenkürzel")
+        } footer: {
+            Group {
+                if settings.opensWithHotKey, case .active(let combination) = hotKey?.status {
+                    Text("Aktiv: \(combination.title) öffnet und schließt das Popover aus jeder App heraus. Im Popover aktualisiert ⌘R die Daten, ⌘, öffnet die Einstellungen und Esc schließt es.")
+                } else {
+                    Text("Öffnet und schließt das Popover aus jeder App heraus. Solange das Kürzel aktiv ist, erhalten andere Apps diese Kombination nicht.")
+                }
+            }
+            .foregroundStyle(.secondary)
+        }
+    }
+
+    private var problem: String? {
+        switch hotKey?.status {
+        case .taken(let combination):
+            String(localized: "Eine andere App verwendet \(combination.title) schon. Wähle eine andere Kombination oder beende die App.")
+        case .reservedBySystem(let combination):
+            String(localized: "macOS verwendet \(combination.title) schon selbst, siehe Systemeinstellungen ▸ Tastatur ▸ Tastaturkurzbefehle.")
+        case .failed(let combination):
+            String(localized: "\(combination.title) ließ sich nicht einrichten.")
+        case .off, .active, nil:
+            nil
+        }
     }
 }
 

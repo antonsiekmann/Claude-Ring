@@ -61,29 +61,54 @@ Willkommensfenster benutzt hat, bekommt es nach dem Update nicht zu sehen.
 
   Jeder Zustand hat eine eigene Form, damit er auch ohne Farbe lesbar ist; Rot bleibt dem fast
   aufgebrauchten Limit vorbehalten. Bei mehreren Sitzungen gilt Gelb vor Koralle vor Grün.
+
+  Statt des Anteils kann neben dem Ring auch stehen, was Claude Code heute zu API-Listenpreisen
+  gekostet hätte (`◔ 12 $`, unter 10 $ mit Cent), oder die Zeit bis zum Reset der Sitzung
+  (`◔ 1:23`). Der Ring zeigt dabei weiter, was übrig ist. Einstellbar unter Menüleiste ▸ Wert.
 - **Mitteilung, wenn Claude Code wartet:** Wartet eine Sitzung 10 Sekunden lang auf eine Antwort oder
   Freigabe, kommt eine Mitteilung mit dem Projektordner. Eine offene Freigabe meldet Claude Code selbst
   erst nach 6 Sekunden, die Mitteilung kommt dann also etwa 16 Sekunden nach der Frage. Sie verschwindet
   aus der Mitteilungszentrale, sobald die Sitzung weiterläuft. Ein Klick holt das Terminal oder den
   Editor der Sitzung nach vorn (bei Hintergrundsitzungen öffnet sich das Popover). Abschaltbar unter
   Mitteilungen ▸ Claude Code.
+- **Mitteilung, wenn Claude Code fertig ist:** Ist eine Sitzung fertig, nachdem sie mindestens eine
+  Minute gearbeitet hat (einstellbar von 30 Sekunden bis 5 Minuten), kommt eine Mitteilung mit
+  Projektordner und Arbeitszeit, etwa „claude-ring · nach 12 Min.“. Siehe [Claude-Code-Status](#claude-code-status).
+- **Claude-Status:** Meldet die Statusseite von Anthropic eine Störung, zeigt das Popover einen ruhigen
+  Hinweis mit dem neuesten Vorfall und einem Link zur Statusseite; auf Wunsch kommt eine Mitteilung.
+  Siehe [Claude-Status](#claude-status).
 - **Popover (Linksklick):** großer Ring für die Sitzung mit Reset-Countdown, Karten für die
   Wochenlimits (alle Modelle und modellspezifisch), Wochennutzung nach Bereich, der Token-Verbrauch
   von Claude Code mit seinem Wert zu API-Preisen und die laufenden Claude-Code-Sitzungen mit
   Projektordner und Zustand. Sitzungen, die Claude Code im Hintergrund ausführt (Agentenübersicht,
-  `claude --bg`), tragen den Hinweis „Hintergrund“.
-- **Menü (Rechtsklick):** Einstellungen …, Jetzt aktualisieren, Nach Updates suchen …, Einrichtung …,
-  Beenden.
+  `claude --bg`), tragen den Hinweis „Hintergrund“. Neben jeder Sitzung steht, was sie bisher zu
+  API-Preisen gekostet hätte und wie voll ihr Kontext ist, ab 80 % in Orange. Ein Klick auf eine
+  Sitzung holt ihr Terminal oder ihren Editor nach vorn. Im Popover aktualisiert ⌘R, ⌘, öffnet die
+  Einstellungen und Esc schließt es; die Tooltips der Knöpfe nennen die Kürzel.
+- **Vorhersage:** Unter dem Sitzungsring steht, wann das Limit beim bisherigen Tempo voraussichtlich
+  erreicht ist („Limit voraussichtlich um 16:40“) oder dass es bis zum Reset reicht; die Wochenkarte
+  zeigt dasselbe für die Woche („Aufgebraucht voraussichtlich Mi., 14:00“). Auf Wunsch kommt etwa
+  30 Minuten vorher eine Mitteilung.
+- **Tastenkürzel:** Auf Wunsch öffnet und schließt ⌃⌥⌘C (oder ⌃⌥⌘U, ⌃⌥⌘ Leertaste) das Popover aus
+  jeder App heraus, ohne Freigabe unter Bedienungshilfen.
+- **Kurzbefehle:** Die Aktionen „Claude-Nutzung abfragen“ und „API-Kosten von Claude Code“ stehen in
+  der App Kurzbefehle, in Spotlight und für Siri bereit.
+- **Statistik (Rechtsklick ▸ Statistik …):** ein Fenster mit den letzten 30 Tagen von Claude Code:
+  Kosten pro Tag nach Modell, Projekte und Modelle mit ihrem Anteil, was der Prompt-Cache gespart hat,
+  der Wert im Vergleich zum Abo und ein Export als CSV.
+- **Menü (Rechtsklick):** Einstellungen …, Statistik …, Jetzt aktualisieren, Nach Updates suchen …,
+  Einrichtung …, Beenden.
 
 ## Einstellungen
 
 | Tab | Inhalt |
 |---|---|
-| Allgemein | Bei der Anmeldung öffnen, Willkommensfenster, Abrufintervall (1 bis 10 Min., Standard 5 Min.), Updates, vollständig entfernen |
-| Menüleiste | Stil (Ring und Zahl, zwei Balken, nur Zahlen), Limit, übrig/genutzt, Farben, Statuspunkt, Live-Vorschau |
+| Allgemein | Bei der Anmeldung öffnen, Willkommensfenster, Tastenkürzel zum Öffnen (aus, ⌃⌥⌘C, ⌃⌥⌘U oder ⌃⌥⌘ Leertaste), Abrufintervall (1 bis 10 Min., Standard 5 Min.), Updates, vollständig entfernen |
+| Menüleiste | Stil (Ring und Zahl, zwei Balken, nur Zahlen), Limit, Wert (übrig, genutzt, Kosten heute, Reset in), Farben, Statuspunkt, Live-Vorschau |
 | Popover | Abschnitte ein- und ausblenden |
-| Mitteilungen | Warn- und kritische Schwelle (färben auch Ring und Balken), Wochenlimit, Meldung nach Sitzungs-Reset, wartendes Claude Code, neue Version |
+| Mitteilungen | Warn- und kritische Schwelle (färben auch Ring und Balken), Wochenlimit, Meldung nach Sitzungs-Reset, Vorwarnung vor dem Sitzungslimit, wartendes Claude Code, fertiges Claude Code (ab 30 Sek. bis 5 Min. Arbeit), Claude-Status (Hinweis im Popover, Mitteilung bei neuer Störung), neue Version |
 | Claude Code | Statusanzeige einrichten oder entfernen, Token-Status (Einrichten geht auch direkt im Tab Menüleiste und im Popover) |
+| Statistik (eigenes Fenster) | Monatspreis deines Abos für den Vergleich mit den API-Preisen |
 
 ## Woher kommen die Daten?
 
@@ -116,6 +141,15 @@ sie über die API gekostet hätten: für die laufende Sitzung (dasselbe 5-Stunde
 heute, die laufende Woche (bis zum Wochen-Reset) und die letzten 30 Tage. Der Tooltip einer Zeile
 nennt Eingabe, Ausgabe, Cache-Schreiben und Cache-Lesen sowie die Kosten pro Modell.
 
+**Pro Sitzung:** Die Karte „Claude Code“ zeigt bei jeder laufenden Sitzung, was sie bisher gekostet
+hätte, Subagenten eingeschlossen, und darunter, wie voll ihr Kontext ist: die Tokens der letzten
+Anfrage ihrer Hauptunterhaltung im Verhältnis zum Kontextfenster des Modells (200.000 oder 1 Million
+Tokens). Subagenten zählen dabei nicht mit, sie haben einen eigenen Kontext. Ab 80 % steht der Wert
+in Orange, dann komprimiert Claude Code die Unterhaltung bald. Der Tooltip nennt Tokens, Kontext und
+Modell. Sitzung und Protokolle gehören über die Sitzungs-ID zusammen, die der Hook des Statuspunkts
+mitschreibt. Solange von einer Sitzung noch nichts gelesen ist, etwa kurz nach ihrem Start, steht sie
+ohne diese Angaben da.
+
 - **Quelle:** die Protokolle, die Claude Code ohnehin schreibt (`~/.claude/projects/**/*.jsonl`,
   auch Subagenten und Workflows). Die App liest nur die Zähler aus `message.usage` sowie Modell und
   Zeit einer Antwort, nie Eingaben oder Inhalte, und speichert nichts davon auf der Festplatte. Claude
@@ -131,7 +165,101 @@ nennt Eingabe, Ausgabe, Cache-Schreiben und Cache-Lesen sowie die Kosten pro Mod
   Der Betrag ist ein Vergleichswert: Mit dem Abo zahlst du ihn nicht.
 - **Aufwand:** Beim Start liest die App die Protokolle der letzten 30 Tage einmal parallel (bei 750 MB
   rund eine halbe Sekunde), danach alle zwei Minuten und beim Öffnen des Popovers nur, was neu
-  hinzugekommen ist. Ausgeschaltet unter Einstellungen ▸ Popover liest sie gar nichts.
+  hinzugekommen ist. Ist der Token-Verbrauch unter Einstellungen ▸ Popover aus und zeigt die
+  Menüleiste nicht „Kosten heute“, liest sie die Protokolle nur, wenn du das Statistikfenster
+  öffnest; die Sitzungen stehen dann ohne Kosten und Kontext da.
+- **In der Menüleiste:** „Kosten heute“ unter Einstellungen ▸ Menüleiste ▸ Wert zeigt den Betrag von
+  heute (ab Mitternacht) neben dem Ring, kompakt in ganzen Dollar, unter 10 $ mit Cent. Er folgt dem
+  Einlesen alle zwei Minuten und beginnt um Mitternacht bei 0 $; solange die Protokolle zum ersten
+  Mal gelesen werden, steht dort „…“.
+
+### Verlauf und Vorhersage
+
+Bei jedem erfolgreichen Abruf merkt sich die App den Stand von Sitzung und Woche, nur Prozente und
+Reset-Zeiten, in ihren Einstellungen. Ein unveränderter Stand verlängert nur die laufende Pause; ältere
+Werte dünnt sie aus (nach sechs Stunden einer pro zehn Minuten, nach einem Tag einer pro Stunde), nach
+acht Tagen fallen sie weg. Eine Woche belegt so rund 12 KB (bei Abruf alle 5 Minuten). Zusätzliche
+Anfragen kostet das nicht. Nach einem Kontowechsel beginnt der Verlauf neu.
+
+- **Vorhersage:** Aus den Werten des laufenden Fensters (Reset minus 5 Stunden bzw. 7 Tage) schätzt die
+  App das Tempo mit einer Ausgleichsgeraden und rechnet vom aktuellen Stand aus, wann 100 % erreicht
+  wären. Pausen zählen mit ihrer Dauer, Werte aus der Zeit vor einem Reset gar nicht. Gezeigt wird sie
+  ab zwei Werten, die mindestens zehn Minuten auseinanderliegen, und nur, solange die Nutzung steigt.
+- **Mitteilung:** Unter **Einstellungen ▸ Mitteilungen ▸ Vorhersage** (standardmäßig aus) kommt etwa
+  30 Minuten vor dem erwarteten Zeitpunkt „Sitzungslimit voraussichtlich um 16:40 erreicht“, höchstens
+  einmal pro Sitzung und nur, wenn das vor dem Reset liegt. Die App prüft bei jedem neuen Stand, die
+  Mitteilung kann also bis zu einem Abrufintervall später kommen.
+- **Diagramm:** Der Verlauf erscheint auch als Diagramm, die Sitzung der letzten 24 Stunden und die
+  Woche der letzten 7 Tage, Resets als gestrichelte Linien. Lücken entstehen, solange der Mac schläft
+  oder die App nicht läuft. Es steht im Statistikfenster.
+
+### Statistik
+
+**Rechtsklick ▸ Statistik …** (oder **Fenster ▸ Statistik …**, solange ein Fenster der App offen ist)
+öffnet ein Fenster mit den letzten 30 Tagen, heute eingeschlossen. Es rechnet mit denselben
+Protokollen, Preisen und Grenzen wie die Karte „Token-Verbrauch“ und lässt sich größer ziehen.
+
+- **Kosten pro Tag:** gestapelte Balken nach Modell, darüber die Summe der 30 Tage, heute und die
+  Tokens. Die vier teuersten Modelle haben eine eigene Farbe, die übrigen stehen grau unter „Andere“.
+  Der Zeiger auf einem Tag zeigt dessen Modelle mit ihren Beträgen.
+- **Wert deines Abos:** etwa „30 Tage zu API-Preisen: 1.840 $ – das 9-Fache deines Abos“. Den
+  Monatspreis in US-Dollar trägst du im Fenster ein. Ohne Eintrag gilt der Listenpreis von Pro (20 $),
+  Max 5x (100 $) oder Max 20x (200 $); bei anderen Plänen erscheint der Vergleich erst mit einem Preis.
+- **Projekte und Modelle:** Kosten, Tokens und Anteil, die teuersten zuerst. Ein Projekt heißt nach dem
+  Ordner, in dem Claude Code gestartet wurde (der kürzeste Arbeitsordner in seinen Protokollen); der
+  Tooltip nennt den Pfad und die Tokens nach Art.
+- **Prompt-Cache:** welcher Anteil der Prompt-Tokens aus dem Cache kam und was das gespart hat, also
+  die gelesenen Tokens zum normalen Eingabepreis des Modells abzüglich ihres Cache-Preises. Darunter
+  steht, was das Schreiben in den Cache mehr gekostet hat, und die Bilanz aus beidem.
+- **Als CSV exportieren …:** eine Zeile pro Tag und Modell mit Datum (ISO 8601), Modell, Eingabe,
+  Ausgabe, Cache-Schreiben, Cache-Lesen und Kosten in US-Dollar, mit Punkt als Dezimalzeichen.
+
+Ist die Karte im Popover ausgeblendet, liest die App die Protokolle nur beim Öffnen des Fensters und
+wenn es wieder nach vorn kommt.
+
+### Claude-Status
+
+Alle 10 Minuten, solange der Bildschirm an und entsperrt ist, und beim Öffnen des Popovers (höchstens
+einmal pro Minute) fragt die App die öffentliche Statusseite von Anthropic ab:
+
+```
+GET https://status.claude.com/api/v2/summary.json
+```
+
+Ohne Anmeldung und ohne Daten über dich, ohne Cache und Cookies. Meldet die Seite eine Störung oder
+einen offenen Vorfall, zeigt das Popover einen ruhigen Hinweis, etwa „Claude: teilweise Störung“ mit
+dem Namen des neuesten Vorfalls (auf Englisch, wie Anthropic ihn schreibt), seinem Stand und „Status
+öffnen“. „Ausblenden“ legt den Hinweis weg, bis ein neuer Vorfall dazukommt oder es schlimmer wird;
+so stört ein langer Vorfall bei einem anderen Produkt nicht dauerhaft. Ist die Seite nicht erreichbar,
+zeigt die App nichts an und meldet nichts; eine Antwort, die älter als 30 Minuten ist, verschwindet.
+Unter Mitteilungen ▸ Claude-Status gibt es auf Wunsch eine Mitteilung pro neuem Vorfall (nicht für die,
+die beim Start schon laufen); dort lässt sich die Abfrage auch ganz abschalten.
+
+## Tastenkürzel und Kurzbefehle
+
+**Tastenkürzel zum Öffnen** (Einstellungen ▸ Allgemein, standardmäßig aus): Eine der Kombinationen
+⌃⌥⌘C, ⌃⌥⌘U oder ⌃⌥⌘ Leertaste öffnet und schließt das Popover, auch wenn eine andere App vorn ist.
+Zur Auswahl stehen nur Kombinationen, die macOS und verbreitete Apps freilassen; ⌃⌥ mit einem Buchstaben
+nutzen Fenstermanager wie Rectangle, ⌃⌥ Leertaste wechselt die Eingabequelle. Die App meldet das
+Kürzel über Carbons `RegisterEventHotKey` an: macOS reicht ihr nur diese eine Kombination weiter, keine
+anderen Tastendrücke, deshalb braucht es keine Freigabe unter Bedienungshilfen. Solange das Kürzel aktiv
+ist, erhalten andere Apps die Kombination nicht. Hat eine andere App sie schon belegt oder nutzt macOS
+sie selbst, steht das unter dem Schalter; beim nächsten Öffnen der Einstellungen versucht es die App
+erneut.
+
+**Kurzbefehle:** Zwei Aktionen für die App Kurzbefehle, Spotlight und Siri, mit Sätzen auf Deutsch und
+Englisch (etwa „Claude Ring Nutzung abfragen“ oder „Claude Ring Kosten heute“):
+
+- **Claude-Nutzung abfragen** antwortet mit einem kurzen Text, etwa „Sitzung: 87 % übrig. Reset in
+  2 Stunden und 14 Minuten. Woche: 36 % übrig. …“ (genutzt statt übrig, wenn die Menüleiste
+  „Genutzt“ zeigt), und liefert die Werte einzeln: Sitzung und Woche genutzt und übrig in Prozent,
+  beide Reset-Zeiten und den Stand.
+- **API-Kosten von Claude Code** für heute, 7 oder 30 Tage liefert den Betrag in US-Dollar, die Tokens
+  und einen Satz dazu.
+
+Beide laufen in der App selbst und antworten mit den Daten, die sie gerade hat: ohne zusätzliche Anfrage
+bei Anthropic, und die Kosten nur, wenn die App den Token-Verbrauch ohnehin liest. Läuft Claude Ring
+nicht, startet macOS die App dafür.
 
 ## Claude-Code-Status
 
@@ -154,6 +282,23 @@ heraus.
 
 Die Hooks nutzen Ereignisse, die es in aktuellen Claude-Code-Versionen gibt (getestet mit 2.1.294).
 Mit deutlich älteren Versionen, etwa über geteilte Dotfiles, besser nicht einrichten.
+
+Im Popover holt ein Klick auf eine Sitzung die App nach vorn, in der sie läuft, also ihr Terminal
+oder ihren Editor, und schließt das Popover; der Tooltip nennt die App. Wie bei der Mitteilung prüft
+Claude Ring vorher, ob die Prozess-ID noch zur Sitzung gehört, denn macOS vergibt sie neu.
+Hintergrundsitzungen und Sitzungen in tmux laufen in keiner solchen App, ihre Zeile lässt sich nicht
+anklicken.
+
+**Fertig-Mitteilung:** Geht eine Sitzung vom Arbeiten zurück auf frei, nachdem sie mindestens die
+eingestellte Zeit gearbeitet hat (Standard 1 Minute), kommt „Claude Code ist fertig“ mit Projektordner
+und Arbeitszeit. Gezählt wird die ganze Antwort ohne die Zeit, in der Claude Code auf dich gewartet
+hat; endet sie mit einer Frage, bleibt es bei der Warte-Mitteilung. Hat das Nutzungslimit oder ein
+API-Fehler die Antwort beendet, heißt die Mitteilung „Claude Code hat das Nutzungslimit erreicht“
+oder „Claude Code wurde unterbrochen“. Keine Mitteilung kommt nach einem Abbruch mit Esc (Claude Code
+meldet ihn erst eine Minute später als frei), für Hintergrundsitzungen und für Arbeit, die schon vor
+dem Start der App lief. Sie kommt 5 Sekunden nach dem Ende, damit eine Antwort, die gleich weitergeht
+(etwa wegen eines Stop-Hooks), keine auslöst, und verschwindet, sobald die Sitzung weiterarbeitet oder
+endet. Ein Klick holt das Terminal oder den Editor nach vorn.
 
 Grenzen: Für das Genehmigen einer Berechtigung gibt es kein Ereignis. Deshalb wird der Punkt erst
 gelb, wenn Claude Code die Berechtigung nach 6 Sekunden als unbeantwortet meldet, und bleibt nach
@@ -205,7 +350,7 @@ wieder heraus, was die App angelegt hat, und beendet sie:
 
 - die Hook-Einträge in `~/.claude/settings.json` (alles andere darin bleibt unverändert)
 - `~/Library/Application Support/ClaudeRing` (Hook-Skript, Sitzungsdaten, Sicherung)
-- die Einstellungen (`~/Library/Preferences/eu.siekmann.ClaudeRing.plist`)
+- die Einstellungen samt Nutzungsverlauf (`~/Library/Preferences/eu.siekmann.ClaudeRing.plist`)
 - das Anmeldeobjekt, zugestellte Mitteilungen
 - Caches, HTTP-Speicher und gespeicherte Fensterzustände
 - Reste eines abgebrochenen Updates (ein noch eingehängtes Disk-Image wird vorher ausgeworfen)
@@ -239,7 +384,10 @@ und Einträge im System-Log (die verfallen von selbst).
   dem Start angezeigt.
 - Der Claude-Code-Status kommt über Dateisystem-Ereignisse, ohne Abfrageschleife.
 - Die Suche nach Updates ist eine kleine Anfrage an GitHub pro Tag (und eine nach dem Start).
-- Die Menüleiste wird nur neu gezeichnet, wenn sich etwas Sichtbares ändert.
+- Der Claude-Status ist eine kleine Anfrage (rund 8 KB) alle 10 Minuten, nur bei eingeschaltetem
+  Bildschirm, und beim Öffnen des Popovers höchstens eine pro Minute.
+- Die Menüleiste wird nur neu gezeichnet, wenn sich etwas Sichtbares ändert; mit „Reset in“ höchstens
+  einmal pro Minute, mit „Kosten heute“ zusätzlich um Mitternacht.
 
 ## Entwickeln
 
@@ -258,7 +406,7 @@ xcodebuild -project ClaudeRing.xcodeproj -scheme ClaudeRing -destination 'platfo
 ```
 
 Mit `TEST_RUNNER_SNAPSHOT_DIR=<ordner>` vor dem Befehl rendern die Snapshot-Tests Menüleiste,
-Popover, Einstellungen und Willkommensfenster als PNG, jeweils hell und dunkel. `TEST_RUNNER_UPDATE_E2E=1` lädt
+Popover, Einstellungen, Willkommens- und Statistikfenster als PNG, jeweils hell und dunkel. `TEST_RUNNER_UPDATE_E2E=1` lädt
 zusätzlich das neueste Release von GitHub und installiert es testweise über eine Platzhalter-App in
 einem temporären Ordner.
 
@@ -308,13 +456,15 @@ ebenfalls unter der GPL-3.0 offenlegen.
 
 ```
 ClaudeRing/
-├── App/            Einstieg (AppKit), Status-Item, Popover, Einstellungs-, Willkommens- und Was-ist-neu-Fenster, Hauptmenü, Login-Item
+├── App/            Einstieg (AppKit), Status-Item, Popover, Einstellungs-, Willkommens-, Statistik- und Was-ist-neu-Fenster, Hauptmenü, Login-Item, globales Tastenkürzel
 ├── Model/          API-Modelle, Snapshot, Einstellungen
-├── Usage/          Token (CredentialProvider), API-Client, Abrufplanung, Ruhezustand/Sperre
-├── ClaudeCode/     Hook-Skript, settings.json-Editor, Installer, Sitzungen und ihre Zustände
+├── Usage/          Token (CredentialProvider), API-Client, Abrufplanung, Ruhezustand/Sperre, Verlauf und Vorhersage
+├── ClaudeCode/     Hook-Skript, settings.json-Editor, Installer, Sitzungen und ihre Zustände, Token-Verbrauch und seine Auswertung
+├── Intents/        Aktionen für Kurzbefehle, Spotlight und Siri
 ├── Notifications/  Schwellen-Logik und Mitteilungen
+├── Status/         Statusseite von Anthropic (Abfrage und Stand für das Popover)
 ├── Update/         Release-Abfrage bei GitHub, Download, Prüfung und Austausch der App, CHANGELOG-Leser
-├── Views/          Menüleisten-Renderer, Popover, Einstellungs-Tabs
+├── Views/          Menüleisten-Renderer, Popover, Einstellungs-Tabs, Statistik
 └── AppIcon.icon    App-Icon im Icon-Composer-Format (Liquid Glass)
 ClaudeRingTests/            Swift-Testing-Tests und Snapshot-Tests
 scripts/                    install.sh, make-dmg.sh und die Gestaltung des DMG

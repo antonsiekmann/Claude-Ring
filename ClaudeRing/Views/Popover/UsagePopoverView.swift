@@ -10,10 +10,13 @@ struct UsagePopoverView: View {
     let sessions: ClaudeSessionStore
     let updater: AppUpdater
     let openSettings: () -> Void
+    /// Closes the popover after a click brought another app forward.
+    var closePopover: () -> Void = {}
     /// Offers setting up the status dot right here while it isn't.
     var installer: HookInstaller?
     var tokenUsage: TokenUsageStore?
     var launchAtLogin: LaunchAtLogin?
+    var anthropicStatus: AnthropicStatusStore?
 
     /// Cards inside derive their corner radius from this shape, so they stay
     /// concentric with the popover.
@@ -32,10 +35,10 @@ struct UsagePopoverView: View {
 
             if let snapshot = monitor.snapshot {
                 if let session = snapshot.session {
-                    SessionHero(info: session, thresholds: settings.thresholds)
+                    SessionHero(info: session, thresholds: settings.thresholds, history: monitor.history)
                 }
                 if let weekly = snapshot.weekly {
-                    UsageCard(info: weekly, thresholds: settings.thresholds)
+                    UsageCard(info: weekly, thresholds: settings.thresholds, history: monitor.history)
                 }
                 if settings.showsModelLimits {
                     ForEach(snapshot.scopedWeekly) { info in
@@ -66,7 +69,9 @@ struct UsagePopoverView: View {
             if settings.showsClaudeSessions && !sessions.sessions.isEmpty {
                 ClaudeSessionsCard(
                     sessions: sessions.sessions,
-                    rowLimit: showsTokenCard ? ClaudeSessionsCard.rowsBesideTokens : ClaudeSessionsCard.maxRows
+                    rowLimit: showsTokenCard ? ClaudeSessionsCard.rowsBesideTokens : ClaudeSessionsCard.maxRows,
+                    tokenUsage: settings.showsTokenUsage ? tokenUsage : nil,
+                    didShowSession: closePopover
                 )
             }
 
@@ -81,6 +86,10 @@ struct UsagePopoverView: View {
                     // Throttled or briefly offline: the data shown stays valid.
                     NoticeRow(problem: problem, nextAttempt: monitor.nextAttempt)
                 }
+            }
+
+            if let status = anthropicStatus?.status, status.showsNote(dismissed: settings.dismissedStatusNote) {
+                ClaudeStatusCard(status: status, dismiss: { settings.dismissedStatusNote = status.dismissalKey })
             }
 
             if let release = updater.availableRelease, updater.showsBanner {
@@ -140,6 +149,8 @@ private struct LoadingRow: View {
 private struct SessionHero: View {
     let info: UsageWindowInfo
     let thresholds: UsageThresholds
+    /// For the forecast line; without it there is none.
+    var history: UsageHistory?
 
     var body: some View {
         HStack(spacing: 16) {
@@ -158,6 +169,12 @@ private struct SessionHero: View {
                             .monospacedDigit()
                             .foregroundStyle(.secondary)
                     }
+                }
+                // Every request adds a sample, which updates the line.
+                if let forecast = history?.forecast(for: info) {
+                    UsageForecastLabel(forecast: forecast)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
                 }
             }
             .font(.callout)
@@ -228,6 +245,9 @@ private extension View {
 private struct UsageCard: View {
     let info: UsageWindowInfo
     let thresholds: UsageThresholds
+    /// For the forecast line of the weekly limit; the history keeps no
+    /// limits of single models.
+    var history: UsageHistory?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -250,6 +270,12 @@ private struct UsageCard: View {
             .font(.caption)
             .monospacedDigit()
             .foregroundStyle(.secondary)
+            if let forecast = history?.forecast(for: info) {
+                UsageForecastLabel(forecast: forecast, showsWeekday: true)
+                    .font(.caption)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+            }
         }
         .card()
         .accessibilityElement(children: .combine)
@@ -365,16 +391,26 @@ struct ClaudeSessionsCard: View {
 
     let sessions: [ClaudeSession]
     var rowLimit = maxRows
+    /// Adds each session's cost and context; nil while the token usage is
+    /// switched off.
+    var tokenUsage: TokenUsageStore?
+    /// Called after a click brought a session's terminal or editor forward.
+    var didShowSession: () -> Void = {}
+
+    @State private var usageCache = SessionUsageCache()
 
     var body: some View {
+        let usage = tokenUsage.map { usageCache.usage(of: Set(sessions.compactMap(\.sessionID)), in: $0) } ?? [:]
         VStack(alignment: .leading, spacing: 8) {
             Text("Claude Code")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
             ForEach(sessions.prefix(rowLimit)) { session in
                 SessionRow(
-                    projectName: session.projectName, workingFolderName: session.workingFolderName,
-                    isBackground: session.isBackground, activity: session.activity, since: session.since
+                    session: session,
+                    usage: session.sessionID.flatMap { usage[$0] },
+                    host: HostApp.of(session),
+                    show: { show(session) }
                 )
             }
             if sessions.count > rowLimit {
@@ -390,64 +426,195 @@ struct ClaudeSessionsCard: View {
         }
         .card()
     }
+
+    /// Looks the app up again: it may have quit since the row was drawn.
+    private func show(_ session: ClaudeSession) {
+        guard let app = HostApp.of(session) else { return }
+        HostApp.activate(app)
+        didShowSession()
+    }
+}
+
+extension ClaudeSessionsCard {
+    /// "Arbeitet seit 3 Min.", or the activity alone in its first minute.
+    static func status(of session: ClaudeSession, at date: Date) -> String {
+        let activity = String(localized: session.activity.label)
+        guard let duration = CompactDuration.until(date, from: session.since) else { return activity }
+        return String(localized: "\(activity) seit \(duration)")
+    }
+
+    /// What VoiceOver reads for a row: everything it shows, with the cost
+    /// explained and the tokens from the tooltip.
+    static func accessibilityLabel(for session: ClaudeSession, usage: SessionUsage?, at date: Date) -> String {
+        var parts = [session.projectName]
+        if session.isBackground {
+            parts.append(String(localized: "Hintergrund"))
+        }
+        parts.append(status(of: session, at: date))
+        if let workingFolderName = session.workingFolderName {
+            parts.append(workingFolderName)
+        }
+        if let usage {
+            parts.append(atAPIPrices(usage.cost))
+            parts.append(tokens(usage.counts.total))
+            if let context = usage.context {
+                parts.append(String(localized: "Kontext \(context.percent) %"))
+            }
+        }
+        return parts.joined(separator: ", ")
+    }
+
+    /// The tooltip: where a click leads, then the session's tokens and what
+    /// fills its context. Nil when there is nothing to say.
+    static func help(action: String?, usage: SessionUsage?) -> String? {
+        var lines = action.map { [$0] } ?? []
+        if let usage {
+            lines.append("\(tokens(usage.counts.total)) · \(atAPIPrices(usage.cost))")
+            if let context = usage.context {
+                let compact = { (value: Int) in value.formatted(.number.notation(.compactName)) }
+                let model = APIPricing.displayName(for: context.model)
+                lines.append(String(localized: "Kontext: \(compact(context.tokens)) von \(compact(context.window)) Tokens (\(model))"))
+            }
+            if usage.includesEstimates {
+                lines.append(String(localized: "Enthält geschätzte Preise für unbekannte Modelle."))
+            }
+        }
+        return lines.isEmpty ? nil : lines.joined(separator: "\n")
+    }
+
+    private static func atAPIPrices(_ cost: Double) -> String {
+        String(localized: "\(cost.formatted(.currency(code: "USD"))) zu API-Preisen")
+    }
+
+    private static func tokens(_ count: Int) -> String {
+        String(localized: "\(count.formatted(.number.notation(.compactName))) Tokens")
+    }
 }
 
 /// The status gets a line of its own: next to the project name it would be
-/// cut off, and the duration is what matters most.
+/// cut off, and the duration is what matters most. Cost and context stand at
+/// the ends of the lines, where they line up from row to row.
 private struct SessionRow: View {
-    let projectName: String
-    let workingFolderName: String?
-    let isBackground: Bool
-    let activity: ClaudeActivity
-    let since: Date
+    let session: ClaudeSession
+    /// Nil without token data for the session; the row then shows the
+    /// session alone.
+    let usage: SessionUsage?
+    /// The terminal or editor the session runs in, which a click brings forward.
+    let host: NSRunningApplication?
+    let show: () -> Void
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            ActivityDot(activity: activity)
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    Text(projectName)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    if isBackground {
-                        // Tells a background session apart from a terminal in the same project.
-                        Text("Hintergrund")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 1)
-                            .background(.fill.tertiary, in: Capsule())
-                            .fixedSize()
-                    }
-                }
-                HStack(spacing: 4) {
-                    TimelineView(.everyMinute) { context in
-                        Group {
-                            if let duration = CompactDuration.until(context.date, from: since) {
-                                Text("\(Text(activity.label)) seit \(duration)")
-                            } else {
-                                Text(activity.label)
-                            }
-                        }
-                        .lineLimit(1)
-                    }
-                    .layoutPriority(1)
-                    if let workingFolderName {
-                        // Where the session works right now, such as a worktree.
-                        Text(verbatim: "· \(workingFolderName)")
+        if let host {
+            let name = host.localizedName ?? host.bundleURL?.deletingPathExtension().lastPathComponent ?? host.bundleIdentifier ?? ""
+            let action = String(localized: "In \(name) zeigen")
+            Button(action: show) {
+                content
+            }
+            .buttonStyle(SessionRowButtonStyle())
+            .help(ClaudeSessionsCard.help(action: action, usage: usage) ?? action)
+            .accessibilityHint(Text(verbatim: action))
+        } else if let help = ClaudeSessionsCard.help(action: nil, usage: usage) {
+            content
+                .help(help)
+        } else {
+            content
+        }
+    }
+
+    private var content: some View {
+        TimelineView(.everyMinute) { timeline in
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                ActivityDot(activity: session.activity)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        Text(session.projectName)
                             .lineLimit(1)
                             .truncationMode(.middle)
-                            .accessibilityLabel(Text(verbatim: workingFolderName))
+                        if session.isBackground {
+                            // Tells a background session apart from a terminal in the same project.
+                            Text("Hintergrund")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 1)
+                                .background(.fill.tertiary, in: Capsule())
+                                .fixedSize()
+                        }
+                        if let usage {
+                            Spacer(minLength: 4)
+                            Text(usage.cost, format: .currency(code: "USD"))
+                                .monospacedDigit()
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                                .layoutPriority(1)
+                        }
                     }
+                    HStack(spacing: 4) {
+                        Text(ClaudeSessionsCard.status(of: session, at: timeline.date))
+                            .lineLimit(1)
+                            .layoutPriority(2)
+                        if let workingFolderName = session.workingFolderName {
+                            // Where the session works right now, such as a worktree.
+                            Text(verbatim: "· \(workingFolderName)")
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                        }
+                        if let context = usage?.context {
+                            Spacer(minLength: 4)
+                            // Orange while Claude Code will compact the conversation
+                            // soon. Next to a wait of hours only the number fits.
+                            ViewThatFits(in: .horizontal) {
+                                Text("Kontext \(context.percent) %")
+                                Text("\(context.percent) %")
+                            }
+                            .foregroundStyle(context.isNearlyFull ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+                            .lineLimit(1)
+                            .layoutPriority(1)
+                        }
+                    }
+                    .font(.caption)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
                 }
-                .font(.caption)
-                .monospacedDigit()
-                .foregroundStyle(.secondary)
+                Spacer(minLength: 0)
             }
-            Spacer(minLength: 0)
+            .font(.callout)
+            .contentShape(.rect)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: ClaudeSessionsCard.accessibilityLabel(for: session, usage: usage, at: timeline.date)))
         }
-        .font(.callout)
-        .accessibilityElement(children: .combine)
+    }
+}
+
+/// A light fill under the pointer and a stronger one while pressed. It
+/// reaches a little beyond the row, so the text keeps its place.
+private struct SessionRowButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        SessionRowButtonBody(configuration: configuration)
+    }
+
+    private struct SessionRowButtonBody: View {
+        let configuration: Configuration
+        @State private var isHovered = false
+
+        var body: some View {
+            configuration.label
+                .background {
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(
+                            configuration.isPressed ? AnyShapeStyle(.fill.secondary)
+                                : isHovered ? AnyShapeStyle(.fill.tertiary) : AnyShapeStyle(.clear)
+                        )
+                        .padding(.horizontal, -6)
+                        .padding(.vertical, -3)
+                }
+                .onHover { isHovered = $0 }
+                // The click closes the popover with the pointer still on the
+                // row; it must not come back highlighted next time.
+                .onChange(of: configuration.isPressed) { _, isPressed in
+                    if !isPressed { isHovered = false }
+                }
+        }
     }
 }
 
@@ -595,7 +762,79 @@ private struct NoticeRow: View {
         switch problem {
         case .offline: "wifi.slash"
         case .serverError: "server.rack"
+        case .blocked: "network.badge.shield.half.filled"
         case .signIn, .rateLimited, .other: "hourglass"
+        }
+    }
+}
+
+/// A calm note while Anthropic's status page reports a disturbance: the
+/// overall state and the newest incident, with the page a click away. Put
+/// away, it returns for a new incident or a worse state.
+private struct ClaudeStatusCard: View {
+    let status: AnthropicStatus
+    let dismiss: () -> Void
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: symbolName)
+                .foregroundStyle(symbolColor)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(status.headline)
+                        .font(.subheadline.weight(.medium))
+                    if let incident = status.incidents.first {
+                        // Anthropic writes the names in English only.
+                        Text(verbatim: incident.name)
+                            .font(.caption)
+                            .lineLimit(3)
+                        if let details = details(of: incident) {
+                            Text(details)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 12) {
+                    Link("Status öffnen", destination: AnthropicStatus.pageURL)
+                    Button("Ausblenden", action: dismiss)
+                        .buttonStyle(.link)
+                        .help("Bis zu einer neuen Störung ausblenden")
+                }
+                .font(.caption)
+                .controlSize(.small)
+            }
+            Spacer(minLength: 0)
+        }
+        .card()
+        .accessibilityElement(children: .contain)
+    }
+
+    /// The incident's phase and how many more there are.
+    private func details(of incident: AnthropicStatus.Incident) -> String? {
+        let more = status.incidents.count - 1
+        let parts = [incident.phaseLabel, more > 0 ? String(localized: "und \(more) weitere") : nil]
+        let text = parts.compactMap(\.self).joined(separator: " · ")
+        return text.isEmpty ? nil : text
+    }
+
+    private var symbolName: String {
+        switch status.indicator {
+        case .critical, .major: "exclamationmark.triangle.fill"
+        case .minor: "exclamationmark.circle.fill"
+        case .maintenance: "wrench.and.screwdriver.fill"
+        case .operational: "info.circle.fill"
+        }
+    }
+
+    private var symbolColor: Color {
+        switch status.indicator {
+        case .critical, .major: .orange
+        // The amber of a waiting session; system yellow is too pale on light fills.
+        case .minor: ClaudeActivity.waiting.color
+        case .maintenance, .operational: .secondary
         }
     }
 }
@@ -665,12 +904,16 @@ private struct PopoverFooter: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
+            // The popover is key while open, so these shortcuts reach it
+            // before the main menu; Esc closes it on its own.
             Button("Einstellungen", systemImage: "gearshape", action: openSettings)
-                .help("Einstellungen")
+                .keyboardShortcut(",", modifiers: .command)
+                .help("Einstellungen (⌘,)")
             Button("Jetzt aktualisieren", systemImage: "arrow.clockwise", action: refresh)
                 .symbolEffect(.rotate, isActive: isRefreshing && !reduceMotion)
                 .disabled(isRefreshing)
-                .help("Jetzt aktualisieren")
+                .keyboardShortcut("r", modifiers: .command)
+                .help("Jetzt aktualisieren (⌘R)")
             if let url = Self.usageURL {
                 Link(destination: url) {
                     Label("Nutzung auf claude.ai", systemImage: "arrow.up.right.square")
@@ -680,7 +923,8 @@ private struct PopoverFooter: View {
             Button("Claude Ring beenden", systemImage: "power") {
                 NSApplication.shared.terminate(nil)
             }
-            .help("Claude Ring beenden")
+            .keyboardShortcut("q", modifiers: .command)
+            .help("Claude Ring beenden (⌘Q)")
         }
         .labelStyle(.iconOnly)
         .buttonStyle(FooterButtonStyle())

@@ -13,11 +13,23 @@ struct ClaudeSessionsCardTests {
         activity: ClaudeActivity = .working, since: Date = .now.addingTimeInterval(-600)
     ) -> ClaudeSession {
         ClaudeSession(id: "\(index)", pid: Int32(100 + index), projectName: project, workingFolderName: nil,
-                      isBackground: isBackground, activity: activity, since: since)
+                      isBackground: isBackground, activity: activity, since: since, sessionID: "session-\(index)")
     }
 
-    private func height(ofSessions count: Int) -> CGFloat {
-        let card = ClaudeSessionsCard(sessions: (0..<count).map { session($0) })
+    /// Answers for each session with the widest values: a four-digit cost
+    /// and a full context.
+    private func tokenUsage(for sessions: [ClaudeSession]) -> TokenUsageStore {
+        let store = TokenUsageStore(directory: URL(filePath: "/nonexistent"))
+        store.showPreview(records: sessions.compactMap(\.sessionID).map { id in
+            TokenUsageRecord(date: .now, model: "claude-opus-5-5", counts: TokenCounts(input: 1_000_000, output: 9_000),
+                             cost: 8_888.88, sessionID: id)
+        })
+        return store
+    }
+
+    private func height(ofSessions count: Int, withUsage: Bool = false) -> CGFloat {
+        let sessions = (0..<count).map { session($0) }
+        let card = ClaudeSessionsCard(sessions: sessions, tokenUsage: withUsage ? tokenUsage(for: sessions) : nil)
         return NSHostingController(rootView: card)
             .sizeThatFits(in: CGSize(width: Self.width, height: .greatestFiniteMagnitude)).height
     }
@@ -31,8 +43,15 @@ struct ClaudeSessionsCardTests {
         #expect(height(ofSessions: 40) == capped)
     }
 
-    private func idealWidth(of session: ClaudeSession) -> CGFloat {
-        NSHostingController(rootView: ClaudeSessionsCard(sessions: [session]).fixedSize())
+    /// Cost and context sit at the ends of the two lines a session has anyway.
+    @Test func `Keeps two lines per session next to cost and context`() {
+        #expect(height(ofSessions: 3, withUsage: true) == height(ofSessions: 3))
+        #expect(height(ofSessions: 40, withUsage: true) == height(ofSessions: 40))
+    }
+
+    private func idealWidth(of session: ClaudeSession, withUsage: Bool = false) -> CGFloat {
+        let card = ClaudeSessionsCard(sessions: [session], tokenUsage: withUsage ? tokenUsage(for: [session]) : nil)
+        return NSHostingController(rootView: card.fixedSize())
             .sizeThatFits(in: CGSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude)).width
     }
 
@@ -45,5 +64,60 @@ struct ClaudeSessionsCardTests {
 
         #expect(idealWidth(of: background) <= Self.width)
         #expect(idealWidth(of: longName) > Self.width)
+    }
+
+    /// Only next to a wait of hours does the context lose its label; the
+    /// status keeps its room in any case.
+    @Test func `Has room for cost and context next to the status`() {
+        let longWork = Date.now.addingTimeInterval(-(23 * 3600 + 59 * 60 + 30))
+        let working = session(1, project: "claude-ring", isBackground: true, activity: .working, since: longWork)
+        let waiting = session(2, project: "claude-ring", isBackground: true, activity: .waiting, since: .now.addingTimeInterval(-(59 * 60 + 30)))
+        let longName = session(3, project: String(repeating: "projekt-", count: 12), activity: .waiting, since: longWork)
+
+        #expect(idealWidth(of: working, withUsage: true) <= Self.width)
+        #expect(idealWidth(of: waiting, withUsage: true) <= Self.width)
+        #expect(idealWidth(of: longName, withUsage: true) > Self.width)
+    }
+
+    private let now = Date(timeIntervalSince1970: 1_796_000_000)
+
+    private var usage: SessionUsage {
+        SessionUsage(
+            counts: TokenCounts(input: 2_000, output: 48_000, cacheWrite5m: 150_000, cacheRead: 1_000_000), cost: 4.2,
+            context: .init(tokens: 450_000, window: 1_000_000, model: "claude-opus-5-5", date: now)
+        )
+    }
+
+    @Test func `Reads cost, tokens and context in a session's label`() {
+        let background = session(1, project: "claude-ring", isBackground: true, since: now.addingTimeInterval(-190))
+        let duration = CompactDuration.until(now, from: background.since) ?? ""
+
+        let label = ClaudeSessionsCard.accessibilityLabel(for: background, usage: usage, at: now)
+
+        let cost = 4.2.formatted(.currency(code: "USD"))
+        let tokens = 1_200_000.formatted(.number.notation(.compactName))
+        #expect(label == "claude-ring, Hintergrund, Arbeitet seit \(duration), \(cost) zu API-Preisen, \(tokens) Tokens, Kontext 45 %")
+    }
+
+    @Test func `Labels a session without token data as before`() {
+        let waiting = ClaudeSession(id: "1", pid: 101, projectName: "shop-app", workingFolderName: "ios",
+                                    isBackground: false, activity: .waiting, since: now.addingTimeInterval(-30))
+
+        #expect(ClaudeSessionsCard.accessibilityLabel(for: waiting, usage: nil, at: now) == "shop-app, Wartet auf Antwort, ios")
+    }
+
+    @Test func `Names the app, the tokens and the context in the tooltip`() {
+        let cost = 4.2.formatted(.currency(code: "USD"))
+        let tokens = 1_200_000.formatted(.number.notation(.compactName))
+        let inContext = 450_000.formatted(.number.notation(.compactName))
+        let window = 1_000_000.formatted(.number.notation(.compactName))
+
+        #expect(ClaudeSessionsCard.help(action: "In Terminal zeigen", usage: usage) == """
+            In Terminal zeigen
+            \(tokens) Tokens · \(cost) zu API-Preisen
+            Kontext: \(inContext) von \(window) Tokens (Opus 5.5)
+            """)
+        #expect(ClaudeSessionsCard.help(action: "In Terminal zeigen", usage: nil) == "In Terminal zeigen")
+        #expect(ClaudeSessionsCard.help(action: nil, usage: nil) == nil)
     }
 }

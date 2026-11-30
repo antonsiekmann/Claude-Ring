@@ -1,0 +1,90 @@
+import AppKit
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// The statistics window: Claude Code's tokens of the last 30 days by day,
+/// project and model. Unlike the other windows it can be resized, as the
+/// chart and the lists gain from the room, and it remembers its frame.
+@MainActor
+final class StatisticsWindowController: NSWindowController, NSWindowDelegate {
+    private let tokenUsage: TokenUsageStore
+    private static let frameName = "Statistics"
+    /// Coming to the front reads the transcripts again when the last scan is older.
+    private static let staleAfter: TimeInterval = 60
+
+    init(tokenUsage: TokenUsageStore, settings: AppSettings, monitor: UsageMonitor) {
+        self.tokenUsage = tokenUsage
+        let host = NSHostingController(rootView: StatisticsView(tokenUsage: tokenUsage, settings: settings, monitor: monitor))
+        // People size the window, not the content.
+        host.sizingOptions = []
+        let window = NSWindow(contentViewController: host)
+        window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
+        window.title = String(localized: "Statistik")
+        window.isReleasedWhenClosed = false
+        window.isRestorable = false
+        window.contentMinSize = StatisticsView.minimumSize
+        window.setContentSize(NSSize(width: 720, height: 780))
+        // The frame goes to the app's defaults, which tests must leave alone.
+        if !AppEnvironment.isRunningTests {
+            if !window.setFrameUsingName(Self.frameName) {
+                window.center()
+            }
+            window.setFrameAutosaveName(Self.frameName)
+        }
+        super.init(window: window)
+        window.delegate = self
+        host.rootView = StatisticsView(
+            tokenUsage: tokenUsage, settings: settings, monitor: monitor,
+            exportCSV: { [weak self] in self?.exportCSV() }
+        )
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    func show() {
+        AppActivation.windowWillShow()
+        showWindow(nil)
+        window?.makeKeyAndOrderFront(nil)
+        NSApp.activate()
+        refreshIfStale()
+    }
+
+    func windowDidBecomeKey(_ notification: Notification) {
+        refreshIfStale()
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        AppActivation.windowWillClose(window)
+    }
+
+    /// Reads what is new in the transcripts unless that just happened. This
+    /// also covers a popover without the token card, where nothing reads
+    /// them in the background.
+    private func refreshIfStale() {
+        if let lastScan = tokenUsage.lastScan, Date.now.timeIntervalSince(lastScan) < Self.staleAfter { return }
+        let tokenUsage = tokenUsage
+        Task { await tokenUsage.scan() }
+    }
+
+    /// Saves the daily rows of the window's 30 days as CSV, where people choose.
+    private func exportCSV() {
+        guard let window else { return }
+        let calendar = Calendar.current
+        let csv = TokenUsageCSV.make(TokenStatistics(records: tokenUsage.records, calendar: calendar).daily, calendar: calendar)
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.commaSeparatedText]
+        panel.canCreateDirectories = true
+        panel.nameFieldStringValue = TokenUsageCSV.fileName(for: .now, calendar: calendar)
+        Task {
+            guard await panel.beginSheetModal(for: window) == .OK, let url = panel.url else { return }
+            do {
+                try Data(csv.utf8).write(to: url, options: .atomic)
+            } catch {
+                _ = await NSAlert(error: error).beginSheetModal(for: window)
+            }
+        }
+    }
+}

@@ -1,0 +1,164 @@
+import Charts
+import SwiftUI
+
+/// The cost of every day as bars stacked by model, below the totals. Resting
+/// the pointer on a day shows its models.
+struct DailyCostSection: View {
+    let statistics: TokenStatistics
+    let chart: DailyCostChart
+    /// The day under the pointer. Kept here, so hovering redraws only this card.
+    @State private var hoveredDay: Date?
+
+    init(statistics: TokenStatistics, chart: DailyCostChart, initialSelection: Date? = nil) {
+        self.statistics = statistics
+        self.chart = chart
+        _hoveredDay = State(initialValue: initialSelection)
+    }
+
+    var body: some View {
+        StatisticsCard("Kosten pro Tag") {
+            HStack(alignment: .firstTextBaseline, spacing: 28) {
+                StatFigure(value: Text(statistics.cost, format: .currency(code: "USD")), label: "30 Tage", isHero: true)
+                StatFigure(value: Text(statistics.todayCost, format: .currency(code: "USD")), label: "Heute")
+                StatFigure(
+                    value: Text(statistics.counts.total, format: .number.notation(.compactName)),
+                    label: "Tokens in 30 Tagen"
+                )
+                Spacer(minLength: 0)
+            }
+            .padding(.bottom, 4)
+
+            Chart {
+                ForEach(chart.bars) { bar in
+                    BarMark(
+                        x: .value("Tag", bar.day, unit: .day),
+                        y: .value("Kosten", bar.cost),
+                        width: .ratio(0.7)
+                    )
+                    .foregroundStyle(by: .value("Modell", chart.series[bar.series].name))
+                    .cornerRadius(2)
+                    .opacity(hoveredDay == nil || hoveredDay == bar.day ? 1 : 0.4)
+                    .accessibilityLabel(Text(bar.day, format: .dateTime.day().month()))
+                    .accessibilityValue(Text(verbatim: "\(chart.series[bar.series].name), \(bar.cost.formatted(.currency(code: "USD")))"))
+                }
+                if let hoveredDay {
+                    // Beside the bar, on the side with more room, so it covers
+                    // neither the bar nor the totals above the chart.
+                    RuleMark(x: .value("Tag", hoveredDay, unit: .day))
+                        .foregroundStyle(.clear)
+                        .annotation(
+                            position: isInRightHalf(hoveredDay) ? .leading : .trailing, alignment: .top, spacing: 8,
+                            overflowResolution: .init(x: .disabled, y: .disabled)
+                        ) {
+                            DayDetails(day: hoveredDay, rows: statistics.daily.filter { $0.day == hoveredDay }, chart: chart)
+                        }
+                }
+            }
+            .chartForegroundStyleScale(domain: chart.series.map(\.name), range: StatisticsPalette.colors(for: chart))
+            .chartXScale(domain: (statistics.days.first ?? statistics.end)...statistics.end)
+            .chartXAxis {
+                // Every seventh day back from today, under the middle of its bar.
+                // Today's label ends there, as centered it would stick out.
+                AxisMarks(values: axisDays) { value in
+                    let date = value.as(Date.self) ?? .distantPast
+                    let isToday = date >= (statistics.days.last ?? .distantFuture)
+                    AxisValueLabel(anchor: isToday ? .topTrailing : .top) {
+                        if isToday {
+                            Text("Heute")
+                        } else {
+                            Text(date, format: .dateTime.day().month(.abbreviated))
+                        }
+                    }
+                }
+            }
+            .chartYAxis {
+                AxisMarks { value in
+                    AxisGridLine()
+                    AxisValueLabel {
+                        if let cost = value.as(Double.self) {
+                            Text(cost, format: .currency(code: "USD").precision(.significantDigits(1...3)))
+                        }
+                    }
+                }
+            }
+            .chartLegend(position: .bottom, alignment: .leading, spacing: 12)
+            .chartOverlay { proxy in
+                GeometryReader { geometry in
+                    Rectangle()
+                        .fill(.clear)
+                        .contentShape(.rect)
+                        .onContinuousHover { phase in
+                            var day: Date?
+                            if case .active(let location) = phase {
+                                day = self.day(at: location, proxy: proxy, geometry: geometry)
+                            }
+                            // Moving within a day changes nothing worth redrawing.
+                            if day != hoveredDay {
+                                hoveredDay = day
+                            }
+                        }
+                }
+            }
+            .frame(height: 230)
+        }
+    }
+
+    private var axisDays: [Date] {
+        statistics.days.reversed().enumerated()
+            .filter { $0.offset % 7 == 0 }
+            .map { $0.element.addingTimeInterval(12 * 3_600) }
+    }
+
+    private func isInRightHalf(_ day: Date) -> Bool {
+        (statistics.days.firstIndex(of: day) ?? 0) >= statistics.days.count / 2
+    }
+
+    /// The day under the pointer, if it is over the plot.
+    private func day(at location: CGPoint, proxy: ChartProxy, geometry: GeometryProxy) -> Date? {
+        guard let plotFrame = proxy.plotFrame.map({ geometry[$0] }), plotFrame.contains(location),
+              let date: Date = proxy.value(atX: location.x - plotFrame.minX)
+        else { return nil }
+        return statistics.days.last { $0 <= date }
+    }
+}
+
+/// The models of one day, as a tooltip over its bar.
+private struct DayDetails: View {
+    let day: Date
+    /// The day's models, most expensive first.
+    let rows: [DailyModelUsage]
+    let chart: DailyCostChart
+
+    private static let rowLimit = 5
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(day, format: .dateTime.weekday(.abbreviated).day().month(.abbreviated))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Text(rows.reduce(0) { $0 + $1.cost }, format: .currency(code: "USD"))
+                .font(.callout.weight(.semibold))
+            ForEach(rows.prefix(Self.rowLimit)) { row in
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(StatisticsPalette.color(of: row.model, in: chart))
+                        .frame(width: 7, height: 7)
+                    Text(APIPricing.displayName(for: row.model))
+                    Spacer(minLength: 12)
+                    Text(row.cost, format: .currency(code: "USD"))
+                        .monospacedDigit()
+                }
+                .font(.caption)
+            }
+            if rows.count > Self.rowLimit {
+                Text("und \(rows.count - Self.rowLimit) weitere")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(8)
+        .fixedSize()
+        .background(.regularMaterial, in: .rect(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.separator, lineWidth: 0.5))
+    }
+}

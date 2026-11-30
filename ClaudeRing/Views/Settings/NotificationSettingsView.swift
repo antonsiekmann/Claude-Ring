@@ -63,6 +63,16 @@ struct NotificationSettingsView: View {
             .disabled(!settings.notificationsEnabled)
 
             Section {
+                Toggle("Melden, bevor das Sitzungslimit erreicht ist", isOn: $settings.notifiesBeforeSessionLimit)
+            } header: {
+                Text("Vorhersage")
+            } footer: {
+                Text("Kommt etwa 30 Minuten vorher, wenn die Sitzung beim bisherigen Tempo vor dem Reset aufgebraucht ist, und höchstens einmal pro Sitzung. Die Vorhersage steht auch im Popover.")
+                    .foregroundStyle(.secondary)
+            }
+            .disabled(!settings.notificationsEnabled)
+
+            Section {
                 Toggle("Melden, wenn Claude Code auf dich wartet", isOn: $settings.notifiesWhenWaiting)
             } header: {
                 Text("Claude Code")
@@ -71,6 +81,31 @@ struct NotificationSettingsView: View {
                     .foregroundStyle(.secondary)
             }
             .disabled(!settings.notificationsEnabled)
+
+            Section {
+                Toggle("Melden, wenn Claude Code fertig ist", isOn: $settings.notifiesWhenDone)
+                Picker("Nach mindestens", selection: $settings.doneAlertMinimum) {
+                    ForEach(DoneAlertMinimum.allCases) { minimum in
+                        Text(minimum.label).tag(minimum)
+                    }
+                }
+                .disabled(!settings.notifiesWhenDone)
+            } footer: {
+                Text("Kommt, wenn eine Sitzung im Terminal fertig ist, nachdem sie mindestens so lange gearbeitet hat, mit Projektordner und Dauer. Nach einem Abbruch mit Esc kommt keine. Ein Klick holt das Terminal nach vorn.")
+                    .foregroundStyle(.secondary)
+            }
+            .disabled(!settings.notificationsEnabled)
+
+            Section {
+                Toggle("Störungen bei Claude anzeigen", isOn: $settings.checksAnthropicStatus)
+                Toggle("Bei einer neuen Störung melden", isOn: $settings.notifiesAboutIncidents)
+                    .disabled(!settings.notificationsEnabled || !settings.checksAnthropicStatus)
+            } header: {
+                Text("Claude-Status")
+            } footer: {
+                Text("Fragt alle 10 Minuten und beim Öffnen des Popovers die öffentliche Statusseite status.claude.com ab, ohne Daten über dich. Bei einer Störung zeigt das Popover einen Hinweis, die Mitteilung kommt einmal pro Störung.")
+                    .foregroundStyle(.secondary)
+            }
 
             Section {
                 Toggle("Melden, wenn eine neue Version verfügbar ist", isOn: $settings.notifiesAboutUpdates)
@@ -100,7 +135,7 @@ private struct ThresholdLabel: View {
 
     var body: some View {
         switch value {
-        case .remaining: Text("ab \(100 - usedPercent) % übrig")
+        case .remaining, .costToday, .sessionReset: Text("ab \(100 - usedPercent) % übrig")
         case .used: Text("ab \(usedPercent) % genutzt")
         }
     }

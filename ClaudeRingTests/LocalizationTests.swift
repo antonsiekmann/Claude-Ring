@@ -4,7 +4,7 @@ import Testing
 /// Every text in the string catalogs needs its English version; otherwise
 /// English systems would show that one text in German.
 struct LocalizationTests {
-    private static let catalogs = ["Localizable.xcstrings", "ClaudeRing-InfoPlist.xcstrings"]
+    private static let catalogs = ["Localizable.xcstrings", "ClaudeRing-InfoPlist.xcstrings", "AppShortcuts.xcstrings"]
 
     private static func catalog(_ name: String) throws -> [String: Any] {
         let url = URL(filePath: #filePath)
@@ -24,8 +24,12 @@ struct LocalizationTests {
         let untranslated = strings.compactMap { key, value -> String? in
             let entry = value as? [String: Any]
             if entry?["shouldTranslate"] as? Bool == false { return nil }
-            let english = ((entry?["localizations"] as? [String: Any])?["en"] as? [String: Any])?["stringUnit"] as? [String: Any]
+            let localization = (entry?["localizations"] as? [String: Any])?["en"] as? [String: Any]
+            let english = localization?["stringUnit"] as? [String: Any]
+            // The phrases of an App Shortcut come as a set per language.
+            let phrases = localization?["stringSet"] as? [String: Any]
             let isTranslated = english?["state"] as? String == "translated" && !(english?["value"] as? String ?? "").isEmpty
+                || phrases?["state"] as? String == "translated" && !(phrases?["values"] as? [String] ?? []).isEmpty
             return isTranslated ? nil : key
         }
         #expect(untranslated.isEmpty, "Without English text: \(untranslated.sorted())")

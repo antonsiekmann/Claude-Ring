@@ -4,6 +4,9 @@ enum UsageAPIError: LocalizedError {
     case invalidResponse
     case unauthorized
     case rateLimited(retryAfter: Duration?)
+    /// A 403 that says nothing about the token, such as a VPN's, proxy's or
+    /// firewall's block page.
+    case forbidden(retryAfter: Duration?)
     case httpStatus(Int)
     case decoding(Error)
 
@@ -15,6 +18,8 @@ enum UsageAPIError: LocalizedError {
             String(localized: "Das Claude-Code-Token ist abgelaufen oder ungültig. Bitte einmal „claude“ im Terminal starten, damit es erneuert wird.")
         case .rateLimited:
             String(localized: "Anthropic begrenzt gerade die Abfragen der Nutzung. Angezeigt wird der letzte Stand.")
+        case .forbidden:
+            String(localized: "Die Abfrage wurde abgewiesen (HTTP 403), etwa von einem VPN, Proxy oder einer Firewall.")
         case .httpStatus(let code):
             String(localized: "Server antwortete mit HTTP \(code).")
         case .decoding(let error):
@@ -80,10 +85,13 @@ struct UsageAPIClient: Sendable {
         case 403 where String(decoding: data, as: UTF8.self).contains("OAuth token has been revoked"):
             // The only 403 for which Claude Code renews its token.
             throw UsageAPIError.unauthorized
-        case 403, 429:
+        case 403:
             // Any other 403, such as a proxy's or firewall's block page, says
-            // nothing about the token: wait as after throttling instead of
-            // holding the token back.
+            // nothing about the token: wait as after throttling, but say what it is.
+            throw UsageAPIError.forbidden(
+                retryAfter: Self.retryAfter(http.value(forHTTPHeaderField: "Retry-After"), now: .now)
+            )
+        case 429:
             throw UsageAPIError.rateLimited(
                 retryAfter: Self.retryAfter(http.value(forHTTPHeaderField: "Retry-After"), now: .now)
             )

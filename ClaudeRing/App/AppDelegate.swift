@@ -6,6 +6,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let settings = AppSettings()
     private let sessions = ClaudeSessionStore()
     private let tokenUsage = TokenUsageStore()
+    private let anthropicStatus = AnthropicStatusStore()
     private lazy var monitor = UsageMonitor(settings: settings)
     private lazy var notifier = UsageNotifier(settings: settings)
     // Created before WhatsNewPolicy records this launch, so it still sees the version before.
@@ -19,16 +20,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var settingsWindowController: SettingsWindowController?
     private var welcomeWindowController: WelcomeWindowController?
     private var whatsNewWindowController: WhatsNewWindowController?
+    private var statisticsWindowController: StatisticsWindowController?
     private var notificationTask: Task<Void, Never>?
     private var hookStatusTask: Task<Void, Never>?
     private var updateNotificationTask: Task<Void, Never>?
     private var sessionNotificationTask: Task<Void, Never>?
     private var tokenUsageTask: Task<Void, Never>?
+    private var anthropicStatusTask: Task<Void, Never>?
+
+    private lazy var hotKey = GlobalHotKey()
+    private var hotKeyTask: Task<Void, Never>?
+
+    /// Before an action from Shortcuts can ask for the app's data.
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        guard !AppEnvironment.isRunningTests else { return }
+        IntentDependencies.register(monitor: monitor, tokenUsage: tokenUsage, settings: settings)
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         guard !AppEnvironment.isRunningTests else { return }
 
-        NSApp.mainMenu = MainMenu.make(settingsAction: #selector(showSettings), target: self)
+        NSApp.mainMenu = MainMenu.make(settingsAction: #selector(showSettings), statisticsAction: #selector(showStatistics), target: self)
         hookInstaller.repairScriptIfNeeded()
         hookInstaller.consolidateBackups()
         notifier.activate()
@@ -45,21 +57,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             openWelcome: { [weak self] in self?.showWelcome() },
             installer: hookInstaller,
             tokenUsage: tokenUsage,
-            launchAtLogin: launchAtLogin
+            launchAtLogin: launchAtLogin,
+            anthropicStatus: anthropicStatus
         )
         monitor.start()
         observeTokenUsageSetting()
+        observeAnthropicStatusSetting()
         updater.start()
         observeSnapshotsForNotifications()
         observeUpdatesForNotifications()
         observeSessionsForNotifications()
         notifier.openUpdate = { [weak self] in self?.openSettings(tab: .general) }
         notifier.showSessions = { [weak self] in self?.statusItemController?.showPopover() }
+        statusItemController?.openStatistics = { [weak self] in self?.showStatistics() }
 
         let monitor = monitor
         sessions.onRateLimited = { monitor.refreshUnlessBackingOff() }
         observeHookStatus()
         uninstaller.stopApp = { [weak self] in self?.stopEverything() }
+        hotKey.onPress = { [weak self] in self?.statusItemController?.togglePopover() }
+        observeHotKeySetting()
 
         let showsWelcome = WelcomePolicy.shouldShow(
             settings: settings,
@@ -104,6 +121,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         updateNotificationTask?.cancel()
         sessionNotificationTask?.cancel()
         tokenUsageTask?.cancel()
+        anthropicStatusTask?.cancel()
+        anthropicStatus.stop()
+        hotKeyTask?.cancel()
+        hotKey.update(nil)
         monitor.stop()
         updater.stop()
         sessions.stop()
@@ -112,6 +133,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItemController = nil
         welcomeWindowController?.close()
         whatsNewWindowController?.close()
+        statisticsWindowController?.close()
     }
 
     @objc func showSettings() {
@@ -129,7 +151,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 hookInstaller: hookInstaller,
                 uninstaller: uninstaller,
                 updater: updater,
-                openWelcome: { [weak self] in self?.showWelcome() }
+                openWelcome: { [weak self] in self?.showWelcome() },
+                tokenUsage: tokenUsage,
+                hotKey: hotKey
             )
         }
         settingsWindowController?.show(tab: tab)
@@ -150,6 +174,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             )
         }
         welcomeWindowController?.show()
+    }
+
+    /// The window reads the transcripts itself when the popover doesn't show
+    /// the tokens, so it works with the token card switched off too.
+    @objc func showStatistics() {
+        if statisticsWindowController == nil {
+            statisticsWindowController = StatisticsWindowController(tokenUsage: tokenUsage, settings: settings, monitor: monitor)
+        }
+        statisticsWindowController?.show()
     }
 
     /// The result shows in the general settings, next to the install button.
@@ -176,17 +209,48 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// Reads Claude Code's transcripts only while the popover shows the tokens.
+    /// Reads Claude Code's transcripts only while the popover shows the tokens
+    /// or the menu bar today's cost.
     private func observeTokenUsageSetting() {
         let settings = settings
         let tokenUsage = tokenUsage
         tokenUsageTask = Task {
-            for await isShown in Observations({ settings.showsTokenUsage }) {
+            for await isShown in Observations({ settings.readsTokenUsage }) {
                 if isShown {
                     tokenUsage.start()
                 } else {
                     tokenUsage.stop()
                 }
+            }
+        }
+    }
+
+    /// Asks Anthropic's status page only while the check is switched on; a
+    /// new incident goes to the notifier, which knows whether to tell.
+    private func observeAnthropicStatusSetting() {
+        let settings = settings
+        let anthropicStatus = anthropicStatus
+        let notifier = notifier
+        anthropicStatus.onNewIncident = { notifier.announceIncident($0, in: $1) }
+        anthropicStatusTask = Task {
+            for await isOn in Observations({ settings.checksAnthropicStatus }) {
+                if isOn {
+                    anthropicStatus.start()
+                } else {
+                    anthropicStatus.stop()
+                }
+            }
+        }
+    }
+
+    /// Registers the global shortcut while it is switched on, and again
+    /// whenever another combination is chosen.
+    private func observeHotKeySetting() {
+        let settings = settings
+        let hotKey = hotKey
+        hotKeyTask = Task {
+            for await combination in Observations({ settings.opensWithHotKey ? settings.hotKey : nil }) {
+                hotKey.update(combination)
             }
         }
     }

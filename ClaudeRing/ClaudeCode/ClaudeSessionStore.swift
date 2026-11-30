@@ -17,6 +17,8 @@ struct ClaudeSession: Identifiable, Equatable, Sendable {
     let activity: ClaudeActivity
     /// When the session entered its current activity.
     let since: Date
+    /// Claude Code's id of the session, which its transcripts carry too.
+    var sessionID: String? = nil
 }
 
 /// Keeps track of the running Claude Code sessions.
@@ -180,7 +182,8 @@ final class ClaudeSessionStore {
                 workingFolderName: workingFolderName == projectName ? nil : workingFolderName,
                 isBackground: record.kind == "bg",
                 activity: activity,
-                since: since
+                since: since,
+                sessionID: record.session
             ))
         }
 

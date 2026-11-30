@@ -9,6 +9,9 @@ enum UsageProblem: Equatable, Sendable {
     case signIn(String)
     /// Anthropic throttles the usage endpoint. Nothing to do; the last data stays.
     case rateLimited
+    /// Something on the way, such as a VPN or firewall, turned the request
+    /// down (HTTP 403). Handled like throttling, but named.
+    case blocked
     /// No connection right now.
     case offline
     /// Anthropic's servers fail (HTTP 5xx). Nothing to do; the last data stays.
@@ -27,6 +30,8 @@ enum UsageProblem: Equatable, Sendable {
             self = .signIn(error.localizedDescription)
         case UsageAPIError.rateLimited:
             self = .rateLimited
+        case UsageAPIError.forbidden:
+            self = .blocked
         case let error as URLError where Self.offlineCodes.contains(error.code):
             self = .offline
         case UsageAPIError.httpStatus(let code) where code >= 500:
@@ -46,7 +51,7 @@ enum UsageProblem: Equatable, Sendable {
     var needsAttention: Bool {
         switch self {
         case .signIn, .other: true
-        case .rateLimited, .offline, .serverError: false
+        case .rateLimited, .blocked, .offline, .serverError: false
         }
     }
 
@@ -56,6 +61,8 @@ enum UsageProblem: Equatable, Sendable {
             message
         case .rateLimited:
             String(localized: "Anthropic drosselt die Abfragen gerade.")
+        case .blocked:
+            String(localized: "Die Abfrage wurde abgewiesen, etwa von einem VPN oder einer Firewall.")
         case .offline:
             String(localized: "Gerade keine Internetverbindung.")
         case .serverError(let code):
@@ -138,6 +145,8 @@ final class UsageMonitor {
     @ObservationIgnored private var isRateLimited = false
     @ObservationIgnored private var signInIssue: SignInIssue?
     @ObservationIgnored private let cache: UsageSnapshotCache?
+    /// Every successful reading, for the forecast and the history chart.
+    @ObservationIgnored let history: UsageHistory?
     /// While backing off after failures, automatic triggers must not fetch.
     @ObservationIgnored private var backoffUntil: Date?
     @ObservationIgnored private let logger = Logger(subsystem: "eu.siekmann.ClaudeRing", category: "usage")
@@ -157,6 +166,7 @@ final class UsageMonitor {
         credentials: CredentialProvider = CredentialProvider(),
         apiClient: UsageAPIClient = UsageAPIClient(),
         cache: UsageSnapshotCache? = AppEnvironment.isRunningTests ? nil : UsageSnapshotCache(defaults: .standard),
+        history: UsageHistory? = AppEnvironment.isRunningTests ? nil : .standard,
         loginChecker: any LoginChecking = SecurityToolLoginChecker(),
         profileReader: any AccountProfileReading = ClaudeConfigProfileReader()
     ) {
@@ -164,6 +174,7 @@ final class UsageMonitor {
         self.credentials = credentials
         self.apiClient = apiClient
         self.cache = cache
+        self.history = history
         self.loginChecker = loginChecker
         self.profileReader = profileReader
         if let cached = cache?.load() {
@@ -318,7 +329,7 @@ final class UsageMonitor {
         case .signIn:
             // The keychain watch fetches as soon as the login is back.
             delay = interval
-        case .rateLimited, .serverError, .other, nil:
+        case .rateLimited, .blocked, .serverError, .other, nil:
             delay = RefreshSchedule.delay(
                 interval: interval,
                 consecutiveFailures: consecutiveFailures,
@@ -327,7 +338,7 @@ final class UsageMonitor {
             )
         }
         let backsOff = switch problem {
-        case .rateLimited, .serverError, .other: true
+        case .rateLimited, .blocked, .serverError, .other: true
         case .offline, .signIn, nil: false
         }
         backoffUntil = backsOff ? .now.addingTimeInterval(delay.timeInterval) : nil
@@ -383,6 +394,7 @@ final class UsageMonitor {
             signInIssue = nil
             stopWatchingSignIn()
             cache?.save(fetched, fetchedAt: now)
+            history?.record(fetched, at: now)
             logger.info("Usage refreshed, session \(self.snapshot?.session?.usedPercent ?? -1, privacy: .public) % used")
         } catch is CancellationError {
             // A newer refresh replaced this one.
@@ -404,10 +416,13 @@ final class UsageMonitor {
                 retryAfter = nil
                 isRateLimited = false
                 startWatchingSignIn()
-            case .rateLimited:
+            case .rateLimited, .blocked:
                 consecutiveFailures += 1
-                if case UsageAPIError.rateLimited(let serverDelay) = error {
+                switch error {
+                case UsageAPIError.rateLimited(let serverDelay), UsageAPIError.forbidden(let serverDelay):
                     retryAfter = serverDelay
+                default:
+                    break
                 }
                 isRateLimited = true
             case .offline:
@@ -448,6 +463,7 @@ final class UsageMonitor {
     /// account; none of it may appear under the new account's plan.
     private func forgetAccountData() {
         show(nil)
+        history?.removeAll()
         lastUpdated = nil
         tokenExpiry = nil
         isOutdated = false

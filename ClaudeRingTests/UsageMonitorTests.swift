@@ -412,12 +412,12 @@ struct UsageMonitorTests {
 
     private static let revokedBody = #"{"type":"error","error":{"type":"permission_error","message":"OAuth token has been revoked. Please obtain a new token."}}"#
 
-    @Test func `Takes a 403 for throttling unless the token was revoked`() async throws {
+    @Test func `Takes a 403 for a block on the way unless the token was revoked`() async throws {
         StubUsageServer.reset([.status(403, body: "<html>Access denied</html>", headers: ["Retry-After": "120"])])
         do {
             _ = try await StubUsageServer.makeClient().fetchUsage(accessToken: "t")
             Issue.record("A 403 must not count as data")
-        } catch UsageAPIError.rateLimited(let retryAfter) {
+        } catch UsageAPIError.forbidden(let retryAfter) {
             #expect(retryAfter == .seconds(120))
         }
 
@@ -439,8 +439,9 @@ struct UsageMonitorTests {
 
         _ = await monitor.refreshAndScheduleNext()
         _ = await monitor.refreshAndScheduleNext()
-        #expect(monitor.problem == .rateLimited)
+        #expect(monitor.problem == .blocked)
         #expect(!monitor.needsAttention)
+        #expect(monitor.nextAttempt != nil)
 
         _ = await monitor.refreshAndScheduleNext()
         #expect(monitor.problem == nil)

@@ -1,0 +1,382 @@
+import Foundation
+
+// MARK: - Statistics of the last days
+
+/// Claude Code's answers of the last days, summed up for the statistics
+/// window: the cost per day and model, per project and per model, and what
+/// the prompt cache saved. One pass over the records, so the window can
+/// simply compute it again after every scan of the transcripts.
+struct TokenStatistics: Equatable, Sendable {
+    /// Today and the days before it. The store keeps 30 days of answers back
+    /// from every scan, which covers today and the 29 days before.
+    static let dayCount = 30
+
+    /// Midnight of every day covered, oldest first; the last one is today.
+    let days: [Date]
+    /// Midnight after today, where the period ends.
+    let end: Date
+    /// Tokens and cost per day and model, oldest day first and the most
+    /// expensive model first within a day.
+    let daily: [DailyModelUsage]
+    let counts: TokenCounts
+    /// US dollars at API list prices.
+    let cost: Double
+    let todayCost: Double
+    /// Most expensive first.
+    let models: [UsageShare]
+    /// Most expensive first.
+    let projects: [UsageShare]
+    let cache: CacheSavings
+
+    var isEmpty: Bool { daily.isEmpty }
+
+    init(
+        records: some Sequence<TokenUsageRecord>,
+        now: Date = .now,
+        calendar: Calendar = .current,
+        dayCount: Int = TokenStatistics.dayCount
+    ) {
+        let today = calendar.startOfDay(for: now)
+        let days = (0..<max(dayCount, 1)).reversed().compactMap { calendar.date(byAdding: .day, value: -$0, to: today) }
+        let end = calendar.date(byAdding: .day, value: 1, to: today) ?? now
+
+        var byDay: [DayModel: Sum] = [:]
+        var byModel: [String: Sum] = [:]
+        var byProject: [String: Sum] = [:]
+        var shortestFolder: [String: String] = [:]
+        var pricing: [String: ModelPricing] = [:]
+        var cache = CacheSavings()
+        var total = Sum()
+
+        for record in records {
+            guard let day = Self.dayIndex(of: record.date, in: days, end: end) else { continue }
+            byDay[DayModel(day: day, model: record.model), default: Sum()].add(record)
+            byModel[record.model, default: Sum()].add(record)
+            let project = record.projectKey ?? ""
+            byProject[project, default: Sum()].add(record)
+            if let folder = record.cwd, !folder.isEmpty, Self.isShorter(folder, than: shortestFolder[project]) {
+                shortestFolder[project] = folder
+            }
+            // Looking up the prices canonicalizes the id with regular
+            // expressions: once per model, not once per answer.
+            let modelPricing: ModelPricing
+            if let known = pricing[record.model] {
+                modelPricing = known
+            } else {
+                modelPricing = APIPricing.pricing(for: record.model).pricing
+                pricing[record.model] = modelPricing
+            }
+            cache.add(record, pricing: modelPricing)
+            total.add(record)
+        }
+
+        let lastDay = days.count - 1
+        self.days = days
+        self.end = end
+        daily = byDay
+            .map { DailyModelUsage(day: days[$0.key.day], model: $0.key.model, counts: $0.value.counts, cost: $0.value.cost) }
+            .sorted { ($0.day, -$0.cost, $0.model) < ($1.day, -$1.cost, $1.model) }
+        todayCost = byDay.filter { $0.key.day == lastDay }.reduce(0) { $0 + $1.value.cost }
+        counts = total.counts
+        cost = total.cost
+        let totalCost = total.cost
+        models = byModel
+            .map { model, sum in
+                UsageShare(
+                    id: model, name: APIPricing.displayName(for: model), counts: sum.counts, cost: sum.cost,
+                    share: Self.share(sum.cost, of: totalCost), includesEstimates: sum.isEstimate
+                )
+            }
+            .sorted(by: UsageShare.isMoreExpensive)
+        projects = byProject
+            .map { key, sum in
+                let folder = shortestFolder[key]
+                return UsageShare(
+                    id: key, name: Self.projectName(key: key, folder: folder), path: folder, counts: sum.counts,
+                    cost: sum.cost, share: Self.share(sum.cost, of: totalCost), includesEstimates: sum.isEstimate
+                )
+            }
+            .sorted(by: UsageShare.isMoreExpensive)
+        self.cache = cache
+    }
+
+    /// A project is named after the folder Claude Code was started in: the
+    /// shortest working folder seen, as subfolders and worktrees are longer.
+    /// Without one, the key of its transcripts folder stands in.
+    static func projectName(key: String, folder: String?) -> String {
+        if let folder {
+            let name = (folder as NSString).lastPathComponent
+            if !name.isEmpty { return name }
+        }
+        return key.isEmpty ? String(localized: "Unbekannter Ordner") : key
+    }
+
+    /// The index of the day `date` falls on, by binary search; nil outside the period.
+    private static func dayIndex(of date: Date, in days: [Date], end: Date) -> Int? {
+        guard let first = days.first, date >= first, date < end else { return nil }
+        var low = 0
+        var high = days.count - 1
+        while low < high {
+            let middle = (low + high + 1) / 2
+            if days[middle] <= date {
+                low = middle
+            } else {
+                high = middle - 1
+            }
+        }
+        return low
+    }
+
+    /// By bytes: counting characters would walk every path of every answer.
+    private static func isShorter(_ folder: String, than other: String?) -> Bool {
+        guard let other else { return true }
+        let length = folder.utf8.count
+        let otherLength = other.utf8.count
+        return length == otherLength ? folder < other : length < otherLength
+    }
+
+    private static func share(_ cost: Double, of total: Double) -> Double {
+        total > 0 ? cost / total : 0
+    }
+
+    private struct DayModel: Hashable {
+        var day: Int
+        var model: String
+    }
+
+    private struct Sum {
+        var counts = TokenCounts()
+        var cost = 0.0
+        var isEstimate = false
+
+        mutating func add(_ record: TokenUsageRecord) {
+            counts += record.counts
+            cost += record.cost
+            isEstimate = isEstimate || record.isEstimate
+        }
+    }
+}
+
+/// What one model used on one day.
+struct DailyModelUsage: Equatable, Sendable, Identifiable {
+    /// Midnight of the day.
+    var day: Date
+    var model: String
+    var counts: TokenCounts
+    var cost: Double
+
+    var id: String { "\(day.timeIntervalSinceReferenceDate) \(model)" }
+}
+
+/// A model's or a project's part of the period.
+struct UsageShare: Equatable, Sendable, Identifiable {
+    /// The model id or the key of the project's transcripts folder.
+    var id: String
+    var name: String
+    /// The project's folder, for the tooltip.
+    var path: String?
+    var counts: TokenCounts
+    /// US dollars at API list prices.
+    var cost: Double
+    /// Part of the period's cost, from 0 to 1.
+    var share: Double
+    var includesEstimates = false
+    /// Stands for the entries after the top ones, summed up.
+    var isRemainder = false
+
+    static func isMoreExpensive(_ lhs: UsageShare, _ rhs: UsageShare) -> Bool {
+        lhs.cost == rhs.cost ? lhs.name < rhs.name : lhs.cost > rhs.cost
+    }
+
+    /// The first `limit` entries and one more that sums up the rest, named by
+    /// `remainderName` with their number. A single entry left over stays as
+    /// it is: a row for "1 more" would take just as much room.
+    static func top(_ entries: [UsageShare], limit: Int, remainderName: (Int) -> String) -> [UsageShare] {
+        guard entries.count > limit + 1 else { return entries }
+        let rest = entries.dropFirst(limit)
+        var remainder = UsageShare(
+            id: "\u{1}remainder", name: remainderName(rest.count), counts: TokenCounts(), cost: 0, share: 0, isRemainder: true
+        )
+        for entry in rest {
+            remainder.counts += entry.counts
+            remainder.cost += entry.cost
+            remainder.share += entry.share
+            remainder.includesEstimates = remainder.includesEstimates || entry.includesEstimates
+        }
+        return Array(entries.prefix(limit)) + [remainder]
+    }
+}
+
+// MARK: - Prompt cache
+
+/// What the prompt cache did for the prompts of a period.
+struct CacheSavings: Equatable, Sendable {
+    /// Prompt tokens sent without the cache.
+    var input = 0
+    var cacheWrite = 0
+    var cacheRead = 0
+    /// US dollars the cache reads would have cost more at the normal input rate.
+    var savedByReads = 0.0
+    /// US dollars that writing to the cache cost more than normal input.
+    var writeSurcharge = 0.0
+
+    var promptTokens: Int { input + cacheWrite + cacheRead }
+
+    /// Part of the prompt tokens read from the cache, from 0 to 1; nil without prompts.
+    var readShare: Double? {
+        promptTokens > 0 ? Double(cacheRead) / Double(promptTokens) : nil
+    }
+
+    /// What the cache saved in the end: the cheap reads minus the dearer writes.
+    var netSavings: Double { savedByReads - writeSurcharge }
+
+    /// Counts the answer at its model's standard rates, or at the long-prompt
+    /// rates where its prompt is longer than their threshold (Haiku 5.5). The
+    /// record doesn't keep fast mode or US-only inference, which would make
+    /// both amounts a little larger.
+    mutating func add(_ record: TokenUsageRecord, pricing: ModelPricing) {
+        let counts = record.counts
+        input += counts.input
+        cacheWrite += counts.cacheWrite
+        cacheRead += counts.cacheRead
+        let rates = pricing.longPrompt.flatMap { record.promptTokens > $0.threshold ? $0.rates : nil } ?? pricing.standard
+        savedByReads += Double(counts.cacheRead) * (rates.input - rates.cacheRead) / 1_000_000
+        writeSurcharge += (Double(counts.cacheWrite5m) * (rates.cacheWrite5m - rates.input)
+            + Double(counts.cacheWrite1h) * (rates.cacheWrite1h - rates.input)) / 1_000_000
+    }
+}
+
+// MARK: - Daily chart
+
+/// The stacked bars of the daily cost. The most expensive models of the
+/// period get a series each and the others share one, so a few colors tell
+/// them apart; a model keeps its series on every day.
+struct DailyCostChart: Equatable, Sendable {
+    struct Series: Equatable, Sendable {
+        var name: String
+        /// The series of all models after the named ones.
+        var isRemainder = false
+    }
+
+    struct Bar: Equatable, Sendable, Identifiable {
+        /// Midnight of the day.
+        var day: Date
+        /// Index into `series`; lower ones stack below higher ones.
+        var series: Int
+        var cost: Double
+
+        var id: String { "\(day.timeIntervalSinceReferenceDate) \(series)" }
+    }
+
+    /// The named models in order of their cost, then the remainder, if any.
+    let series: [Series]
+    /// Ordered by day, then by series.
+    let bars: [Bar]
+    private let seriesOfModel: [String: Int]
+
+    /// Four named models and gray for the rest: more colors in one stack get
+    /// hard to tell apart.
+    init(statistics: TokenStatistics, namedModels: Int = 4, remainderName: String = String(localized: "Andere")) {
+        let named = statistics.models.prefix(namedModels)
+        var series: [Series] = []
+        var seriesOfModel: [String: Int] = [:]
+        for model in named {
+            // The chart tells series apart by name, so no two may share one.
+            let name = series.contains { $0.name == model.name } ? model.id : model.name
+            seriesOfModel[model.id] = series.count
+            series.append(Series(name: name))
+        }
+        if statistics.models.count > named.count {
+            for model in statistics.models.dropFirst(named.count) {
+                seriesOfModel[model.id] = series.count
+            }
+            series.append(Series(name: remainderName, isRemainder: true))
+        }
+
+        var costs: [Date: [Int: Double]] = [:]
+        for row in statistics.daily {
+            guard let index = seriesOfModel[row.model] else { continue }
+            costs[row.day, default: [:]][index, default: 0] += row.cost
+        }
+        bars = costs
+            .flatMap { day, bySeries in bySeries.map { Bar(day: day, series: $0.key, cost: $0.value) } }
+            .sorted { ($0.day, $0.series) < ($1.day, $1.series) }
+        self.series = series
+        self.seriesOfModel = seriesOfModel
+    }
+
+    /// The series a model's cost is part of; nil for a model of another period.
+    func seriesIndex(of model: String) -> Int? {
+        seriesOfModel[model]
+    }
+}
+
+// MARK: - Subscription
+
+/// Compares the API value of Claude Code's tokens with the price of the plan.
+enum SubscriptionValue {
+    /// The monthly list price in US dollars of the plans whose price is
+    /// known: Pro, Max 5x and Max 20x. Nil for every other plan, whose price
+    /// people enter themselves.
+    static func suggestedMonthlyPrice(forPlan planName: String?) -> Double? {
+        guard let planName else { return nil }
+        var plan = planName.lowercased().replacing("×", with: "x").filter { $0.isLetter || $0.isNumber }
+        if plan.hasPrefix("claude") {
+            plan.removeFirst("claude".count)
+        }
+        switch plan {
+        case "pro": return 20
+        case "max5x": return 100
+        case "max20x": return 200
+        default: return nil
+        }
+    }
+
+    /// The API value as a multiple of the monthly price; nil without a price
+    /// above zero.
+    static func multiple(of value: Double, monthlyPrice: Double?) -> Double? {
+        guard let monthlyPrice, monthlyPrice > 0, value.isFinite else { return nil }
+        return value / monthlyPrice
+    }
+}
+
+// MARK: - CSV
+
+/// The daily rows as CSV for spreadsheets: one line per day and model, ISO
+/// dates and dot decimals whatever the language, fields quoted where needed
+/// (RFC 4180).
+enum TokenUsageCSV {
+    static let header = [
+        "date", "model", "input_tokens", "output_tokens", "cache_write_tokens", "cache_read_tokens", "cost_usd",
+    ]
+
+    /// The days are dated in the calendar's time zone, like the chart.
+    static func make(_ rows: [DailyModelUsage], calendar: Calendar) -> String {
+        let dateStyle = Date.ISO8601FormatStyle(timeZone: calendar.timeZone).year().month().day()
+        var lines = [header.joined(separator: ",")]
+        for row in rows {
+            let fields = [
+                row.day.formatted(dateStyle), row.model, String(row.counts.input), String(row.counts.output),
+                String(row.counts.cacheWrite), String(row.counts.cacheRead), decimal(row.cost),
+            ]
+            lines.append(fields.map(escape).joined(separator: ","))
+        }
+        return lines.map { $0 + "\r\n" }.joined()
+    }
+
+    /// Quotes a field with a comma, a quote or a line break and doubles its quotes.
+    static func escape(_ field: String) -> String {
+        guard field.contains(where: { $0 == "," || $0 == "\"" || $0.isNewline }) else { return field }
+        return "\"" + field.replacing("\"", with: "\"\"") + "\""
+    }
+
+    /// Up to six decimals after a dot, without grouping.
+    static func decimal(_ value: Double) -> String {
+        value.formatted(.number.locale(Locale(identifier: "en_US_POSIX")).grouping(.never).precision(.fractionLength(0...6)))
+    }
+
+    /// `claude-code-tokens-2026-11-30.csv`
+    static func fileName(for date: Date, calendar: Calendar) -> String {
+        "claude-code-tokens-\(date.formatted(Date.ISO8601FormatStyle(timeZone: calendar.timeZone).year().month().day())).csv"
+    }
+}

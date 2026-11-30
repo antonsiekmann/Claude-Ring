@@ -12,12 +12,14 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     private let sessions: ClaudeSessionStore
     private let tokenUsage: TokenUsageStore?
     private let launchAtLogin: LaunchAtLogin?
+    private let anthropicStatus: AnthropicStatusStore?
     private let openSettings: () -> Void
     private let checkForUpdates: () -> Void
     private let openWelcome: () -> Void
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let popover = NSPopover()
     private var displayTask: Task<Void, Never>?
+    private let clock = MenuBarClock()
     private var renderedDisplay: MenuBarDisplay?
     private var appearanceObservation: NSKeyValueObservation?
     private var accessibilityObserver: NSObjectProtocol?
@@ -40,13 +42,15 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         openWelcome: @escaping () -> Void = {},
         installer: HookInstaller? = nil,
         tokenUsage: TokenUsageStore? = nil,
-        launchAtLogin: LaunchAtLogin? = nil
+        launchAtLogin: LaunchAtLogin? = nil,
+        anthropicStatus: AnthropicStatusStore? = nil
     ) {
         self.monitor = monitor
         self.settings = settings
         self.sessions = sessions
         self.tokenUsage = tokenUsage
         self.launchAtLogin = launchAtLogin
+        self.anthropicStatus = anthropicStatus
         self.openSettings = openSettings
         self.checkForUpdates = checkForUpdates
         self.openWelcome = openWelcome
@@ -87,9 +91,11 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
             sessions: sessions,
             updater: updater,
             openSettings: { [weak self] in self?.openSettingsFromPopover() },
+            closePopover: { [weak self] in self?.popover.performClose(nil) },
             installer: installer,
             tokenUsage: tokenUsage,
-            launchAtLogin: launchAtLogin
+            launchAtLogin: launchAtLogin,
+            anthropicStatus: anthropicStatus
         ))
         hostingController.sizingOptions = .preferredContentSize
         popover.contentViewController = hostingController
@@ -100,6 +106,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     /// Takes the item out of the menu bar for good.
     func remove() {
         displayTask?.cancel()
+        clock.wake(at: nil)
         appearanceObservation = nil
         if let accessibilityObserver {
             NSWorkspace.shared.notificationCenter.removeObserver(accessibilityObserver)
@@ -118,24 +125,21 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         let monitor = monitor
         let settings = settings
         let sessions = sessions
+        let tokenUsage = tokenUsage
+        let clock = clock
         displayTask = Task { [weak self] in
             let displays = Observations {
-                MenuBarDisplay.make(
-                    snapshot: monitor.snapshot,
-                    hasError: monitor.needsAttention,
-                    preferences: MenuBarDisplay.Preferences(
-                        style: settings.menuBarStyle,
-                        limit: settings.menuBarLimit,
-                        value: settings.menuBarValue,
-                        colorsRing: settings.colorsRing,
-                        showsStatusDot: settings.showsStatusDot,
-                        thresholds: settings.thresholds
+                let now = clock.now
+                return (
+                    display: MenuBarDisplay.make(
+                        monitor: monitor, settings: settings, activity: sessions.aggregate, tokenUsage: tokenUsage, now: now
                     ),
-                    activity: sessions.aggregate
+                    nextChange: MenuBarDisplay.nextChange(value: settings.menuBarValue, snapshot: monitor.snapshot, after: now)
                 )
             }
-            for await display in displays {
+            for await (display, nextChange) in displays {
                 self?.render(display)
+                clock.wake(at: nextChange)
             }
         }
     }
@@ -224,7 +228,8 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         }
     }
 
-    private func togglePopover() {
+    /// For a click on the icon and for the global shortcut.
+    func togglePopover() {
         if popover.isShown {
             popover.performClose(nil)
             return
@@ -240,6 +245,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         guard let button = statusItem.button, !popover.isShown else { return }
         monitor.refreshIfStale()
         tokenUsage?.refreshIfStale()
+        anthropicStatus?.refreshIfStale()
         // An accessory app must be active, or clicks outside won't close the popover.
         NSApp.activate()
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
@@ -260,6 +266,9 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         statusItem.button?.highlight(false)
     }
 
+    /// Opens the statistics window; set by the app delegate.
+    var openStatistics: () -> Void = {}
+
     /// macOS 27 menus show icons only for a few standard items, so these
     /// items have none.
     private func showMenu() {
@@ -267,6 +276,9 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         let settingsItem = NSMenuItem(title: String(localized: "Einstellungen …"), action: #selector(showSettings), keyEquivalent: ",")
         settingsItem.target = self
         menu.addItem(settingsItem)
+        let statistics = NSMenuItem(title: String(localized: "Statistik …"), action: #selector(showStatistics), keyEquivalent: "")
+        statistics.target = self
+        menu.addItem(statistics)
         let refresh = NSMenuItem(title: String(localized: "Jetzt aktualisieren"), action: #selector(refreshNow), keyEquivalent: "r")
         refresh.target = self
         menu.addItem(refresh)
@@ -298,6 +310,10 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
 
     @objc private func showWelcome() {
         openWelcome()
+    }
+
+    @objc private func showStatistics() {
+        openStatistics()
     }
 
     private func openSettingsFromPopover() {

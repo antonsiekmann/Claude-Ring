@@ -2700,6 +2700,1306 @@
           }
         }
       }
+    },
+    "Die Abfrage wurde abgewiesen (HTTP 403), etwa von einem VPN, Proxy oder einer Firewall." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The request was turned down (HTTP 403), for example by a VPN, proxy or firewall."
+          }
+        }
+      }
+    },
+    "Die Abfrage wurde abgewiesen, etwa von einem VPN oder einer Firewall." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The request was turned down, for example by a VPN or firewall."
+          }
+        }
+      }
+    },
+    "%@ zu API-Preisen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ at API prices"
+          }
+        }
+      }
+    },
+    "Kontext %lld %%" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Context %lld%%"
+          }
+        }
+      }
+    },
+    "In %@ zeigen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show in %@"
+          }
+        }
+      }
+    },
+    "Kontext: %@ von %@ Tokens (%@)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Context: %1$@ of %2$@ tokens (%3$@)"
+          }
+        }
+      }
+    },
+    "Aufgebraucht voraussichtlich %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expected to run out %@"
+          }
+        }
+      }
+    },
+    "Gestrichelte Linien markieren Resets. Aufgezeichnet wird bei jedem Abruf, solange Claude Ring läuft." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dashed lines mark resets. Usage is recorded with every refresh while Claude Ring is running."
+          }
+        }
+      }
+    },
+    "Kommt etwa 30 Minuten vorher, wenn die Sitzung beim bisherigen Tempo vor dem Reset aufgebraucht ist, und höchstens einmal pro Sitzung. Die Vorhersage steht auch im Popover." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrives about 30 minutes ahead when, at the pace so far, the session runs out before its reset, and at most once per session. The popover shows the forecast too."
+          }
+        }
+      }
+    },
+    "Limit voraussichtlich um %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limit expected at %@"
+          }
+        }
+      }
+    },
+    "Melden, bevor das Sitzungslimit erreicht ist" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notify before the session limit is reached"
+          }
+        }
+      }
+    },
+    "Noch keine Daten" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No data yet"
+          }
+        }
+      }
+    },
+    "Reicht bis zum Reset" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lasts until the reset"
+          }
+        }
+      }
+    },
+    "Reset" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reset"
+          }
+        }
+      }
+    },
+    "Sitzung, letzte 24 Stunden" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Session, last 24 hours"
+          }
+        }
+      }
+    },
+    "Sitzungslimit voraussichtlich um %@ erreicht" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Session limit expected at %@"
+          }
+        }
+      }
+    },
+    "Vorhersage" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forecast"
+          }
+        }
+      }
+    },
+    "Zeit" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time"
+          }
+        }
+      }
+    },
+    "Woche, letzte 7 Tage" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Week, last 7 days"
+          }
+        }
+      }
+    },
+    "Statistik" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Statistics"
+          }
+        }
+      }
+    },
+    "Statistik …" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Statistics…"
+          }
+        }
+      }
+    },
+    "Claude Code auf diesem Mac" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code on this Mac"
+          }
+        }
+      }
+    },
+    "Letzte 30 Tage zu API-Listenpreisen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last 30 days at API list prices"
+          }
+        }
+      }
+    },
+    "Letzte 30 Tage zu API-Listenpreisen, Stand %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last 30 days at API list prices, as of %@"
+          }
+        }
+      }
+    },
+    "Als CSV exportieren …" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export as CSV…"
+          }
+        }
+      }
+    },
+    "Tokens und Kosten pro Tag und Modell als Tabelle sichern" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save tokens and cost per day and model as a spreadsheet"
+          }
+        }
+      }
+    },
+    "Kosten pro Tag" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cost per day"
+          }
+        }
+      }
+    },
+    "Tokens in 30 Tagen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tokens in 30 days"
+          }
+        }
+      }
+    },
+    "Tag" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Day"
+          }
+        }
+      }
+    },
+    "Kosten" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cost"
+          }
+        }
+      }
+    },
+    "Modell" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Model"
+          }
+        }
+      }
+    },
+    "Andere" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other"
+          }
+        }
+      }
+    },
+    "Claude Code hat auf diesem Mac in den letzten 30 Tagen nichts protokolliert. Sobald du es benutzt, erscheinen hier Kosten, Projekte und Modelle." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code hasn’t logged anything on this Mac in the last 30 days. As soon as you use it, costs, projects and models show up here."
+          }
+        }
+      }
+    },
+    "Wert deines Abos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your subscription’s value"
+          }
+        }
+      }
+    },
+    "Monatspreis deines Abos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Monthly price of your subscription"
+          }
+        }
+      }
+    },
+    "Betrag" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amount"
+          }
+        }
+      }
+    },
+    "US-Dollar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "US dollars"
+          }
+        }
+      }
+    },
+    "30 Tage zu API-Preisen: %@ – das %@-Fache deines Abos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "30 days at API prices: %@ – %@ times your subscription"
+          }
+        }
+      }
+    },
+    "30 Tage zu API-Preisen: %@ – %@ deines Abos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "30 days at API prices: %@ – %@ of your subscription"
+          }
+        }
+      }
+    },
+    "Trag den Monatspreis ein, um ihn mit den API-Preisen zu vergleichen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter the monthly price to compare it with the API prices."
+          }
+        }
+      }
+    },
+    "Ohne Eintrag gilt der Listenpreis von %@: %@ im Monat." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Without an entry, the list price of %@ applies: %@ a month."
+          }
+        }
+      }
+    },
+    "Ein Vergleichswert: Mit dem Abo zahlst du diese Beträge nicht, und Chats auf claude.ai sind nicht mitgezählt." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For comparison only: with a subscription you don’t pay these amounts, and chats on claude.ai aren’t included."
+          }
+        }
+      }
+    },
+    "Projekte" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Projects"
+          }
+        }
+      }
+    },
+    "%lld weitere Projekte" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld more projects"
+          }
+        }
+      }
+    },
+    "Unbekannter Ordner" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unknown folder"
+          }
+        }
+      }
+    },
+    "Modelle" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Models"
+          }
+        }
+      }
+    },
+    "%lld weitere Modelle" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld more models"
+          }
+        }
+      }
+    },
+    "geschätzt" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "estimated"
+          }
+        }
+      }
+    },
+    "Prompt-Cache" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prompt cache"
+          }
+        }
+      }
+    },
+    "der Prompt-Tokens aus dem Cache" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "of prompt tokens from the cache"
+          }
+        }
+      }
+    },
+    "durch Cache-Lesen gespart" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "saved by cache reads"
+          }
+        }
+      }
+    },
+    "Cache lesen %@ · Cache schreiben %@ · Eingabe ohne Cache %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cache reads %@ · cache writes %@ · uncached input %@"
+          }
+        }
+      }
+    },
+    "Aus dem Cache gelesene Tokens kosten nur einen Bruchteil der normalen Eingabe. Das Schreiben in den Cache kostete %@ mehr; unterm Strich hat der Cache %@ gespart." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tokens read from the cache cost only a fraction of normal input. Writing to the cache cost %@ more; all in all, the cache saved %@."
+          }
+        }
+      }
+    },
+    "Aus dem Cache gelesene Tokens kosten nur einen Bruchteil der normalen Eingabe. Das Schreiben in den Cache kostete %@ mehr; unterm Strich hat der Cache %@ mehr gekostet." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tokens read from the cache cost only a fraction of normal input. Writing to the cache cost %@ more; all in all, the cache cost %@ more."
+          }
+        }
+      }
+    },
+    "Melden, wenn Claude Code fertig ist" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notify when Claude Code is done"
+          }
+        }
+      }
+    },
+    "Nach mindestens" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "After at least"
+          }
+        }
+      }
+    },
+    "30 Sekunden" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "30 seconds"
+          }
+        }
+      }
+    },
+    "1 Minute" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 minute"
+          }
+        }
+      }
+    },
+    "2 Minuten" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2 minutes"
+          }
+        }
+      }
+    },
+    "5 Minuten" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "5 minutes"
+          }
+        }
+      }
+    },
+    "Kommt, wenn eine Sitzung im Terminal fertig ist, nachdem sie mindestens so lange gearbeitet hat, mit Projektordner und Dauer. Nach einem Abbruch mit Esc kommt keine. Ein Klick holt das Terminal nach vorn." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrives when a session in the terminal is done after working at least this long, with its project folder and duration. None comes after you stop it with Esc. Clicking it brings the terminal to the front."
+          }
+        }
+      }
+    },
+    "Claude Code ist fertig" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code is done"
+          }
+        }
+      }
+    },
+    "Claude Code hat das Nutzungslimit erreicht" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code hit the usage limit"
+          }
+        }
+      }
+    },
+    "Claude Code wurde unterbrochen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code was interrupted"
+          }
+        }
+      }
+    },
+    "%@ · nach %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · after %@"
+          }
+        }
+      }
+    },
+    "Störungen bei Claude anzeigen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show incidents at Claude"
+          }
+        }
+      }
+    },
+    "Bei einer neuen Störung melden" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notify about a new incident"
+          }
+        }
+      }
+    },
+    "Claude-Status" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude status"
+          }
+        }
+      }
+    },
+    "Fragt alle 10 Minuten und beim Öffnen des Popovers die öffentliche Statusseite status.claude.com ab, ohne Daten über dich. Bei einer Störung zeigt das Popover einen Hinweis, die Mitteilung kommt einmal pro Störung." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checks the public status page status.claude.com every 10 minutes and when the popover opens, without sending anything about you. During an incident the popover shows a note; the notification comes once per incident."
+          }
+        }
+      }
+    },
+    "Claude: größerer Ausfall" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude: major outage"
+          }
+        }
+      }
+    },
+    "Claude: teilweiser Ausfall" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude: partial outage"
+          }
+        }
+      }
+    },
+    "Claude: teilweise Störung" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude: partially degraded"
+          }
+        }
+      }
+    },
+    "Claude: Wartungsarbeiten" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude: maintenance"
+          }
+        }
+      }
+    },
+    "Claude: Störung gemeldet" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude: incident reported"
+          }
+        }
+      }
+    },
+    "Wird untersucht" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Investigating"
+          }
+        }
+      }
+    },
+    "Ursache gefunden" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cause identified"
+          }
+        }
+      }
+    },
+    "Behoben, wird beobachtet" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fixed, being monitored"
+          }
+        }
+      }
+    },
+    "Wartung läuft" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maintenance in progress"
+          }
+        }
+      }
+    },
+    "Wird überprüft" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verifying"
+          }
+        }
+      }
+    },
+    "Status öffnen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Status Page"
+          }
+        }
+      }
+    },
+    "Ausblenden" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hide"
+          }
+        }
+      }
+    },
+    "Bis zu einer neuen Störung ausblenden" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hide until a new incident"
+          }
+        }
+      }
+    },
+    "Kosten heute" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cost today"
+          }
+        }
+      }
+    },
+    "Reset in" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resets in"
+          }
+        }
+      }
+    },
+    "API-Kosten heute %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API cost today %@"
+          }
+        }
+      }
+    },
+    "Reset der Sitzung in %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "session resets in %@"
+          }
+        }
+      }
+    },
+    "„Kosten heute“ zeigt, was Claude Code heute auf diesem Mac zu API-Listenpreisen gekostet hätte. Dafür liest die App die Protokolle von Claude Code, nur die Zähler." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Cost today” shows what Claude Code on this Mac would have cost today at API list prices. For this, the app reads Claude Code’s logs, only the counts."
+          }
+        }
+      }
+    },
+    "„Reset in“ zeigt Stunden und Minuten bis zum Reset der 5-Stunden-Sitzung. Ohne laufende Sitzung steht dort, was übrig ist." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Resets in” shows the hours and minutes until the 5-hour session resets. Without a running session, it shows what is left."
+          }
+        }
+      }
+    },
+    "Ring und Balken zeigen dabei, was übrig ist." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The ring and bars keep showing what is left."
+          }
+        }
+      }
+    },
+    "Tastenkürzel" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keyboard shortcut"
+          }
+        }
+      }
+    },
+    "Tastenkürzel zum Öffnen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keyboard shortcut to open"
+          }
+        }
+      }
+    },
+    "Kombination" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Combination"
+          }
+        }
+      }
+    },
+    "⌃⌥⌘ Leertaste" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌃⌥⌘ Space"
+          }
+        }
+      }
+    },
+    "Aktiv: %@ öffnet und schließt das Popover aus jeder App heraus. Im Popover aktualisiert ⌘R die Daten, ⌘, öffnet die Einstellungen und Esc schließt es." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Active: %@ opens and closes the popover from any app. In the popover, ⌘R refreshes, ⌘, opens the settings and Esc closes it."
+          }
+        }
+      }
+    },
+    "Öffnet und schließt das Popover aus jeder App heraus. Solange das Kürzel aktiv ist, erhalten andere Apps diese Kombination nicht." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens and closes the popover from any app. While the shortcut is active, other apps don’t receive this combination."
+          }
+        }
+      }
+    },
+    "Eine andere App verwendet %@ schon. Wähle eine andere Kombination oder beende die App." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another app already uses %@. Choose another combination or quit that app."
+          }
+        }
+      }
+    },
+    "macOS verwendet %@ schon selbst, siehe Systemeinstellungen ▸ Tastatur ▸ Tastaturkurzbefehle." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS itself already uses %@; see System Settings ▸ Keyboard ▸ Keyboard Shortcuts."
+          }
+        }
+      }
+    },
+    "%@ ließ sich nicht einrichten." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ couldn’t be set up."
+          }
+        }
+      }
+    },
+    "Einstellungen (⌘,)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Settings (⌘,)"
+          }
+        }
+      }
+    },
+    "Jetzt aktualisieren (⌘R)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refresh Now (⌘R)"
+          }
+        }
+      }
+    },
+    "Claude Ring beenden (⌘Q)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quit Claude Ring (⌘Q)"
+          }
+        }
+      }
+    },
+    "Claude-Nutzung abfragen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Get Claude Usage"
+          }
+        }
+      }
+    },
+    "Wie viel von der aktuellen Sitzung und vom Wochenlimit genutzt ist und wann sie zurückgesetzt werden, vom letzten Abruf von Claude Ring." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How much of the current session and the weekly limit is used and when they reset, from Claude Ring’s last update."
+          }
+        }
+      }
+    },
+    "API-Kosten von Claude Code" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code API Cost"
+          }
+        }
+      }
+    },
+    "Was die Tokens von Claude Code auf diesem Mac zu API-Listenpreisen gekostet hätten, für heute, 7 oder 30 Tage. Mit dem Abo zahlst du diesen Betrag nicht." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What Claude Code’s tokens on this Mac would have cost at API list prices, for today, 7 or 30 days. With a subscription, you don’t pay this amount."
+          }
+        }
+      }
+    },
+    "API-Kosten von Claude Code für ${period}" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code API cost for ${period}"
+          }
+        }
+      }
+    },
+    "Zeitraum" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Period"
+          }
+        }
+      }
+    },
+    "API-Kosten" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API cost"
+          }
+        }
+      }
+    },
+    "Sitzung genutzt (%)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Session used (%)"
+          }
+        }
+      }
+    },
+    "Sitzung übrig (%)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Session left (%)"
+          }
+        }
+      }
+    },
+    "Reset der Sitzung" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Session reset"
+          }
+        }
+      }
+    },
+    "Woche genutzt (%)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Week used (%)"
+          }
+        }
+      }
+    },
+    "Woche übrig (%)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Week left (%)"
+          }
+        }
+      }
+    },
+    "Reset der Woche" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weekly reset"
+          }
+        }
+      }
+    },
+    "Stand" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last updated"
+          }
+        }
+      }
+    },
+    "Zusammenfassung" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Summary"
+          }
+        }
+      }
+    },
+    "Kosten (US-Dollar)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cost (US dollars)"
+          }
+        }
+      }
+    },
+    "Tokens" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tokens"
+          }
+        }
+      }
+    },
+    "%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@"
+          }
+        }
+      }
+    },
+    "Sitzung: %lld %% übrig" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Session: %lld%% left"
+          }
+        }
+      }
+    },
+    "Sitzung: %lld %% genutzt" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Session: %lld%% used"
+          }
+        }
+      }
+    },
+    "Woche: %lld %% übrig" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Week: %lld%% left"
+          }
+        }
+      }
+    },
+    "Woche: %lld %% genutzt" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Week: %lld%% used"
+          }
+        }
+      }
+    },
+    "Claude Code heute: %@ zu API-Listenpreisen, %@ Tokens." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code today: %1$@ at API list prices, %2$@ tokens."
+          }
+        }
+      }
+    },
+    "Claude Code in den letzten 7 Tagen: %@ zu API-Listenpreisen, %@ Tokens." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code in the last 7 days: %1$@ at API list prices, %2$@ tokens."
+          }
+        }
+      }
+    },
+    "Claude Code in den letzten 30 Tagen: %@ zu API-Listenpreisen, %@ Tokens." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code in the last 30 days: %1$@ at API list prices, %2$@ tokens."
+          }
+        }
+      }
+    },
+    "Claude Ring hat noch keine Nutzungsdaten." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Ring has no usage data yet."
+          }
+        }
+      }
+    },
+    "Claude Ring hat noch keine Nutzungsdaten. %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Ring has no usage data yet. %@"
+          }
+        }
+      }
+    },
+    "Claude Ring liest den Token-Verbrauch gerade nicht. Einschalten unter Einstellungen ▸ Popover." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Ring isn’t reading token usage right now. Turn it on under Settings ▸ Popover."
+          }
+        }
+      }
+    },
+    "Verlauf der Limits" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limit history"
+          }
+        }
+      }
     }
   },
   "version" : "1.3"

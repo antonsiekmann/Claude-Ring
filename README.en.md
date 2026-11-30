@@ -55,16 +55,39 @@ Applications. Open it again any time via **right-click ▸ Setup…** or **Setti
 
   Every state has its own shape, so it reads without color too. With several sessions, yellow wins
   over coral over green.
+
+  Instead of the share, the number next to the ring can show what Claude Code would have cost today
+  at API list prices (`◔ $12`, with cents below $10) or the time until the session resets
+  (`◔ 1:23`); the ring keeps showing what is left. Choose it under Settings ▸ Menu Bar ▸ Value.
 - **Notification when Claude Code is waiting:** when a session has been waiting 10 seconds for an
   answer or approval, a notification names its project folder. Claude Code itself reports an open
   approval only after 6 seconds, so for approvals the notification comes about 16 seconds after the
   prompt. It leaves Notification Center as soon as the session continues. Clicking it brings the
   session's terminal or editor to the front (for background sessions it opens the popover). Can be
   turned off under Notifications ▸ Claude Code.
+- **Notification when Claude Code is done:** when a session is done after working at least a minute
+  (adjustable from 30 seconds to 5 minutes), a notification names its project folder and how long it
+  worked, e.g. “claude-ring · after 12 min”. See [Claude Code status](#claude-code-status).
+- **Claude status:** when Anthropic's status page reports a problem, the popover shows a calm note
+  with the newest incident and a link to the status page; a notification is optional. See
+  [Claude status](#claude-status).
 - **Popover (click):** a large ring for the session with a reset countdown, cards for the weekly limits,
   weekly usage by area, Claude Code's token usage with its value at API prices, and the running Claude
-  Code sessions.
-- **Menu (right-click):** Settings…, Refresh Now, Check for Updates…, Setup…, Quit.
+  Code sessions. Next to each session stands what it would have cost at API prices so far and how full
+  its context is, in orange from 80%. Clicking a session brings its terminal or editor to the front.
+  In the popover, ⌘R refreshes, ⌘, opens the settings and Esc closes it; the buttons' tooltips name the
+  shortcuts.
+- **Forecast:** below the session ring, when the limit will likely be reached at the pace so far
+  (“Limit expected at 4:40 PM”) or that it lasts until the reset; the weekly card does the same for the
+  week (“Expected to run out Wed 2:00 PM”). Optionally, a notification comes about 30 minutes ahead.
+- **Keyboard shortcut:** if you like, ⌃⌥⌘C (or ⌃⌥⌘U, ⌃⌥⌘ Space) opens and closes the popover from any
+  app, without an Accessibility permission. Off by default; turn it on under Settings ▸ General.
+- **Shortcuts:** the actions “Get Claude Usage” and “Claude Code API Cost” are available in the
+  Shortcuts app, in Spotlight and for Siri.
+- **Statistics (right-click ▸ Statistics…):** a window with Claude Code's last 30 days: cost per day by
+  model, projects and models with their share, what the prompt cache saved, the value compared with
+  your subscription, and a CSV export.
+- **Menu (right-click):** Settings…, Statistics…, Refresh Now, Check for Updates…, Setup…, Quit.
 
 ## Where the data comes from
 
@@ -98,6 +121,14 @@ cost on the API: for the current session (the same 5-hour window as the ring), t
 (up to the weekly reset) and the last 30 days. A row's tooltip lists input, output, cache writes and
 cache reads, and the cost per model.
 
+**Per session:** the “Claude Code” card shows what each running session would have cost so far,
+subagents included, and below it how full its context is: the tokens of the latest request of its main
+conversation against the model's context window (200,000 or 1 million tokens). Subagents don't count
+here, as they have a context of their own. From 80% the value turns orange, as Claude Code will
+compact the conversation soon. The tooltip lists tokens, context and model. Sessions and transcripts
+are matched by the session ID that the status dot's hook records. Until anything of a session has been
+read, such as right after it started, it shows without these values.
+
 - **Source:** the transcripts Claude Code writes anyway (`~/.claude/projects/**/*.jsonl`, subagents
   and workflows included). The app reads only the counts in `message.usage` plus an answer's model and
   time, never any input or content, and stores none of it on disk. Claude Code writes each answer
@@ -112,8 +143,101 @@ cache reads, and the cost per model.
   after 30 days (`cleanupPeriodDays`); with a shorter setting, more is missing. The amount is a
   comparison: with a subscription you don't pay it.
 - **Cost:** at launch the app reads the last 30 days of transcripts once, in parallel (about half a
-  second for 750 MB), then every two minutes and when the popover opens only what was added. Turned
-  off under Settings ▸ Popover, it reads nothing.
+  second for 750 MB), then every two minutes and when the popover opens only what was added. With
+  token usage turned off under Settings ▸ Popover and the menu bar not showing “Cost today”, it reads
+  the transcripts only when you open the statistics window, and the sessions show without cost and
+  context.
+- **In the menu bar:** “Cost today” under Settings ▸ Menu Bar ▸ Value shows today's amount (since
+  midnight) next to the ring, in whole dollars, with cents below $10. It follows the scan every two
+  minutes and starts over at $0 at midnight; while the transcripts are read for the first time, it
+  shows “…”.
+
+### History and forecast
+
+With every successful refresh, the app remembers the session and weekly usage, only percentages and
+reset times, in its preferences. An unchanged value only extends the current pause; older values are
+thinned out (one per ten minutes after six hours, one per hour after a day) and dropped after eight
+days, so a week takes about 12 KB (refreshing every 5 minutes). It costs no extra requests. After an
+account switch the history starts over.
+
+- **Forecast:** from the values of the current window (reset minus 5 hours or 7 days), the app
+  estimates the pace with a least-squares line and works out from the current value when 100% would be
+  reached. Pauses count with their length, values from before a reset not at all. It shows once there
+  are two values at least ten minutes apart, and only while usage grows.
+- **Notification:** under **Settings ▸ Notifications ▸ Forecast** (off by default), “Session limit
+  expected at 4:40 PM” comes about 30 minutes before the expected time, at most once per session and
+  only when that is before the reset. The app checks with every new value, so it may come up to one
+  refresh interval later.
+- **Chart:** the history also shows as a chart, the session over the last 24 hours and the week over
+  the last 7 days, with resets as dashed lines. Gaps appear while the Mac sleeps or the app isn't
+  running. It is part of the statistics window.
+
+### Statistics
+
+**Right-click ▸ Statistics…** (or **Window ▸ Statistics…** while one of the app's windows is open)
+opens a window with the last 30 days, today included. It uses the same transcripts, prices and limits
+as the “Token usage” card, and it can be resized.
+
+- **Cost per day:** bars stacked by model, with the 30-day total, today and the tokens above them. The
+  four most expensive models get a color each, the others show in gray as “Other”. Resting the pointer
+  on a day lists its models with their amounts.
+- **Your subscription’s value:** for example “30 days at API prices: $1,840 – 9 times your
+  subscription”. You enter the monthly price in US dollars in the window. Without one, the list price
+  of Pro ($20), Max 5x ($100) or Max 20x ($200) applies; for other plans the comparison appears once
+  you enter a price.
+- **Projects and models:** cost, tokens and share, the most expensive first. A project is named after
+  the folder Claude Code was started in (the shortest working folder in its transcripts); the tooltip
+  shows the path and the tokens by kind.
+- **Prompt cache:** the share of prompt tokens read from the cache and what that saved: the cache reads
+  at the model's normal input price minus their cache price. Below, what writing to the cache cost
+  extra, and the balance of both.
+- **Export as CSV…:** one line per day and model with the date (ISO 8601), model, input, output, cache
+  writes, cache reads and the cost in US dollars, with a dot as the decimal separator.
+
+With the card hidden in the popover, the app reads the transcripts only when the window opens and when
+it comes to the front again.
+
+### Claude status
+
+Every 10 minutes while the display is on and unlocked, and when the popover opens (at most once a
+minute), the app asks Anthropic's public status page:
+
+```
+GET https://status.claude.com/api/v2/summary.json
+```
+
+No sign-in and nothing about you, no cache and no cookies; one request is about 8 KB. When the page
+reports a problem or an open incident, the popover shows a calm note, such as “Claude: partially
+degraded” with the newest incident's name (in English, as Anthropic writes it), its stage and “Open
+Status Page”. “Hide” puts the note away until a new incident comes up or things get worse, so a long
+incident about another product doesn't stay in the way. When the page can't be reached, the app shows
+and sends nothing, and an answer older than 30 minutes goes away. Under Notifications ▸ Claude status
+you can get a notification per new incident (not for those already going on at launch) or turn the
+check off entirely.
+
+## Keyboard shortcut and Shortcuts
+
+**Keyboard shortcut to open** (Settings ▸ General, off by default): one of ⌃⌥⌘C, ⌃⌥⌘U or ⌃⌥⌘ Space
+opens and closes the popover, even while another app is in front. The choice is limited to combinations
+that macOS and common apps leave free; window managers like Rectangle use ⌃⌥ with a letter, and ⌃⌥
+Space switches the input source. The app registers the shortcut with Carbon's `RegisterEventHotKey`:
+macOS passes it only this one combination and no other keystrokes, so no Accessibility permission is
+needed. While the shortcut is active, other apps don't receive the combination. If another app already
+has it, or macOS uses it itself, the settings say so below the switch and try again the next time they
+open.
+
+**Shortcuts:** two actions for the Shortcuts app, Spotlight and Siri, with phrases in English and
+German (such as “Check usage with Claude Ring” or “Claude Ring cost today”):
+
+- **Get Claude Usage** answers with a short text, such as “Session: 87% left. Resets in 2 hours and
+  14 minutes. Week: 36% left. …” (used instead of left when the menu bar shows “Used”), and returns
+  the values one by one: session and week used and left in percent, both reset times and when the data
+  was fetched.
+- **Claude Code API Cost** for today, 7 or 30 days returns the amount in US dollars, the tokens and a
+  sentence about them.
+
+Both run in the app itself and answer with the data it has: no extra request to Anthropic, and the
+cost only while the app reads the token usage anyway. If Claude Ring isn't running, macOS launches it.
 
 ## Claude Code status
 
@@ -131,6 +255,21 @@ process ID, start and current folder, tool name, notification type, start or end
 code of an aborted answer and the session kind, never any input or content. It prints nothing and
 always exits successfully, so it can't disturb Claude Code. “Remove” takes everything out again.
 
+In the popover, clicking a session brings the app it runs in, its terminal or editor, to the front and
+closes the popover; the tooltip names the app. As with the notification, Claude Ring first checks that
+the process ID still belongs to the session, since macOS reuses them. Background sessions and sessions
+inside tmux don't run in such an app, so their rows can't be clicked.
+
+**Done notification:** when a session goes from working back to idle after working at least the time
+set (1 minute by default), “Claude Code is done” names the project folder and how long it worked. The
+whole answer counts, minus the time Claude Code waited for you; an answer that ends in a question is
+left to the waiting notification. When the usage limit or an API error ended the answer, the
+notification says “Claude Code hit the usage limit” or “Claude Code was interrupted”. None comes after
+you interrupt with Esc (Claude Code reports that as idle only a minute later), for background sessions,
+or for work that was already running when the app started. It comes 5 seconds after the end, so an
+answer that goes on right away (say, because of a Stop hook) sends none, and it leaves Notification
+Center once the session works again or ends. Clicking it brings the terminal or editor to the front.
+
 ## Updates
 
 Shortly after launch and then once a day, the app asks GitHub for the latest release (no account, no
@@ -146,7 +285,8 @@ instead.
 
 **Settings ▸ General ▸ Remove Claude Ring completely** removes everything the app created: the hook
 entries in `~/.claude/settings.json` (nothing else in it changes), `~/Library/Application
-Support/ClaudeRing`, the preferences, the login item and delivered notifications, caches and leftovers
+Support/ClaudeRing`, the preferences with the usage history, the login item and delivered
+notifications, caches and leftovers
 of interrupted updates, and the app itself if it is in Applications (to the Trash). Claude Code and its
 sign-in are never touched.
 

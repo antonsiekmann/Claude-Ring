@@ -5,23 +5,19 @@ struct MenuBarSettingsView: View {
     let monitor: UsageMonitor
     let sessions: ClaudeSessionStore
     let installer: HookInstaller
+    /// For today's cost in the preview.
+    var tokenUsage: TokenUsageStore?
 
     var body: some View {
         Form {
             Section {
-                MenuBarPreview(display: MenuBarDisplay.make(
-                    snapshot: monitor.snapshot,
-                    hasError: monitor.needsAttention,
-                    preferences: MenuBarDisplay.Preferences(
-                        style: settings.menuBarStyle,
-                        limit: settings.menuBarLimit,
-                        value: settings.menuBarValue,
-                        colorsRing: settings.colorsRing,
-                        showsStatusDot: settings.showsStatusDot,
-                        thresholds: settings.thresholds
-                    ),
-                    activity: sessions.aggregate
-                ))
+                // Each minute, like the countdown in the menu bar itself.
+                TimelineView(.everyMinute) { context in
+                    MenuBarPreview(display: MenuBarDisplay.make(
+                        monitor: monitor, settings: settings, activity: sessions.aggregate,
+                        tokenUsage: tokenUsage, now: context.date
+                    ))
+                }
             }
 
             Section {
@@ -36,19 +32,33 @@ struct MenuBarSettingsView: View {
                     }
                 }
                 .disabled(settings.menuBarStyle == .numbers)
+                // A pop-up like the two above: four segments wouldn't fit
+                // beside the label.
                 Picker("Wert", selection: $settings.menuBarValue) {
                     ForEach(MenuBarValue.allCases) { value in
                         Text(value.label).tag(value)
                     }
                 }
-                .pickerStyle(.segmented)
                 Toggle("Ring und Balken einfärben", isOn: $settings.colorsRing)
                     .disabled(settings.menuBarStyle == .numbers)
             } header: {
                 Text("Darstellung")
             } footer: {
-                Text("Die Farben wechseln an den Schwellen aus dem Tab „Mitteilungen“.")
-                    .foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Die Farben wechseln an den Schwellen aus dem Tab „Mitteilungen“.")
+                    switch settings.menuBarValue {
+                    case .costToday:
+                        Text("„Kosten heute“ zeigt, was Claude Code heute auf diesem Mac zu API-Listenpreisen gekostet hätte. Dafür liest die App die Protokolle von Claude Code, nur die Zähler.")
+                    case .sessionReset:
+                        Text("„Reset in“ zeigt Stunden und Minuten bis zum Reset der 5-Stunden-Sitzung. Ohne laufende Sitzung steht dort, was übrig ist.")
+                    case .remaining, .used:
+                        EmptyView()
+                    }
+                    if settings.menuBarStyle != .numbers, settings.menuBarValue == .costToday || settings.menuBarValue == .sessionReset {
+                        Text("Ring und Balken zeigen dabei, was übrig ist.")
+                    }
+                }
+                .foregroundStyle(.secondary)
             }
 
             StatusDotSection(settings: settings, installer: installer)

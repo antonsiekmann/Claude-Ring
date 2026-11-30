@@ -1,11 +1,11 @@
 import AppKit
 
-/// The main menu exists only for the settings window: while it is open the
+/// The main menu exists only for the app's windows: while one is open the
 /// app becomes a regular app, and without a main menu standard shortcuts like
 /// ⌘C, ⌘V or ⌘W would do nothing.
 @MainActor
 enum MainMenu {
-    static func make(settingsAction: Selector, target: AnyObject) -> NSMenu {
+    static func make(settingsAction: Selector, statisticsAction: Selector? = nil, target: AnyObject) -> NSMenu {
         let appName = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "Claude Ring"
         let mainMenu = NSMenu()
 
@@ -37,6 +37,11 @@ enum MainMenu {
         let windowMenu = NSMenu(title: String(localized: "Fenster"))
         windowMenu.addItem(withTitle: String(localized: "Schließen"), action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
         windowMenu.addItem(withTitle: String(localized: "Im Dock ablegen"), action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+        if let statisticsAction {
+            windowMenu.addItem(.separator())
+            let statistics = windowMenu.addItem(withTitle: String(localized: "Statistik …"), action: statisticsAction, keyEquivalent: "")
+            statistics.target = target
+        }
         mainMenu.addItem(submenu: windowMenu)
         NSApp.windowsMenu = windowMenu
 

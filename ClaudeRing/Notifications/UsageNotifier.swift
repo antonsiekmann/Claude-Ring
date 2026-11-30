@@ -25,6 +25,8 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
     @ObservationIgnored private let waitingDelay: Duration
     @ObservationIgnored private var waitingTracker = WaitingAlertTracker()
     @ObservationIgnored private var pendingWaitingAlerts: [String: Task<Void, Never>] = [:]
+    /// Warns ahead of the session limit; see `ForecastAlert`. Internal for tests.
+    @ObservationIgnored var forecastAlert = ForecastAlert()
     private static let stateKey = "thresholdStates"
     private static let announcedVersionKey = "announcedUpdateVersion"
     nonisolated private static let updateNotificationID = "update"
@@ -147,6 +149,9 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
             }
         }
         saveStates(states)
+        if let alert = forecastAlert.alert(for: snapshot, isEnabled: settings.notifiesBeforeSessionLimit, defaults: defaults, now: .now) {
+            post(id: alert.id, title: alert.title, body: alert.body)
+        }
     }
 
     /// Which limit a window stands for; each kind has its own titles.
@@ -167,6 +172,7 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
             pendingWaitingAlerts.removeValue(forKey: id)?.cancel()
             center.removeDeliveredNotifications(withIdentifiers: [Self.waitingPrefix + id])
         }
+        announceFinishedTurns(in: sessions)
         guard settings.notificationsEnabled, settings.notifiesWhenWaiting else { return }
         for session in changes.started {
             let delay = waitingDelay - .seconds(Date.now.timeIntervalSince(session.since))
@@ -192,6 +198,90 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
              body: String(localized: "„\(session.projectName)“ braucht deine Antwort oder Freigabe."),
              userInfo: [Self.pidKey: Int(session.pid)],
              threadIdentifier: "waiting")
+    }
+
+    // MARK: Finished turns
+
+    nonisolated private static let donePrefix = "done-"
+    @ObservationIgnored private var doneTracker = DoneAlertTracker()
+    @ObservationIgnored private var pendingDoneAlerts: [String: Task<Void, Never>] = [:]
+    /// How long a session stays idle before its end is announced, so a turn
+    /// that goes on right away, such as after a Stop hook, gets none.
+    /// Internal for tests.
+    @ObservationIgnored var doneDelay: Duration = .seconds(5)
+    /// How the turn of a session ended, from its hook file. Internal for tests.
+    @ObservationIgnored var turnEnding: @MainActor (ClaudeSession) -> TurnEnding? = {
+        TurnEnding.read(sessionID: $0.id, in: HookInstaller.Paths.standard.sessions)
+    }
+    /// Takes notifications back from the Notification Center; tests collect
+    /// the identifiers instead. Internal for tests.
+    @ObservationIgnored var withdrawDelivered: @MainActor ([String]) -> Void = {
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: $0)
+    }
+
+    /// Announces the turns of Claude Code sessions that are done after
+    /// working at least the time from the settings, and takes announcements
+    /// back once their session goes on or ends.
+    private func announceFinishedTurns(in sessions: [ClaudeSession]) {
+        let changes = doneTracker.update(sessions, minimumWork: settings.doneAlertMinimum.timeInterval)
+        if !changes.outdated.isEmpty {
+            for id in changes.outdated {
+                pendingDoneAlerts.removeValue(forKey: id)?.cancel()
+            }
+            withdrawDelivered(changes.outdated.map { Self.donePrefix + $0 })
+        }
+        guard settings.notificationsEnabled, settings.notifiesWhenDone else { return }
+        for finished in changes.finished {
+            // Read right away: the file holds the next event soon.
+            guard let ending = turnEnding(finished.session) else { continue }
+            let id = finished.session.id
+            let delay = doneDelay
+            pendingDoneAlerts[id]?.cancel()
+            pendingDoneAlerts[id] = Task { [weak self] in
+                try? await Task.sleep(for: delay)
+                guard !Task.isCancelled else { return }
+                self?.pendingDoneAlerts[id] = nil
+                self?.announceDone(finished, ending: ending)
+            }
+        }
+    }
+
+    private func announceDone(_ finished: DoneAlertTracker.Finished, ending: TurnEnding) {
+        guard settings.notificationsEnabled, settings.notifiesWhenDone else { return }
+        guard isAuthorized else {
+            recheckAuthorization { [weak self] in self?.announceDone(finished, ending: ending) }
+            return
+        }
+        let session = finished.session
+        let title = switch ending {
+        case .finished: String(localized: "Claude Code ist fertig")
+        case .usageLimit: String(localized: "Claude Code hat das Nutzungslimit erreicht")
+        case .failed: String(localized: "Claude Code wurde unterbrochen")
+        }
+        post(id: Self.donePrefix + session.id, title: title,
+             body: String(localized: "\(session.projectName) · nach \(DoneAlertTracker.durationText(finished.worked))"),
+             userInfo: [Self.pidKey: Int(session.pid)],
+             threadIdentifier: "done")
+    }
+
+    // MARK: Claude status
+
+    nonisolated private static let incidentPrefix = "incident-"
+
+    /// Announces an incident that appeared on the status page since the
+    /// last check.
+    func announceIncident(_ incident: AnthropicStatus.Incident, in status: AnthropicStatus) {
+        guard settings.notificationsEnabled, settings.checksAnthropicStatus, settings.notifiesAboutIncidents else { return }
+        guard isAuthorized else {
+            recheckAuthorization { [weak self] in self?.announceIncident(incident, in: status) }
+            return
+        }
+        post(id: Self.incidentPrefix + incident.id, title: status.headline, body: incident.name,
+             threadIdentifier: "status")
+    }
+
+    private func openStatusPage() {
+        NSWorkspace.shared.open(AnthropicStatus.pageURL)
     }
 
     /// Once that version or a newer one runs, its announcement goes from the
@@ -309,6 +399,11 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
         } else if request.identifier.hasPrefix(Self.waitingPrefix) {
             let pid = request.content.userInfo[Self.pidKey] as? Int
             await showWaitingSession(pid: pid.map(pid_t.init), deliveredAt: response.notification.date)
+        } else if request.identifier.hasPrefix(Self.donePrefix) {
+            let pid = request.content.userInfo[Self.pidKey] as? Int
+            await showWaitingSession(pid: pid.map(pid_t.init), deliveredAt: response.notification.date)
+        } else if request.identifier.hasPrefix(Self.incidentPrefix) {
+            await openStatusPage()
         }
     }
 

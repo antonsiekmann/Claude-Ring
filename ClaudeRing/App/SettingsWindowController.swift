@@ -21,7 +21,9 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         hookInstaller: HookInstaller,
         uninstaller: AppUninstaller,
         updater: AppUpdater,
-        openWelcome: @escaping () -> Void = {}
+        openWelcome: @escaping () -> Void = {},
+        tokenUsage: TokenUsageStore? = nil,
+        hotKey: GlobalHotKey? = nil
     ) {
         // The tabs exist before the window: a window created around an empty
         // tab view controller keeps layout constraints of tabs shown earlier,
@@ -37,9 +39,10 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
             tabController.addTabViewItem(item)
         }
         addTab(GeneralSettingsView(settings: settings, launchAtLogin: launchAtLogin, uninstaller: uninstaller, updater: updater,
-                                   openWelcome: openWelcome),
+                                   openWelcome: openWelcome, hotKey: hotKey),
                title: String(localized: "Allgemein"), symbol: "gearshape")
-        addTab(MenuBarSettingsView(settings: settings, monitor: monitor, sessions: sessions, installer: hookInstaller),
+        addTab(MenuBarSettingsView(settings: settings, monitor: monitor, sessions: sessions, installer: hookInstaller,
+                                   tokenUsage: tokenUsage),
                title: String(localized: "Menüleiste"), symbol: "menubar.rectangle")
         addTab(PopoverSettingsView(settings: settings),
                title: String(localized: "Popover"), symbol: "rectangle.stack")

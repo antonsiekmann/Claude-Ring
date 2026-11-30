@@ -35,3 +35,22 @@ enum HostApp {
         return parent > 1 ? parent : nil
     }
 }
+
+extension HostApp {
+    /// The app of a running Claude Code session. Nil when the session runs
+    /// without one, or when its pid now belongs to a process that started
+    /// after the session's record: macOS reuses pids.
+    @MainActor
+    static func of(_ session: ClaudeSession, probe: any ProcessProbing = SystemProcessProbe()) -> NSRunningApplication? {
+        guard probe.isAlive(pid: session.pid, recordedAt: session.since) else { return nil }
+        return of(pid: session.pid)
+    }
+
+    /// Brings `app` to the front. Activation is cooperative since macOS 14,
+    /// so the menu bar app hands it over first.
+    @MainActor
+    static func activate(_ app: NSRunningApplication) {
+        NSApp.yieldActivation(to: app)
+        app.activate()
+    }
+}

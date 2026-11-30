@@ -9,6 +9,40 @@ Release-Job ab.
 
 ## 1.2.6
 
+### Neu
+
+- Vorhersage im Popover: Unter dem Sitzungsring steht, wann das Limit beim bisherigen Tempo
+  voraussichtlich erreicht ist („Limit voraussichtlich um 16:40“) oder dass es bis zum Reset reicht;
+  die Wochenkarte zeigt dasselbe für die Woche. Auf Wunsch kommt etwa 30 Minuten vorher eine
+  Mitteilung (Einstellungen ▸ Mitteilungen ▸ Vorhersage, standardmäßig aus).
+- Statistik: ein eigenes Fenster (Rechtsklick ▸ Statistik …) mit den letzten 30 Tagen von Claude Code:
+  Kosten pro Tag zu API-Listenpreisen als Balken nach Modell, Projekte und Modelle mit ihrem Anteil,
+  was der Prompt-Cache gespart hat, der Verlauf von Sitzungs- und Wochenlimit und der Wert im
+  Vergleich zu deinem Abo („das 9-Fache deines Abos“). „Als CSV exportieren …“ sichert eine Zeile pro
+  Tag und Modell.
+- Die Claude-Code-Sitzungen im Popover zeigen, was jede bisher gekostet hätte, Subagenten
+  eingeschlossen, und wie voll ihr Kontext ist; ab 80 % in Orange, dann komprimiert Claude Code bald.
+  Ein Klick auf eine Sitzung holt ihr Terminal oder ihren Editor nach vorn.
+- Neue Mitteilung „Claude Code ist fertig“, wenn eine Sitzung nach mindestens einer Minute Arbeit
+  fertig ist (einstellbar von 30 Sekunden bis 5 Minuten), mit Projektordner und Arbeitszeit. Beendet
+  das Nutzungslimit oder ein API-Fehler die Arbeit, sagt die Mitteilung das.
+- Claude-Status: Meldet die Statusseite von Anthropic eine Störung, zeigt das Popover einen ruhigen
+  Hinweis mit dem neuesten Vorfall und einem Link; auf Wunsch kommt eine Mitteilung pro neuer
+  Störung. Abschaltbar unter Einstellungen ▸ Mitteilungen ▸ Claude-Status.
+- Die Menüleiste kann neben dem Ring auch „Kosten heute“ (etwa `12 $`) oder „Reset in“ (etwa `1:23`)
+  zeigen. Einstellbar unter Einstellungen ▸ Menüleiste ▸ Wert.
+- Tastenkürzel zum Öffnen: Auf Wunsch öffnet und schließt ⌃⌥⌘C, ⌃⌥⌘U oder ⌃⌥⌘ Leertaste das Popover
+  aus jeder App heraus, ohne Freigabe unter Bedienungshilfen (Einstellungen ▸ Allgemein).
+- Kurzbefehle: „Claude-Nutzung abfragen“ und „API-Kosten von Claude Code“ stehen in der App
+  Kurzbefehle, in Spotlight und für Siri bereit, auf Deutsch und Englisch.
+- Im Popover aktualisiert ⌘R, ⌘, öffnet die Einstellungen; die Tooltips der Knöpfe nennen die Kürzel.
+
+### Geändert
+
+- Ein 403 von einem VPN, Proxy oder einer Firewall heißt jetzt so („Die Abfrage wurde abgewiesen“)
+  statt „Anthropic drosselt die Abfragen“; die App wartet weiter wie bei einer Drosselung.
+- „Wert“ unter Einstellungen ▸ Menüleiste ist ein Aufklappmenü wie Stil und Limit.
+
 ### Behoben
 
 - „Bei der Anmeldung öffnen“ bleibt nach einem Update eingeschaltet. macOS bindet die Einstellung an

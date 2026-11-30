@@ -136,6 +136,93 @@ struct ViewSnapshotTests {
         try Self.write(UsagePopoverView(monitor: monitor, settings: settings, sessions: sessions, updater: updating, openSettings: {}), name: "popover-update")
     }
 
+    /// The session running out before its reset and the week lasting, and
+    /// the other way round.
+    @Test(.enabled(if: directory != nil))
+    func `Render usage forecasts in the popover`() throws {
+        let settings = AppSettings(defaults: store.defaults)
+        let now = Date.now
+        let sessionReset = now.addingTimeInterval(8_040)
+        let weeklyReset = now.addingTimeInterval(300_000)
+        let updater = AppUpdater(settings: settings, defaults: store.defaults)
+        let sessions = ClaudeSessionStore(directory: FileManager.default.temporaryDirectory.appending(path: "none-\(UUID())"))
+        for (name, sessionPerHour, weeklyPerDay) in [("popover-forecast", 35.0, 8.0), ("popover-forecast-weekly", 12.0, 20.0)] {
+            // Three days of the week, the last hour in the current session.
+            let history = UsageHistory(defaults: nil)
+            var date = now.addingTimeInterval(-72 * 3_600)
+            while date <= now {
+                let hours = date.timeIntervalSince(now) / 3_600
+                let inSession = hours >= -1
+                history.record(UsageSnapshot(
+                    session: UsageWindowInfo(id: "session", usedPercent: inSession ? 45 + sessionPerHour * hours : 0,
+                                             resetsAt: inSession ? sessionReset : nil),
+                    weekly: UsageWindowInfo(id: "weekly", usedPercent: 64 + weeklyPerDay * hours / 24, resetsAt: weeklyReset),
+                    scopedWeekly: [], breakdown: [], planName: nil
+                ), at: date)
+                date.addTimeInterval(inSession || hours > -1.5 ? 300 : 1_800)
+            }
+            let monitor = UsageMonitor(settings: settings, history: history)
+            monitor.showPreview(snapshot: UsageSnapshot(
+                session: UsageWindowInfo(id: "session", usedPercent: 45, resetsAt: sessionReset),
+                weekly: UsageWindowInfo(id: "weekly", usedPercent: 64, resetsAt: weeklyReset),
+                scopedWeekly: [UsageWindowInfo(id: "weekly_scoped_fable", modelName: "Fable", usedPercent: 91, resetsAt: weeklyReset)],
+                breakdown: [], planName: "Max 20x"
+            ))
+            try Self.write(UsagePopoverView(monitor: monitor, settings: settings, sessions: sessions, updater: updater, openSettings: {}), name: name)
+        }
+    }
+
+    /// A week with two blocks of work a day and a weekly reset four days ago.
+    @Test(.enabled(if: directory != nil))
+    func `Render the usage history chart`() throws {
+        let now = Date.now
+        let history = UsageHistory(defaults: nil)
+        var session = 0.0
+        var sessionReset: Date?
+        var weekly = 35.0
+        var weeklyReset = now.addingTimeInterval(-4 * 86_400)
+        var date = now.addingTimeInterval(-7.5 * 86_400)
+        while date <= now {
+            let age = now.timeIntervalSince(date)
+            let hourOfDay = age.truncatingRemainder(dividingBy: 86_400) / 3_600
+            let day = Int(age / 86_400)
+            if let reset = sessionReset, reset <= date {
+                session = 0
+                sessionReset = nil
+            }
+            if weeklyReset <= date {
+                weekly = 0
+                weeklyReset.addTimeInterval(7 * 86_400)
+            }
+            if (0.5...4).contains(hourOfDay) || (8...14).contains(hourOfDay) {
+                if sessionReset == nil { sessionReset = date.addingTimeInterval(5 * 3_600) }
+                let pace = Double(2 + day % 3)
+                session = min(100, session + pace)
+                weekly = min(100, weekly + pace / 8)
+            }
+            history.record(UsageSnapshot(
+                session: UsageWindowInfo(id: "session", usedPercent: session, resetsAt: sessionReset),
+                weekly: UsageWindowInfo(id: "weekly", usedPercent: weekly, resetsAt: weeklyReset),
+                scopedWeekly: [], breakdown: [], planName: nil
+            ), at: date)
+            date.addTimeInterval(600)
+        }
+        try Self.write(UsageHistoryChart(history: history, now: now).padding(20).frame(width: 560), name: "history-chart")
+        try Self.write(UsageHistoryChart(history: UsageHistory(defaults: nil), now: now).padding(20).frame(width: 560),
+                       name: "history-chart-empty")
+    }
+
+    @Test(.enabled(if: directory != nil))
+    func `Render the forecast notification setting`() async throws {
+        let settings = AppSettings(defaults: store.defaults)
+        settings.notificationsEnabled = true
+        settings.notifiesBeforeSessionLimit = true
+        let notifier = UsageNotifier(settings: settings, defaults: store.defaults, authorizationStatus: { .authorized })
+        await notifier.refreshAuthorization()
+        try Self.write(NotificationSettingsView(settings: settings, notifier: notifier).frame(width: 520),
+                       name: "settings-notifications-forecast")
+    }
+
     /// Long names and waits, a working folder and more sessions than rows.
     @Test(.enabled(if: directory != nil))
     func `Render many Claude Code sessions`() throws {
@@ -166,6 +253,105 @@ struct ViewSnapshotTests {
         try Self.write(UsagePopoverView(monitor: UsageMonitor(settings: settings), settings: settings, sessions: sessions, updater: updater, openSettings: {}), name: "popover-sessions")
     }
 
+    /// Cost and context per session: one nearly full, one waiting for hours,
+    /// one in the background, one whose transcripts haven't been read yet.
+    @Test(.enabled(if: directory != nil))
+    func `Render Claude Code sessions with cost and context`() throws {
+        let settings = AppSettings(defaults: store.defaults)
+        let folder = TemporaryFolder("popover-session-usage")
+        let records: [(session: String, event: String, cwd: String, project: String?, kind: String?, age: TimeInterval)] = [
+            ("a", "Elicitation", "/Users/me/claude-ring", nil, nil, 190),
+            ("b", "UserPromptSubmit", "/Users/me/shop-app/ios", "/Users/me/shop-app", nil, 600),
+            ("c", "Stop", "/Users/me/website", nil, "bg", 3_900),
+            ("d", "Stop", "/Users/me/notes", nil, nil, 7_200),
+            ("e", "Elicitation", "/Users/me/api-server", nil, nil, 8_000),
+        ]
+        // Finder stands in for the terminal of the first session, which makes
+        // its row a button.
+        let finder = NSWorkspace.shared.runningApplications.first { $0.bundleIdentifier == "com.apple.finder" }
+        for (index, record) in records.enumerated() {
+            let pid = index == 0 ? finder.map { Int($0.processIdentifier) } ?? 50 : 50 + index
+            let project = record.project.map { #""\#($0)""# } ?? "null"
+            let kind = record.kind.map { #""\#($0)""# } ?? "null"
+            let json = #"{"pid":\#(pid),"event":"\#(record.event)","session":"\#(record.session)","cwd":"\#(record.cwd)","project":\#(project),"kind":\#(kind)}"#
+            let url = folder.url.appending(path: "\(pid)-\(record.session).json")
+            try Data(json.utf8).write(to: url)
+            try FileManager.default.setAttributes([.modificationDate: Date.now.addingTimeInterval(-record.age)], ofItemAtPath: url.path)
+        }
+        let sessions = ClaudeSessionStore(directory: folder.url, processProbe: AlwaysAlive())
+        sessions.reloadNow()
+
+        let tokens = TokenUsageStore(directory: folder.url.appending(path: "none"))
+        tokens.showPreview(records: [
+            // 452,000 of Opus 5.5's 1M tokens, plus a subagent with a context of its own.
+            .init(date: .now.addingTimeInterval(-120), model: "claude-opus-5-5",
+                  counts: .init(input: 2_000, output: 30_000, cacheWrite5m: 50_000, cacheWrite1h: 0, cacheRead: 400_000), cost: 4.20, sessionID: "a"),
+            .init(date: .now.addingTimeInterval(-60), model: "claude-opus-5-5",
+                  counts: .init(input: 1_000, output: 8_000, cacheWrite5m: 20_000, cacheWrite1h: 0, cacheRead: 150_000), cost: 1.10,
+                  sessionID: "a", isSidechain: true),
+            // 172,000 of Sonnet 4.5's 200,000 tokens: compacting soon.
+            .init(date: .now.addingTimeInterval(-30), model: "claude-sonnet-4-5",
+                  counts: .init(input: 1_000, output: 6_000, cacheWrite5m: 11_000, cacheWrite1h: 0, cacheRead: 160_000), cost: 0.85, sessionID: "b"),
+            .init(date: .now.addingTimeInterval(-3_900), model: "claude-haiku-4-5",
+                  counts: .init(input: 500, output: 1_200, cacheWrite5m: 1_500, cacheWrite1h: 0, cacheRead: 10_000), cost: 0.02, sessionID: "c"),
+            // Waiting for hours: only the number fits next to the status.
+            .init(date: .now.addingTimeInterval(-8_000), model: "claude-fable-5-2",
+                  counts: .init(input: 3_000, output: 210_000, cacheWrite5m: 900_000, cacheWrite1h: 0, cacheRead: 61_000), cost: 1_234.56, sessionID: "e"),
+        ])
+
+        let updater = AppUpdater(settings: settings, defaults: store.defaults)
+        try Self.write(UsagePopoverView(monitor: UsageMonitor(settings: settings), settings: settings, sessions: sessions, updater: updater,
+                                        openSettings: {}, tokenUsage: tokens), name: "popover-session-usage")
+        try Self.write(ClaudeSessionsCard(sessions: sessions.sessions, tokenUsage: tokens)
+            .padding(UsagePopoverView.padding)
+            .frame(width: 340)
+            .containerShape(.rect(cornerRadius: UsagePopoverView.containerRadius)), name: "sessions-card-usage")
+    }
+
+    /// The note about a disturbance at Anthropic, and the settings for it and
+    /// for finished Claude Code turns.
+    @Test(.enabled(if: directory != nil))
+    func `Render the Claude status note and its settings`() throws {
+        let defaults = store.defaults
+        let settings = AppSettings(defaults: defaults)
+        let response = try UsageAPIClient.makeDecoder().decode(UsageResponse.self, from: Data(#"""
+        { "limits": [
+            { "kind": "session", "percent": 13, "resets_at": "\#(Date.now.addingTimeInterval(8040).formatted(.iso8601))" },
+            { "kind": "weekly_all", "percent": 64, "resets_at": "\#(Date.now.addingTimeInterval(300_000).formatted(.iso8601))" } ] }
+        """#.utf8))
+        let monitor = UsageMonitor(settings: settings)
+        monitor.showPreview(snapshot: UsageSnapshot(
+            response: response,
+            credentials: .init(accessToken: "t", expiresAt: nil, subscriptionType: "max", rateLimitTier: "default_claude_max_5x")
+        ))
+        let sessions = ClaudeSessionStore(directory: FileManager.default.temporaryDirectory.appending(path: "none-\(UUID())"))
+        let updater = AppUpdater(settings: settings, defaults: defaults)
+
+        // As on 30 November 2026: a long incident about another product.
+        let watched = AnthropicStatusStore()
+        watched.showPreview(status: AnthropicStatus(indicator: .minor, incidents: [
+            .init(id: "3vbyqgnswwxq", name: "Claude for Microsoft 365 add-in missing for some users",
+                  phase: .monitoring, impact: .major, startedAt: .now.addingTimeInterval(-6 * 86_400)),
+        ]))
+        try Self.write(UsagePopoverView(monitor: monitor, settings: settings, sessions: sessions, updater: updater,
+                                        openSettings: {}, anthropicStatus: watched), name: "popover-status")
+
+        let outage = AnthropicStatusStore()
+        outage.showPreview(status: AnthropicStatus(indicator: .critical, incidents: [
+            .init(id: "b", name: "Elevated errors on Claude Opus 5.5 and Claude Code",
+                  phase: .investigating, impact: .critical, startedAt: .now),
+            .init(id: "a", name: "Slow responses on claude.ai", phase: .identified, impact: .minor,
+                  startedAt: .now.addingTimeInterval(-3_600)),
+        ]))
+        try Self.write(UsagePopoverView(monitor: monitor, settings: settings, sessions: sessions, updater: updater,
+                                        openSettings: {}, anthropicStatus: outage), name: "popover-status-outage")
+
+        settings.notificationsEnabled = true
+        let notifier = UsageNotifier(settings: settings, defaults: defaults, authorizationStatus: { .authorized })
+        try Self.write(NotificationSettingsView(settings: settings, notifier: notifier).frame(width: 520),
+                       name: "settings-notifications-enabled")
+    }
+
     @Test(.enabled(if: directory != nil))
     func `Render update states in the general settings`() throws {
         let defaults = store.defaults
@@ -187,6 +373,66 @@ struct ViewSnapshotTests {
         available.showPreview(release: Self.previewRelease)
         try Self.write(GeneralSettingsView(settings: settings, launchAtLogin: LaunchAtLogin(), uninstaller: uninstaller, updater: available)
             .frame(width: 520), name: "settings-general-update")
+    }
+
+    /// Today's cost and the countdown, with the live preview and the note
+    /// under the options.
+    @Test(.enabled(if: directory != nil))
+    func `Render cost and countdown in the menu bar settings`() throws {
+        let settings = AppSettings(defaults: store.defaults)
+        let folder = TemporaryFolder("menubar-settings")
+        let monitor = UsageMonitor(settings: settings)
+        monitor.showPreview(snapshot: UsageSnapshot(
+            session: UsageWindowInfo(id: "session", usedPercent: 13, resetsAt: .now.addingTimeInterval(8_040)),
+            weekly: UsageWindowInfo(id: "weekly", usedPercent: 64, resetsAt: .now.addingTimeInterval(300_000)),
+            scopedWeekly: [], breakdown: [], planName: nil
+        ))
+        let tokens = TokenUsageStore(directory: folder.url.appending(path: "none"))
+        tokens.showPreview(records: [
+            .init(date: .now, model: "claude-opus-5-5", counts: .init(output: 900_000), cost: 12.4),
+        ])
+        let sessions = ClaudeSessionStore(directory: folder.url.appending(path: "Sessions"))
+        let installer = HookInstaller(paths: .init(home: folder.url))
+
+        for (name, value) in [("settings-menubar-cost", MenuBarValue.costToday), ("settings-menubar-reset", .sessionReset)] {
+            settings.menuBarValue = value
+            try Self.write(MenuBarSettingsView(settings: settings, monitor: monitor, sessions: sessions, installer: installer, tokenUsage: tokens)
+                .frame(width: 520), name: name)
+        }
+    }
+
+    /// The global shortcut while it works and while another app has it.
+    @Test(.enabled(if: directory != nil))
+    func `Render the keyboard shortcut in the general settings`() throws {
+        let defaults = store.defaults
+        let settings = AppSettings(defaults: defaults)
+        let folder = TemporaryFolder("hotkey-settings")
+        let launchAtLogin = LaunchAtLogin(
+            readStatus: { .notRegistered }, register: {}, unregister: {}, isAvailable: true, defaults: nil,
+            build: "1.2.6 (31)", notificationCenter: NotificationCenter()
+        )
+        let uninstaller = AppUninstaller(
+            footprint: AppFootprint(home: folder.url, bundleIdentifier: "test", executableName: "test"),
+            hookInstaller: HookInstaller(paths: .init(home: folder.url)),
+            launchAtLogin: launchAtLogin,
+            notifier: UsageNotifier(settings: settings, defaults: defaults)
+        )
+        let updater = AppUpdater(settings: settings, defaults: defaults, currentVersion: AppVersion("1.2.6"))
+        updater.showPreview(release: nil, lastChecked: .now.addingTimeInterval(-600))
+        settings.opensWithHotKey = true
+
+        let registrar = StubHotKeyRegistrar()
+        let active = GlobalHotKey(registrar: registrar, isReservedBySystem: { _ in false })
+        active.update(.controlOptionCommandC)
+        try Self.write(GeneralSettingsView(settings: settings, launchAtLogin: launchAtLogin, uninstaller: uninstaller, updater: updater,
+                                           hotKey: active).frame(width: 520), name: "settings-general-hotkey")
+
+        registrar.taken = [.controlOptionCommandU]
+        let taken = GlobalHotKey(registrar: registrar, isReservedBySystem: { _ in false })
+        taken.update(.controlOptionCommandU)
+        settings.hotKey = .controlOptionCommandU
+        try Self.write(GeneralSettingsView(settings: settings, launchAtLogin: launchAtLogin, uninstaller: uninstaller, updater: updater,
+                                           hotKey: taken).frame(width: 520), name: "settings-general-hotkey-taken")
     }
 
     @Test(.enabled(if: directory != nil))
@@ -226,6 +472,86 @@ struct ViewSnapshotTests {
                 notesHeight: WhatsNewView.notesHeight(for: releases), close: {}
             ), name: name)
         }
+    }
+
+    /// Wide and at the window's minimum width with a day under the pointer,
+    /// then without data and while the first scan runs.
+    @Test(.enabled(if: directory != nil))
+    func `Render the statistics window`() throws {
+        let settings = AppSettings(defaults: store.defaults)
+        // A day of steadily growing session and weekly use, for the history card.
+        let history = UsageHistory(defaults: nil)
+        let now = Date.now
+        var date = now.addingTimeInterval(-24 * 3_600)
+        let window: TimeInterval = 5 * 3_600
+        while date <= now {
+            // Five-hour sessions ending an hour from now, each filling up to 70 %.
+            let windowsAhead = ((now.addingTimeInterval(3_600)).timeIntervalSince(date) / window).rounded(.down)
+            let reset = now.addingTimeInterval(3_600 - windowsAhead * window)
+            let elapsed = date.timeIntervalSince(reset.addingTimeInterval(-window))
+            history.record(UsageSnapshot(
+                session: UsageWindowInfo(id: "session", usedPercent: elapsed / window * 70, resetsAt: reset),
+                weekly: UsageWindowInfo(id: "weekly", usedPercent: 64 - now.timeIntervalSince(date) / 3_600 * 0.8,
+                                        resetsAt: now.addingTimeInterval(300_000)),
+                scopedWeekly: [], breakdown: [], planName: nil
+            ), at: date)
+            date.addTimeInterval(900)
+        }
+        let monitor = UsageMonitor(settings: settings, history: history)
+        // Max 5x suggests its list price of 100 dollars.
+        monitor.showPreview(snapshot: UsageSnapshot(
+            response: UsageResponse(limits: []),
+            credentials: .init(accessToken: "t", expiresAt: nil, subscriptionType: "max", rateLimitTier: "default_claude_max_5x")
+        ))
+        let none = FileManager.default.temporaryDirectory.appending(path: "statistics-\(UUID())")
+        let tokens = TokenUsageStore(directory: none)
+        tokens.showPreview(records: Self.statisticsRecords())
+        try Self.write(StatisticsContent(tokenUsage: tokens, settings: settings, monitor: monitor).padding(20).frame(width: 720),
+                       name: "statistics")
+
+        settings.monthlyPlanPrice = 200
+        let twoDaysAgo = Calendar.current.date(byAdding: .day, value: -2, to: Calendar.current.startOfDay(for: .now))
+        try Self.write(StatisticsContent(tokenUsage: tokens, settings: settings, monitor: monitor, selectedDay: twoDaysAgo)
+            .padding(20).frame(width: StatisticsView.minimumSize.width), name: "statistics-narrow")
+
+        let empty = TokenUsageStore(directory: none)
+        empty.showPreview(records: [])
+        try Self.write(StatisticsContent(tokenUsage: empty, settings: settings, monitor: monitor).padding(20).frame(width: 720),
+                       name: "statistics-empty")
+        try Self.write(StatisticsContent(tokenUsage: TokenUsageStore(directory: none), settings: settings, monitor: monitor)
+            .padding(20).frame(width: 720), name: "statistics-loading")
+    }
+
+    /// 30 days of a busy month: lighter Sundays, a main model with a few
+    /// others, eight projects and an unknown model with an estimated price.
+    private static func statisticsRecords(now: Date = .now) -> [TokenUsageRecord] {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: now)
+        let projects = ["claude-ring", "Ticketverkauf", "shop-app", "logiclogistic", "dotfiles", "website", "notes", "experiments"]
+        let models: [(id: String, dollars: Double)] = [
+            ("claude-opus-5-5", 42), ("claude-fable-5-2", 18), ("claude-sonnet-5-5", 6), ("claude-haiku-5-5", 0.6),
+            ("claude-opus-5", 3), ("claude-sonnet-9", 1.2),
+        ]
+        var records: [TokenUsageRecord] = []
+        for offset in 0..<30 {
+            guard let day = calendar.date(byAdding: .day, value: -offset, to: today) else { continue }
+            let isSunday = calendar.component(.weekday, from: day) == 1
+            let intensity = (isSunday ? 0.15 : 0.55) + Double((offset * 7) % 11) / 12
+            for (index, model) in models.enumerated() where index == 0 || (offset + index) % (index + 1) != 0 {
+                let project = projects[[0, 0, 1, 0, 2, 1, 3, 0, 4, 5, 6, 7][(offset * 5 + index) % 12]]
+                let cost = model.dollars * intensity
+                records.append(TokenUsageRecord(
+                    date: day.addingTimeInterval(Double(9 * 3_600 + index * 1_800)), model: model.id,
+                    counts: TokenCounts(
+                        input: Int(cost * 900), output: Int(cost * 9_000), cacheWrite5m: Int(cost * 35_000),
+                        cacheWrite1h: Int(cost * 9_000), cacheRead: Int(cost * 1_400_000)
+                    ),
+                    cost: cost, isEstimate: model.id == "claude-sonnet-9",
+                    projectKey: "-Users-me-\(project)", cwd: "/Users/me/\(project)"
+                ))
+            }
+        }
+        return records
     }
 
     private static let previewRelease = AppRelease(

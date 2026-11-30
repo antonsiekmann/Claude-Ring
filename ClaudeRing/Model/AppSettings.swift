@@ -56,6 +56,11 @@ enum MenuBarLimit: String, CaseIterable, Identifiable, Sendable {
 enum MenuBarValue: String, CaseIterable, Identifiable, Sendable {
     case remaining
     case used
+    /// What Claude Code used today, at API list prices. The ring stays on
+    /// the remaining share.
+    case costToday
+    /// The time until the session resets, like the popover's countdown.
+    case sessionReset
 
     var id: String { rawValue }
 
@@ -63,6 +68,8 @@ enum MenuBarValue: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .remaining: "Übrig"
         case .used: "Genutzt"
+        case .costToday: "Kosten heute"
+        case .sessionReset: "Reset in"
         }
     }
 }
@@ -76,6 +83,16 @@ final class AppSettings {
     }
     var checksForUpdates: Bool {
         didSet { defaults.set(checksForUpdates, forKey: Key.checksForUpdates) }
+    }
+
+    // MARK: Keyboard shortcut
+    /// A shortcut that opens and closes the popover from any app. Off by
+    /// default: while on, no other app receives the combination.
+    var opensWithHotKey: Bool {
+        didSet { defaults.set(opensWithHotKey, forKey: Key.opensWithHotKey) }
+    }
+    var hotKey: HotKeyCombination {
+        didSet { defaults.set(hotKey.rawValue, forKey: Key.hotKey) }
     }
 
     // MARK: Menu bar
@@ -110,6 +127,11 @@ final class AppSettings {
     var showsTokenUsage: Bool {
         didSet { defaults.set(showsTokenUsage, forKey: Key.showsTokenUsage) }
     }
+    /// Whether the transcripts are read at all: for the popover's card, or
+    /// for today's cost in the menu bar.
+    var readsTokenUsage: Bool {
+        showsTokenUsage || menuBarValue == .costToday
+    }
 
     // MARK: Notifications
     var notificationsEnabled: Bool {
@@ -129,12 +151,24 @@ final class AppSettings {
     var notifiesOnSessionReset: Bool {
         didSet { defaults.set(notifiesOnSessionReset, forKey: Key.notifiesOnSessionReset) }
     }
+    /// About half an hour before the session limit is reached at the pace so far.
+    var notifiesBeforeSessionLimit: Bool {
+        didSet { defaults.set(notifiesBeforeSessionLimit, forKey: Key.notifiesBeforeSessionLimit) }
+    }
     var notifiesAboutUpdates: Bool {
         didSet { defaults.set(notifiesAboutUpdates, forKey: Key.notifiesAboutUpdates) }
     }
     /// A Claude Code session waits for an answer or an approval.
     var notifiesWhenWaiting: Bool {
         didSet { defaults.set(notifiesWhenWaiting, forKey: Key.notifiesWhenWaiting) }
+    }
+    /// A Claude Code session finished a turn it worked on for a while.
+    var notifiesWhenDone: Bool {
+        didSet { defaults.set(notifiesWhenDone, forKey: Key.notifiesWhenDone) }
+    }
+    /// How long a turn must have worked for its end to be announced.
+    var doneAlertMinimum: DoneAlertMinimum {
+        didSet { defaults.set(doneAlertMinimum.rawValue, forKey: Key.doneAlertMinimum) }
     }
 
     /// The thresholds for colors and notifications alike.
@@ -145,6 +179,22 @@ final class AppSettings {
     /// The hint in the popover to set up the status dot was put away.
     var dismissedStatusDotTip: Bool {
         didSet { defaults.set(dismissedStatusDotTip, forKey: Key.dismissedStatusDotTip) }
+    }
+
+    // MARK: Claude status
+    /// Asks Anthropic's public status page and shows incidents in the
+    /// popover. Off asks nothing at all.
+    var checksAnthropicStatus: Bool {
+        didSet { defaults.set(checksAnthropicStatus, forKey: Key.checksAnthropicStatus) }
+    }
+    /// A new incident on the status page sends a notification.
+    var notifiesAboutIncidents: Bool {
+        didSet { defaults.set(notifiesAboutIncidents, forKey: Key.notifiesAboutIncidents) }
+    }
+    /// What the status note in the popover covered when it was put away
+    /// (`AnthropicStatus.dismissalKey`).
+    var dismissedStatusNote: String? {
+        didSet { defaults.set(dismissedStatusNote, forKey: Key.dismissedStatusNote) }
     }
 
     // MARK: Welcome
@@ -158,12 +208,21 @@ final class AppSettings {
         didSet { defaults.set(lastLaunchedVersion, forKey: Key.lastLaunchedVersion) }
     }
 
+    // MARK: Statistics
+    /// What the subscription costs per month in US dollars, to compare with
+    /// the API value in the statistics window; nil until entered.
+    var monthlyPlanPrice: Double? {
+        didSet { defaults.set(monthlyPlanPrice, forKey: Key.monthlyPlanPrice) }
+    }
+
     @ObservationIgnored private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         refreshInterval = RefreshInterval(rawValue: defaults.integer(forKey: Key.refreshInterval)) ?? .minutes5
         checksForUpdates = defaults.bool(forKey: Key.checksForUpdates, default: true)
+        opensWithHotKey = defaults.bool(forKey: Key.opensWithHotKey, default: false)
+        hotKey = defaults.string(forKey: Key.hotKey).flatMap(HotKeyCombination.init) ?? .controlOptionCommandC
         menuBarStyle = defaults.string(forKey: Key.menuBarStyle).flatMap(MenuBarStyle.init) ?? .ring
         menuBarLimit = defaults.string(forKey: Key.menuBarLimit).flatMap(MenuBarLimit.init) ?? .session
         menuBarValue = defaults.string(forKey: Key.menuBarValue).flatMap(MenuBarValue.init) ?? .remaining
@@ -178,19 +237,29 @@ final class AppSettings {
         criticalThreshold = defaults.object(forKey: Key.criticalThreshold) as? Int ?? 95
         notifiesForWeekly = defaults.bool(forKey: Key.notifiesForWeekly, default: true)
         notifiesOnSessionReset = defaults.bool(forKey: Key.notifiesOnSessionReset, default: false)
+        notifiesBeforeSessionLimit = defaults.bool(forKey: Key.notifiesBeforeSessionLimit, default: false)
         notifiesAboutUpdates = defaults.bool(forKey: Key.notifiesAboutUpdates, default: true)
         notifiesWhenWaiting = defaults.bool(forKey: Key.notifiesWhenWaiting, default: true)
+        notifiesWhenDone = defaults.bool(forKey: Key.notifiesWhenDone, default: true)
+        doneAlertMinimum = DoneAlertMinimum(rawValue: defaults.integer(forKey: Key.doneAlertMinimum)) ?? .minute1
         dismissedStatusDotTip = defaults.bool(forKey: Key.dismissedStatusDotTip, default: false)
+        checksAnthropicStatus = defaults.bool(forKey: Key.checksAnthropicStatus, default: true)
+        notifiesAboutIncidents = defaults.bool(forKey: Key.notifiesAboutIncidents, default: false)
+        dismissedStatusNote = defaults.string(forKey: Key.dismissedStatusNote)
         // integer(forKey:) also reads "-completedWelcomeVersion 0" from the
         // command line, which arrives as text, to show the window for a test.
         completedWelcomeVersion = defaults.object(forKey: Key.completedWelcomeVersion) == nil
             ? nil : defaults.integer(forKey: Key.completedWelcomeVersion)
         lastLaunchedVersion = defaults.string(forKey: Key.lastLaunchedVersion)
+        monthlyPlanPrice = defaults.object(forKey: Key.monthlyPlanPrice) == nil
+            ? nil : defaults.double(forKey: Key.monthlyPlanPrice)
     }
 
     private enum Key {
         static let refreshInterval = "refreshInterval"
         static let checksForUpdates = "checksForUpdates"
+        static let opensWithHotKey = "opensWithHotKey"
+        static let hotKey = "hotKey"
         static let menuBarStyle = "menuBarStyle"
         static let menuBarLimit = "menuBarLimit"
         static let menuBarValue = "menuBarValue"
@@ -205,11 +274,18 @@ final class AppSettings {
         static let criticalThreshold = "criticalThreshold"
         static let notifiesForWeekly = "notifiesForWeekly"
         static let notifiesOnSessionReset = "notifiesOnSessionReset"
+        static let notifiesBeforeSessionLimit = "notifiesBeforeSessionLimit"
         static let notifiesAboutUpdates = "notifiesAboutUpdates"
         static let notifiesWhenWaiting = "notifiesWhenWaiting"
         static let completedWelcomeVersion = "completedWelcomeVersion"
         static let lastLaunchedVersion = "lastLaunchedVersion"
         static let dismissedStatusDotTip = "dismissedStatusDotTip"
+        static let monthlyPlanPrice = "monthlyPlanPrice"
+        static let notifiesWhenDone = "notifiesWhenDone"
+        static let doneAlertMinimum = "doneAlertMinimum"
+        static let checksAnthropicStatus = "checksAnthropicStatus"
+        static let notifiesAboutIncidents = "notifiesAboutIncidents"
+        static let dismissedStatusNote = "dismissedStatusNote"
     }
 }
 

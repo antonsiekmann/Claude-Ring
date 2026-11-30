@@ -1,0 +1,103 @@
+import Foundation
+
+/// Whether a usage window runs out before its reset at the pace of the
+/// window so far. Pure, so it is easy to test.
+enum UsageForecast: Equatable, Sendable {
+    /// The limit is reached at about this time, before the window resets.
+    case runsOut(at: Date)
+    /// What is left lasts until the reset.
+    case lastsUntilReset
+
+    /// The samples must span at least this long; a few minutes of usage
+    /// say nothing about the pace.
+    static let minimumSpan: TimeInterval = 10 * 60
+
+    /// How long the windows the history keeps last. Their start is the
+    /// reset time minus this.
+    static func duration(ofWindow id: String) -> TimeInterval? {
+        switch id {
+        case "session": 5 * 3_600
+        case "weekly": 7 * 86_400
+        default: nil
+        }
+    }
+
+    /// Uses only the samples of the window that resets at `window.resetsAt`.
+    /// Nil without a reset time ahead, for a used-up window, with fewer than
+    /// two samples ten minutes apart, when the usage hasn't grown, and when
+    /// the expected time has passed already, as with data that is hours old.
+    init?(window: UsageWindowInfo, samples: [UsageSample], now: Date) {
+        guard let resetsAt = window.resetsAt, resetsAt > now, window.usedPercent < 100,
+              let duration = Self.duration(ofWindow: window.id)
+        else { return nil }
+        let start = resetsAt.addingTimeInterval(-duration)
+        var points = samples.compactMap { sample -> Point? in
+            guard sample.date >= start, sample.date <= now,
+                  let reading = sample.reading(for: window.id), reading.isInWindow(resettingAt: resetsAt)
+            else { return nil }
+            return Point(date: sample.date, used: reading.usedPercent)
+        }
+        // Usage only grows within a window. Less means it started over, as
+        // after an early reset or a change of plan; what came before is void.
+        if let drop = points.indices.dropFirst().last(where: { points[$0].used < points[$0 - 1].used - 1 }) {
+            points.removeFirst(drop)
+        }
+        guard let first = points.first, let last = points.last,
+              last.date.timeIntervalSince(first.date) >= Self.minimumSpan,
+              let slope = Self.slope(of: points), slope > 0
+        else { return nil }
+
+        // From the latest reading, which is what the popover shows.
+        let runsOut = last.date.addingTimeInterval((100 - last.used) / slope)
+        if runsOut >= resetsAt {
+            self = .lastsUntilReset
+        } else if runsOut > now {
+            self = .runsOut(at: runsOut)
+        } else {
+            return nil
+        }
+    }
+
+    struct Point: Equatable, Sendable {
+        var date: Date
+        /// Percent used.
+        var used: Double
+    }
+
+    /// The least-squares slope in percent per second of the usage curve
+    /// through the points, read at even steps. Samples come once per request
+    /// but a pause only as its start and end; read like this, an hour of
+    /// pause weighs as much as an hour of work. Internal for tests.
+    static func slope(of points: [Point], steps: Int = 120) -> Double? {
+        guard let first = points.first, let last = points.last, points.count >= 2, steps >= 2 else { return nil }
+        let span = last.date.timeIntervalSince(first.date)
+        guard span > 0 else { return nil }
+
+        var values: [(time: Double, used: Double)] = []
+        values.reserveCapacity(steps)
+        var index = 0
+        for step in 0..<steps {
+            let time = span * Double(step) / Double(steps - 1)
+            let date = first.date.addingTimeInterval(time)
+            while index < points.count - 2, points[index + 1].date <= date {
+                index += 1
+            }
+            // Straight between two readings.
+            let before = points[index], after = points[index + 1]
+            let width = after.date.timeIntervalSince(before.date)
+            let fraction = width > 0 ? min(max(date.timeIntervalSince(before.date) / width, 0), 1) : 1
+            values.append((time, before.used + (after.used - before.used) * fraction))
+        }
+
+        let count = Double(values.count)
+        let meanTime = values.map(\.time).reduce(0, +) / count
+        let meanUsed = values.map(\.used).reduce(0, +) / count
+        var covariance = 0.0
+        var variance = 0.0
+        for value in values {
+            covariance += (value.time - meanTime) * (value.used - meanUsed)
+            variance += (value.time - meanTime) * (value.time - meanTime)
+        }
+        return variance > 0 ? covariance / variance : nil
+    }
+}
