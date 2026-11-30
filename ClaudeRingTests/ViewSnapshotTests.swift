@@ -514,15 +514,17 @@ struct ViewSnapshotTests {
         let tokens = TokenUsageStore(directory: none)
         tokens.showPreview(records: Self.statisticsRecords())
         // Five months of daily totals for the months card.
+        // Built step by step: as one expression it took the CI's compiler too long.
         let ledger = CostLedger(fileURL: nil)
-        let today = Calendar.current.startOfDay(for: .now)
-        ledger.update(
-            from: (0..<150).map { offset in
-                TokenUsageRecord(date: today.addingTimeInterval(Double(-offset) * 86_400 + 12 * 3_600), model: "claude-opus-5-5",
-                                 counts: .init(output: 4_000_000 + offset * 20_000), cost: 20 + Double((offset * 7) % 30))
-            },
-            coveredSince: today.addingTimeInterval(-151 * 86_400)
-        )
+        let today: Date = Calendar.current.startOfDay(for: .now)
+        var ledgerRecords: [TokenUsageRecord] = []
+        for offset in 0..<150 {
+            let date: Date = today.addingTimeInterval(Double(offset) * -86_400 + 43_200)
+            let tokens: Int = 4_000_000 + offset * 20_000
+            let cost: Double = 20 + Double((offset * 7) % 30)
+            ledgerRecords.append(TokenUsageRecord(date: date, model: "claude-opus-5-5", counts: TokenCounts(output: tokens), cost: cost))
+        }
+        ledger.update(from: ledgerRecords, coveredSince: today.addingTimeInterval(-151 * 86_400))
         try Self.write(StatisticsContent(tokenUsage: tokens, settings: settings, monitor: monitor, ledger: ledger).padding(20)
             .frame(width: 720), name: "statistics")
 
