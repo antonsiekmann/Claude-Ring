@@ -12,6 +12,23 @@ struct UsageResponse: Decodable {
     var sevenDayBreakdown: UsageBreakdown?
 }
 
+extension UsageResponse {
+    private enum CodingKeys: String, CodingKey {
+        case fiveHour, sevenDay, limits, sevenDayBreakdown
+    }
+
+    /// The endpoint is undocumented and keeps gaining fields. Entries of
+    /// `limits` and a breakdown in a shape the app doesn't know are left
+    /// out, so they can't cost the numbers it does know.
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        fiveHour = try container.decodeIfPresent(UsageWindow.self, forKey: .fiveHour)
+        sevenDay = try container.decodeIfPresent(UsageWindow.self, forKey: .sevenDay)
+        limits = (try? container.decodeIfPresent([Lossy<UsageLimit>].self, forKey: .limits))?.compactMap(\.value)
+        sevenDayBreakdown = try? container.decodeIfPresent(UsageBreakdown.self, forKey: .sevenDayBreakdown)
+    }
+}
+
 /// A single rolling usage window (e.g. the 5-hour session or the 7-day limit).
 struct UsageWindow: Decodable {
     /// Percent of the window already used, 0...100.
@@ -43,7 +60,6 @@ struct UsageLimit: Decodable {
 
 /// How the weekly usage splits across Claude surfaces (Claude Code, Chats, ...).
 struct UsageBreakdown: Decodable {
-    var asOf: Date?
     var rows: [Row]?
 
     struct Row: Codable, Identifiable, Equatable {
@@ -52,6 +68,28 @@ struct UsageBreakdown: Decodable {
         var percent: Double
 
         var id: String { key }
+    }
+}
+
+extension UsageBreakdown {
+    private enum CodingKeys: String, CodingKey {
+        case rows
+    }
+
+    /// Skips rows the app can't show, such as one without a name.
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        rows = try container.decodeIfPresent([Lossy<Row>].self, forKey: .rows)?.compactMap(\.value)
+    }
+}
+
+/// One array element, or nil when its shape is unknown, so a single odd
+/// entry doesn't fail the whole array.
+private struct Lossy<Value: Decodable>: Decodable {
+    let value: Value?
+
+    init(from decoder: any Decoder) throws {
+        value = try? Value(from: decoder)
     }
 }
 
@@ -126,7 +164,9 @@ struct UsageSnapshot: Equatable, Codable {
         self.planName = planName
     }
 
-    init(response: UsageResponse, credentials: ClaudeCredentials.OAuth) {
+    /// `profile` is what Claude Code last fetched about the account; its plan
+    /// name wins over the plan fields of the keychain (see `PlanName`).
+    init(response: UsageResponse, credentials: ClaudeCredentials.OAuth, profile: ClaudeAccountProfile? = nil) {
         let limits = response.limits ?? []
 
         // Prefer the detailed `limits` array; fall back to the legacy windows.
@@ -176,24 +216,15 @@ struct UsageSnapshot: Equatable, Codable {
             }
 
         breakdown = response.sevenDayBreakdown?.rows?.filter { $0.percent > 0 } ?? []
-        planName = Self.planName(subscriptionType: credentials.subscriptionType, rateLimitTier: credentials.rateLimitTier)
+        planName = PlanName.make(
+            profile: profile,
+            subscriptionType: credentials.subscriptionType,
+            rateLimitTier: credentials.rateLimitTier
+        )
     }
 
     private static func clamp(_ value: Double?) -> Double {
         max(0, min(100, value ?? 0))
-    }
-
-    /// Turns `max` + `default_claude_max_5x` into "Max 5x".
-    private static func planName(subscriptionType: String?, rateLimitTier: String?) -> String? {
-        guard let subscriptionType, !subscriptionType.isEmpty else { return nil }
-        var name = subscriptionType.prefix(1).uppercased() + subscriptionType.dropFirst()
-        if let tier = rateLimitTier,
-           let multiplier = tier.split(separator: "_").last,
-           multiplier.hasSuffix("x"),
-           multiplier.dropLast().allSatisfy(\.isNumber) {
-            name += " \(multiplier)"
-        }
-        return name
     }
 }
 

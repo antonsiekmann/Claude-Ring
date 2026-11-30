@@ -3,7 +3,8 @@ import Foundation
 /// The JSON blob Claude Code stores in the login keychain under the
 /// service name "Claude Code-credentials".
 struct ClaudeCredentials: Decodable {
-    var claudeAiOauth: OAuth
+    /// Missing when the item holds only other sections, e.g. after a logout.
+    var claudeAiOauth: OAuth?
 
     struct OAuth: Decodable, Sendable, Equatable {
         var accessToken: String
@@ -215,6 +216,13 @@ actor CredentialProvider {
         return try await reload()
     }
 
+    /// Forgets the cached token, so the next request reads the keychain, for
+    /// example after Claude Code signed in to another account.
+    func invalidate() {
+        cached = nil
+        lastReload = nil
+    }
+
     /// Call after the API rejected `token`. Returns newer credentials when the
     /// keychain holds a different token by now, otherwise nil.
     func credentials(replacingRejected token: String) async throws -> ClaudeCredentials.OAuth? {
@@ -222,6 +230,15 @@ actor CredentialProvider {
         guard !reloadedRecently else { return nil }
         let fresh = try await reload()
         return fresh.accessToken == token ? nil : fresh
+    }
+
+    /// For the watch that waits for a login: usable credentials, or nil.
+    /// Unlike `credentials()`, this reads the keychain at most once per
+    /// `minimumReloadInterval` even while nothing is cached, since the watch
+    /// asks every 30 seconds. A click still reads right away.
+    func availableCredentials() async -> ClaudeCredentials.OAuth? {
+        if cached == nil, reloadedRecently { return nil }
+        return try? await credentials()
     }
 
     nonisolated static func isExpired(_ credentials: ClaudeCredentials.OAuth, at date: Date) -> Bool {
@@ -247,7 +264,10 @@ actor CredentialProvider {
             data = try await keychain.readSecret()
         } catch CredentialError.notFound {
             // Claude Code falls back to this file when the keychain is unavailable.
-            guard let fileData = try? Data(contentsOf: fallbackFileURL) else { throw CredentialError.notFound }
+            guard let fileData = try? Data(contentsOf: fallbackFileURL) else {
+                cached = nil
+                throw CredentialError.notFound
+            }
             data = fileData
         }
 
@@ -257,11 +277,17 @@ actor CredentialProvider {
         } catch {
             throw CredentialError.malformed
         }
-        cached = decoded.claudeAiOauth
-        if Self.hasExpired(decoded.claudeAiOauth, at: now()) {
+        // Without a login stored, a token cached before belongs to a session
+        // that has ended (a logout revokes it), so it must not be sent again.
+        guard let oauth = decoded.claudeAiOauth else {
+            cached = nil
+            throw CredentialError.notFound
+        }
+        cached = oauth
+        if Self.hasExpired(oauth, at: now()) {
             throw CredentialError.expired
         }
-        return decoded.claudeAiOauth
+        return oauth
     }
 }
 

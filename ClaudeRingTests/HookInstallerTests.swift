@@ -259,6 +259,26 @@ struct HookInstallerTests {
         #expect(HookSettingsMerger.isInstalled(in: try OrderedJSON(parsing: Data(contentsOf: target))))
     }
 
+    /// Dotfiles that are not synced yet, or a renamed dotfiles folder.
+    @Test(arguments: ["dotfiles-settings.json", "dotfiles/claude/settings.json"])
+    func `Keeps a settings link whose destination is missing`(destination: String) throws {
+        let target = home.appending(path: destination)
+        try fileManager.createSymbolicLink(at: paths.claudeSettings, withDestinationURL: target)
+        let installer = HookInstaller(paths: paths)
+
+        installer.install()
+
+        #expect(installer.lastError == HookInstallerError.danglingSettingsLink.localizedDescription)
+        #expect(installer.status == .notInstalled)
+        #expect(try fileManager.destinationOfSymbolicLink(atPath: paths.claudeSettings.path) == target.path)
+        #expect(!fileManager.fileExists(atPath: target.path))
+
+        // Without settings there is nothing to remove, so removing succeeds.
+        installer.uninstall()
+        #expect(installer.lastError == nil)
+        #expect(try fileManager.destinationOfSymbolicLink(atPath: paths.claudeSettings.path) == target.path)
+    }
+
     @Test func `Keeps exactly one backup however often it toggles`() throws {
         try writeSettings()
         let installer = HookInstaller(paths: paths)
@@ -389,8 +409,35 @@ struct HookScriptTests {
         #expect(record.event == "PreToolUse")
         #expect(record.tool == "AskUserQuestion")
         #expect(record.cwd == "/Users/me/project")
+        #expect(record.project == nil)
         #expect(record.pid == getpid())
         #expect(record.kind == nil)
+    }
+
+    @Test func `Records the folder the session started in`() throws {
+        let result = try runHook(
+            stdin: #"{"hook_event_name": "PostToolUse", "session_id": "abc", "cwd": "/Users/me/shop-app/ios", "tool_name": "Bash"}"#,
+            environment: ["CLAUDE_PROJECT_DIR": "/Users/me/shop-app"]
+        )
+
+        #expect(result.status == 0)
+        #expect(result.output.isEmpty)
+        let file = try #require(result.files.first)
+        let record = try JSONDecoder().decode(HookEventRecord.self, from: Data(contentsOf: file))
+        #expect(record.project == "/Users/me/shop-app")
+        #expect(record.cwd == "/Users/me/shop-app/ios")
+    }
+
+    @Test func `Records the error code of a failed turn but not the output of a failed tool`() throws {
+        let failedTool = try runHook(stdin: #"""
+        {"hook_event_name": "PostToolUseFailure", "session_id": "a", "tool_name": "Bash", "error": "Exit code 1\nsecret"}
+        """#)
+        let failedTurn = try runHook(stdin: #"{"hook_event_name": "StopFailure", "session_id": "b", "error": "rate_limit"}"#)
+
+        let toolFile = try #require(failedTool.files.first)
+        #expect(try !String(contentsOf: toolFile, encoding: .utf8).contains("secret"))
+        let turnFile = try #require(failedTurn.files.first)
+        #expect(try JSONDecoder().decode(HookEventRecord.self, from: Data(contentsOf: turnFile)).error == "rate_limit")
     }
 
     @Test func `Records that Claude Code runs the session in the background`() throws {

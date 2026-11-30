@@ -4,6 +4,75 @@ Ein Abschnitt pro Version, die neueste oben. Beim Release übernimmt GitHub Acti
 getaggten Version als Text der Release-Seite; „Was ist neu?“ in der App führt dorthin. Ohne Abschnitt
 für die Version bricht der Release-Job ab. Die App trägt diese Datei mit und zeigt die Abschnitte nach
 einem Update in einem Fenster; sie versteht `###`-Gruppen, `-`-Punkte und Markdown innerhalb der Zeile.
+Die Überschrift enthält nur die Version (`## 1.2.5`), ohne Datum oder Zusatz; sonst bricht der
+Release-Job ab.
+
+## 1.2.5
+
+### Neu
+
+- Token-Verbrauch im Popover: wie viele Tokens Claude Code auf diesem Mac verbraucht hat und was sie
+  zu API-Listenpreisen gekostet hätten, für die laufende Sitzung, heute, die Woche und die letzten
+  30 Tage. Der Tooltip einer Zeile zeigt Eingabe, Ausgabe und Cache sowie die Kosten pro Modell. Die
+  App liest dafür nur die Zähler aus den Protokollen von Claude Code, nie Inhalte. Abschaltbar unter
+  Einstellungen ▸ Popover.
+- Die Wochenlimits einzelner Modelle melden sich jetzt auch an der Warn- und der kritischen Schwelle,
+  mit dem Namen des Limits wie im Popover, etwa „Woche (Fable)“. Sie folgen dem Schalter „Auch für die
+  Wochenlimits“ unter Einstellungen ▸ Mitteilungen.
+
+### Geändert
+
+- Serverfehler bei Anthropic (HTTP 5xx) zeigen kein „!“ mehr. Die App behält den letzten Stand mit
+  einem ruhigen Hinweis, fragt seltener nach und warnt erst, wenn die Daten veraltet sind.
+- Die Claude-Code-Sitzungen im Popover zeigen Zustand und Dauer vollständig, heißen nach dem Ordner,
+  in dem sie gestartet wurden, und nennen zusätzlich den Ordner, in dem Claude gerade arbeitet. Bei
+  vielen Sitzungen stehen höchstens fünf da und darunter „und N weitere“.
+- Das Hook-Skript speichert die Ausgabe fehlgeschlagener Befehle nicht mehr mit. Bestehende
+  Installationen bekommen das neue Skript beim nächsten Start von selbst.
+- Das Fenster des Disk-Images zeigt die Schritte für den ersten Start auch auf Englisch.
+
+### Behoben
+
+- Das Plan-Etikett im Popover und in den Einstellungen zeigt den Plan, den dein Konto gerade hat, etwa
+  „Ultra“. Bisher stammte es aus den Angaben, die Claude Code bei der Anmeldung gespeichert hat, und
+  blieb nach einem Upgrade beim alten Plan stehen, etwa bei „Max 5x“. Jetzt liest Claude Ring das
+  Kontoprofil, das Claude Code bei jedem Start abruft, auch während Anthropic die Abfragen drosselt.
+- Wechselt Claude Code das Konto, zeigt Claude Ring sofort die Nutzung des neuen Kontos statt bis zum
+  Ablauf des alten Tokens die des alten.
+- Hat Anthropic das Token einmal abgelehnt, fragte Claude Ring bis zum nächsten Token-Wechsel nicht
+  mehr nach, und auch „Jetzt aktualisieren“ half nicht. Jetzt versucht ein Klick es sofort erneut, und
+  von selbst probiert die App es nach einer Stunde wieder.
+- Eine Antwort mit HTTP 403, etwa von einem VPN oder einer Firewall, gilt nicht mehr als abgelaufene
+  Anmeldung. Die App wartet dann wie bei einer Drosselung; nur ein widerrufenes Token zählt weiter als
+  Anmeldeproblem.
+- Ein neues oder unerwartetes Feld in der Antwort von Anthropic kostet nicht mehr alle Werte:
+  Einträge, die die App nicht kennt, überspringt sie und zeigt den Rest.
+- Das „!“ für veraltete Daten erscheint pünktlich nach 15 Minuten (oder drei Intervallen), auch
+  während die App nach einer Drosselung länger wartet.
+- Nach einer Abmeldung in Claude Code meldet die App „Keine Claude-Code-Anmeldung gefunden“ statt
+  eines Lesefehlers, schickt das alte Token nicht mehr und erkennt die neue Anmeldung innerhalb von
+  30 Sekunden, auch wenn zwischendurch ein anderer Fehler auftrat.
+- Wer eine Berechtigung in Claude Code gleich genehmigt, bekommt keine falsche Mitteilung „Claude Code
+  wartet auf dich“ mehr, und der Statuspunkt bleibt nicht gelb, solange das genehmigte Werkzeug läuft.
+  Gelb wird er erst, wenn Claude Code die Frage nach 6 Sekunden als unbeantwortet meldet.
+- Ein Klick auf eine alte Mitteilung „Claude Code wartet auf dich“, deren Sitzung längst beendet ist,
+  holt keine fremde App mehr nach vorn, sondern öffnet das Popover.
+- Sitzungen mit gleichem Zustand und Projekt tauschen im Popover nicht mehr ständig die Plätze.
+- Die Meldung „Claude-Sitzung zurückgesetzt“ kommt nur noch direkt nach dem Reset, nicht mehr Stunden
+  später beim Start der App oder nach dem Wiedereinschalten der Mitteilungen.
+- Wird eine neue Version gefunden, während Mitteilungen aus oder noch nicht erlaubt sind, kommt die
+  Update-Mitteilung, sobald sie eingeschaltet und erlaubt sind, nicht erst nach einem Neustart.
+- Sind Mitteilungen eingeschaltet, aber noch nicht erlaubt, sagen die Einstellungen das und bieten
+  „Erlauben …“ an.
+- Ist `~/.claude/settings.json` ein Verweis auf eine fehlende Datei, etwa aus noch nicht
+  synchronisierten Dotfiles, ersetzt das Einrichten ihn nicht mehr durch eine neue Datei, sondern nennt
+  den Grund.
+- Nach einem Update von 1.2.3 oder älter zeigt das Fenster mit den Änderungen auch die übersprungenen
+  Versionen, nicht nur die neueste.
+- Gibst du das Anmeldeobjekt in den Systemeinstellungen frei oder schaltest es dort ab, zeigen
+  Willkommensfenster und Einstellungen das, sobald du zur App zurückkehrst.
+- Das App-Menü heißt „Claude Ring“ statt „ClaudeRing“, und auf englischen Systemen ist unter
+  Einstellungen ▸ Claude Code auch die Quelle der Anmeldung übersetzt.
 
 ## 1.2.4
 

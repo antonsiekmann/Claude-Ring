@@ -5,6 +5,7 @@ import Observation
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let settings = AppSettings()
     private let sessions = ClaudeSessionStore()
+    private let tokenUsage = TokenUsageStore()
     private lazy var monitor = UsageMonitor(settings: settings)
     private lazy var notifier = UsageNotifier(settings: settings)
     private lazy var launchAtLogin = LaunchAtLogin()
@@ -21,6 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var hookStatusTask: Task<Void, Never>?
     private var updateNotificationTask: Task<Void, Never>?
     private var sessionNotificationTask: Task<Void, Never>?
+    private var tokenUsageTask: Task<Void, Never>?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         guard !AppEnvironment.isRunningTests else { return }
@@ -40,9 +42,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             openSettings: { [weak self] in self?.showSettings() },
             checkForUpdates: { [weak self] in self?.checkForUpdates() },
             openWelcome: { [weak self] in self?.showWelcome() },
-            installer: hookInstaller
+            installer: hookInstaller,
+            tokenUsage: tokenUsage
         )
         monitor.start()
+        observeTokenUsageSetting()
         updater.start()
         observeSnapshotsForNotifications()
         observeUpdatesForNotifications()
@@ -70,7 +74,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// After an update: what has changed since the version before.
     private func showWhatsNew(_ update: WhatsNewPolicy.Update) {
-        let releases = Changelog.bundled.releases(after: update.from, upTo: update.to)
+        let releases = WhatsNewPolicy.releases(for: update, in: .bundled)
         guard !releases.isEmpty else { return }
         whatsNewWindowController = WhatsNewWindowController(version: update.to, previous: update.from, releases: releases)
         whatsNewWindowController?.show()
@@ -97,9 +101,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hookStatusTask?.cancel()
         updateNotificationTask?.cancel()
         sessionNotificationTask?.cancel()
+        tokenUsageTask?.cancel()
         monitor.stop()
         updater.stop()
         sessions.stop()
+        tokenUsage.stop()
         statusItemController?.remove()
         statusItemController = nil
         welcomeWindowController?.close()
@@ -168,15 +174,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// Reads Claude Code's transcripts only while the popover shows the tokens.
+    private func observeTokenUsageSetting() {
+        let settings = settings
+        let tokenUsage = tokenUsage
+        tokenUsageTask = Task {
+            for await isShown in Observations({ settings.showsTokenUsage }) {
+                if isShown {
+                    tokenUsage.start()
+                } else {
+                    tokenUsage.stop()
+                }
+            }
+        }
+    }
+
     private func observeUpdatesForNotifications() {
         let updater = updater
         let notifier = notifier
         updateNotificationTask = Task {
-            for await version in Observations({ updater.availableRelease?.version }) {
-                if let version {
-                    notifier.announceUpdate(version)
-                }
-            }
+            await notifier.announceUpdates(of: { updater.availableRelease?.version })
         }
     }
 

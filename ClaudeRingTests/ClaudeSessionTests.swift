@@ -19,7 +19,8 @@ struct SessionReducerTests {
         (record("PreToolUse", tool: "AskUserQuestion"), .waiting),
         (record("PreToolUse", tool: "ExitPlanMode"), .waiting),
         (record("PreToolUse", tool: "Bash"), .working),
-        (record("PermissionRequest", tool: "Bash"), .waiting),
+        (record("PermissionRequest", tool: "Bash"), .working),
+        (record("PermissionRequest", tool: "AskUserQuestion"), .waiting),
         (record("PostToolUse", tool: "Bash"), .working),
         (record("PostToolUseFailure", tool: "Bash"), .working),
         (record("Elicitation"), .waiting),
@@ -44,6 +45,19 @@ struct SessionReducerTests {
 
     @Test func `Clears a stuck state with the idle notification`() {
         #expect(SessionReducer.activity(after: record("Notification", ntype: "idle_prompt"), previous: .waiting) == .idle)
+    }
+
+    /// Nothing reports the approval, so the request alone would keep the
+    /// session waiting while the approved tool runs.
+    @Test func `Counts a permission prompt as a wait only once Claude Code reports it open`() {
+        let request = record("PermissionRequest", tool: "Bash")
+        #expect(SessionReducer.activity(after: request, previous: .working) == .working)
+        #expect(SessionReducer.activity(after: request, previous: .idle) == .working)
+        #expect(SessionReducer.activity(after: request, previous: nil) == .working)
+        // Another prompt is still open.
+        #expect(SessionReducer.activity(after: request, previous: .waiting) == .waiting)
+
+        #expect(SessionReducer.activity(after: record("Notification", ntype: "permission_prompt"), previous: .working) == .waiting)
     }
 }
 
@@ -87,6 +101,9 @@ struct ClaudeSessionStoreTests {
         #"{"v":1,"pid":\#(pid),"event":"\#(name)","session":"s","cwd":"\#(cwd)"\#(extra)}"#
     }
 
+    /// What Claude Code sends while a permission prompt stays unanswered.
+    private static let permissionPrompt = #","ntype":"permission_prompt""#
+
     @Test func `Shows one session per running process with its project`() throws {
         try write(event("UserPromptSubmit"))
         store.reloadNow()
@@ -108,11 +125,44 @@ struct ClaudeSessionStoreTests {
     @Test func `Prefers waiting over working over idle`() throws {
         try write(event("Stop", pid: 100, cwd: "/a"), pid: 100)
         try write(event("UserPromptSubmit", pid: 200, cwd: "/b"), pid: 200)
-        try write(event("PermissionRequest", pid: 300, cwd: "/c"), pid: 300)
+        try write(event("Notification", pid: 300, cwd: "/c", extra: Self.permissionPrompt), pid: 300)
         store.reloadNow()
 
         #expect(store.aggregate == .waiting)
         #expect(store.sessions.map(\.activity) == [.waiting, .working, .idle])
+    }
+
+    /// The hook's `cwd` follows `cd` and subagents; the folder the session
+    /// started in stays put.
+    @Test(arguments: [
+        (#","project":"/Users/me/shop-app""#, "/Users/me/shop-app/ios", "shop-app", String?.some("ios")),
+        (#","project":"/Users/me/shop-app""#, "/Users/me/shop-app", "shop-app", nil),
+        (#","project":"""#, "/Users/me/shop-app", "shop-app", nil),
+        // Written by the hook script before version 4.
+        ("", "/Users/me/shop-app/ios", "ios", nil),
+    ])
+    func `Names a session after the folder it started in`(project: String, cwd: String, name: String, folder: String?) throws {
+        try write(event("PostToolUse", cwd: cwd, extra: project))
+        store.reloadNow()
+
+        let session = try #require(store.sessions.first)
+        #expect(session.projectName == name)
+        #expect(session.workingFolderName == folder)
+    }
+
+    @Test func `Keeps sessions with the same state and project in a stable order`() throws {
+        let pids: [Int32] = [104, 101, 103, 100, 102, 105]
+        let store = ClaudeSessionStore(directory: directory, processProbe: FakeProbe(alive: Set(pids)))
+        let start = Date.now.addingTimeInterval(-60)
+        for pid in pids {
+            // The one working longest comes first, the others by process.
+            try write(event("UserPromptSubmit", pid: pid), pid: pid, modified: pid == 105 ? start.addingTimeInterval(-60) : start)
+        }
+
+        for _ in 0..<10 {
+            store.reloadNow()
+            #expect(store.sessions.map(\.pid) == [105, 100, 101, 102, 103, 104])
+        }
     }
 
     @Test func `Has no aggregate without sessions`() {
@@ -161,12 +211,47 @@ struct ClaudeSessionStoreTests {
     }
 
     @Test func `Keeps the state for an event without meaning`() throws {
-        try write(event("PermissionRequest"), modified: .now.addingTimeInterval(-5))
+        try write(event("Notification", extra: Self.permissionPrompt), modified: .now.addingTimeInterval(-5))
         store.reloadNow()
         try write(event("Notification", extra: #","ntype":"auth_success""#))
         store.reloadNow()
 
         #expect(store.aggregate == .waiting)
+    }
+
+    /// Approving fires no event, and the approved tool may run for minutes.
+    @Test func `Waits and notifies only while a permission prompt stays unanswered`() throws {
+        var alerts = WaitingAlertTracker(watchingSince: .distantPast)
+        try write(event("PermissionRequest", extra: #","tool":"Bash""#), modified: .now.addingTimeInterval(-300))
+        store.reloadNow()
+        #expect(store.aggregate == .working)
+        #expect(alerts.update(store.sessions).started.isEmpty)
+
+        // The next prompt stays open, which Claude Code reports after 6 s.
+        try write(event("PermissionRequest", extra: #","tool":"Bash""#), modified: .now.addingTimeInterval(-20))
+        store.reloadNow()
+        #expect(alerts.update(store.sessions).started.isEmpty)
+        try write(event("Notification", extra: Self.permissionPrompt), modified: .now.addingTimeInterval(-14))
+        store.reloadNow()
+        #expect(store.aggregate == .waiting)
+        #expect(alerts.update(store.sessions).started.map(\.id) == ["100-s1"])
+
+        try write(event("PostToolUse", extra: #","tool":"Bash""#))
+        store.reloadNow()
+        #expect(alerts.update(store.sessions).ended == ["100-s1"])
+    }
+
+    @Test func `Keeps a question waiting through its permission request`() throws {
+        let asked = Date.now.addingTimeInterval(-20)
+        try write(event("PreToolUse", extra: #","tool":"AskUserQuestion""#), modified: asked)
+        store.reloadNow()
+        try write(event("PermissionRequest", extra: #","tool":"AskUserQuestion""#), modified: asked.addingTimeInterval(1))
+        store.reloadNow()
+
+        let session = try #require(store.sessions.first)
+        #expect(session.activity == .waiting)
+        // The wait keeps its start, and with it the notification's timer.
+        #expect(abs(session.since.timeIntervalSince(asked)) < 1)
     }
 
     @Test func `Removes temporary files left behind by killed hooks`() throws {
@@ -205,7 +290,7 @@ struct ClaudeSessionStoreTests {
         try await Task.sleep(for: .milliseconds(20)) // the event arrived, its reload is pending
         store.stop()
         store.start()
-        try write(event("PermissionRequest"), session: "a")
+        try write(event("Notification", extra: Self.permissionPrompt), session: "a")
 
         for _ in 0..<40 where store.aggregate != .waiting {
             try await Task.sleep(for: .milliseconds(50))

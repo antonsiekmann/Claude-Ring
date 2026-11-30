@@ -3,12 +3,15 @@ import Observation
 
 enum HookInstallerError: LocalizedError {
     case invalidSettings
+    case danglingSettingsLink
     case settingsChanged
 
     var errorDescription: String? {
         switch self {
         case .invalidSettings:
             String(localized: "„~/.claude/settings.json“ ist kein gültiges JSON. Die App ändert die Datei deshalb nicht.")
+        case .danglingSettingsLink:
+            String(localized: "„~/.claude/settings.json“ verweist auf eine Datei, die es nicht gibt. Die App ändert den Verweis deshalb nicht.")
         case .settingsChanged:
             String(localized: "Claude Code hat seine Einstellungen gerade geändert. Bitte noch einmal versuchen.")
         }
@@ -148,6 +151,11 @@ final class HookInstaller {
         }
         let updated = transform(current)
         guard updated != current else { return }
+        // Resolving leaves a link with a missing destination (or a loop) as
+        // it is, and renaming onto it would replace the user's link with a file.
+        if (try? fileManager.destinationOfSymbolicLink(atPath: url.path)) != nil {
+            throw HookInstallerError.danglingSettingsLink
+        }
 
         if let original {
             try ensureBackup(of: original)

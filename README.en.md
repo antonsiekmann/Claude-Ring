@@ -48,18 +48,22 @@ Applications. Open it again any time via **right-click ▸ Setup…** or **Setti
   critical threshold (80 and 95% used by default; the same thresholds trigger the notifications). In
   the middle of the ring sits a **status dot** for Claude Code:
   - coral, filled and pulsing: Claude Code is working (calm with Reduce Motion and in Low Power Mode)
-  - yellow, half filled: Claude Code is waiting for your answer (a question or a permission)
+  - yellow, half filled: Claude Code is waiting for your answer (a question, or a permission prompt
+    that Claude Code reports as unanswered after 6 seconds)
   - green, a ring: idle
   - no dot: no Claude Code session is running
 
   Every state has its own shape, so it reads without color too. With several sessions, yellow wins
   over coral over green.
 - **Notification when Claude Code is waiting:** when a session has been waiting 10 seconds for an
-  answer or approval, a notification names its project folder. It leaves Notification Center as soon
-  as the session continues. Clicking it brings the session's terminal or editor to the front (for
-  background sessions it opens the popover). Can be turned off under Notifications ▸ Claude Code.
+  answer or approval, a notification names its project folder. Claude Code itself reports an open
+  approval only after 6 seconds, so for approvals the notification comes about 16 seconds after the
+  prompt. It leaves Notification Center as soon as the session continues. Clicking it brings the
+  session's terminal or editor to the front (for background sessions it opens the popover). Can be
+  turned off under Notifications ▸ Claude Code.
 - **Popover (click):** a large ring for the session with a reset countdown, cards for the weekly limits,
-  weekly usage by area and the running Claude Code sessions.
+  weekly usage by area, Claude Code's token usage with its value at API prices, and the running Claude
+  Code sessions.
 - **Menu (right-click):** Settings…, Refresh Now, Check for Updates…, Setup…, Quit.
 
 ## Where the data comes from
@@ -78,6 +82,34 @@ doesn't ask for your keychain password. The token stays in memory only and never
 app never stores, changes or renews it. When it expires, running `claude` once is enough: the app
 checks the keychain every 30 seconds (without asking Anthropic) and fetches as soon as the sign-in is
 back.
+
+The plan name in the popover, such as “Ultra” or “Max 20x”, comes from the account profile Claude Code
+fetches on every start and keeps in `~/.claude.json` (`oauthAccount`, read only). The plan fields in
+the keychain date from sign-in and miss later upgrades, so they are only a fallback.
+
+### Token usage and API cost
+
+The “Token usage” card shows how many tokens Claude Code used on this Mac and what they would have
+cost on the API: for the current session (the same 5-hour window as the ring), today, the current week
+(up to the weekly reset) and the last 30 days. A row's tooltip lists input, output, cache writes and
+cache reads, and the cost per model.
+
+- **Source:** the transcripts Claude Code writes anyway (`~/.claude/projects/**/*.jsonl`, subagents
+  and workflows included). The app reads only the counts in `message.usage` plus an answer's model and
+  time, never any input or content, and stores none of it on disk. Claude Code writes each answer
+  several times; it counts once (`message.id` and `requestId`).
+- **Prices:** API list prices in US dollars as of 30 November 2026, as on the
+  [pricing page](https://platform.claude.com/docs/en/about-claude/pricing) and in Claude Code's own
+  model catalog. The math follows Claude Code's `/cost`: 5-minute and 1-hour cache writes, per-model
+  cache reads, fast mode, 1.1× for US-only inference, $0.01 per web search, and Haiku 5.5's higher
+  prices above 100,000 prompt tokens. Unknown models are estimated from their family, which the tooltip
+  mentions.
+- **Limits:** Claude Code on this Mac only, no chats on claude.ai. Claude Code deletes its transcripts
+  after 30 days (`cleanupPeriodDays`); with a shorter setting, more is missing. The amount is a
+  comparison: with a subscription you don't pay it.
+- **Cost:** at launch the app reads the last 30 days of transcripts once, in parallel (about half a
+  second for 750 MB), then every two minutes and when the popover opens only what was added. Turned
+  off under Settings ▸ Popover, it reads nothing.
 
 Anthropic limits `/api/oauth/usage` strictly and sometimes answers HTTP 429 for a long time. Claude
 Ring then waits 5 to 30 minutes, honors `Retry-After` and shows the last data with a calm hint. A “!”
@@ -134,8 +166,9 @@ fails while any entry lacks its English text.
 | `scripts/make-dmg.sh` | Builds the universal version and `build/dist/ClaudeRing-<version>.dmg` with a background picture (dmgbuild, pinned with checksums), then checks the DMG the way the update function opens it. |
 | `scripts/release-notes.sh` | Prints the `CHANGELOG.md` section for a version; the release job uses it as the release page text. |
 
-A release is a git tag `vMAJOR.MINOR.PATCH` with a matching section in `CHANGELOG.md`; GitHub Actions
-runs the tests, builds the DMG and publishes the release.
+A release is a git tag `vMAJOR.MINOR.PATCH` with a matching section in `CHANGELOG.md`, headed
+`## MAJOR.MINOR.PATCH` and nothing else (the release job stops at a heading with a date, which the app
+would skip). GitHub Actions runs the tests, builds the DMG and publishes the release.
 
 ## License
 

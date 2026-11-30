@@ -75,9 +75,15 @@ struct UsageAPIClient: Sendable {
         switch http.statusCode {
         case 200:
             break
-        case 401, 403:
+        case 401:
             throw UsageAPIError.unauthorized
-        case 429:
+        case 403 where String(decoding: data, as: UTF8.self).contains("OAuth token has been revoked"):
+            // The only 403 for which Claude Code renews its token.
+            throw UsageAPIError.unauthorized
+        case 403, 429:
+            // Any other 403, such as a proxy's or firewall's block page, says
+            // nothing about the token: wait as after throttling instead of
+            // holding the token back.
             throw UsageAPIError.rateLimited(
                 retryAfter: Self.retryAfter(http.value(forHTTPHeaderField: "Retry-After"), now: .now)
             )

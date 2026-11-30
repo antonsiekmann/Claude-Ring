@@ -449,16 +449,6 @@
         }
       }
     },
-    "Auch für das Wochenlimit" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Also for the weekly limit"
-          }
-        }
-      }
-    },
     "Auf GitHub gibt es noch keine veröffentlichte Version." : {
       "localizations" : {
         "en" : {
@@ -915,16 +905,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The status dot needs an update."
-          }
-        }
-      }
-    },
-    "Die aktuelle Sitzung und das Wochenlimit für alle Modelle sind immer zu sehen." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The current session and the weekly limit for all models are always shown."
           }
         }
       }
@@ -2461,6 +2441,222 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "“%@” needs your answer or approval."
+          }
+        }
+      }
+    },
+    "Sitzung" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Session"
+          }
+        }
+      }
+    },
+    "Heute" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Today"
+          }
+        }
+      }
+    },
+    "7 Tage" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7 days"
+          }
+        }
+      }
+    },
+    "30 Tage" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "30 days"
+          }
+        }
+      }
+    },
+    "Token-Verbrauch" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token usage"
+          }
+        }
+      }
+    },
+    "%@ Tokens" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ tokens"
+          }
+        }
+      }
+    },
+    "Wird berechnet …" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calculating …"
+          }
+        }
+      }
+    },
+    "Eingabe %@ · Ausgabe %@ · Cache schreiben %@ · Cache lesen %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Input %@ · output %@ · cache writes %@ · cache reads %@"
+          }
+        }
+      }
+    },
+    "Enthält geschätzte Preise für unbekannte Modelle." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Includes estimated prices for unknown models."
+          }
+        }
+      }
+    },
+    "Token-Verbrauch und API-Kosten" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token usage and API cost"
+          }
+        }
+      }
+    },
+    "Die aktuelle Sitzung und das Wochenlimit für alle Modelle sind immer zu sehen. Den Token-Verbrauch liest die App aus den Protokollen von Claude Code auf diesem Mac, nur die Zähler, nie die Inhalte." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The current session and the weekly limit for all models are always shown. The app reads token usage from Claude Code’s logs on this Mac: only the counts, never the contents."
+          }
+        }
+      }
+    },
+    "API-Listenpreise, nur Claude Code auf diesem Mac" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API list prices, Claude Code on this Mac only"
+          }
+        }
+      }
+    },
+    "Schlüsselbund von Claude Code" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code keychain"
+          }
+        }
+      }
+    },
+    "Anthropic hat gerade Serverprobleme (HTTP %lld)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anthropic is having server problems right now (HTTP %lld)."
+          }
+        }
+      }
+    },
+    "Auch für die Wochenlimits" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Also for the weekly limits"
+          }
+        }
+      }
+    },
+    "Claude-Limit „%@“ fast aufgebraucht" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude limit “%@” almost used up"
+          }
+        }
+      }
+    },
+    "Claude-Limit „%@“ zu %lld %% genutzt" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Claude-Limit „%1$@“ zu %2$lld %% genutzt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude limit “%1$@” %2$lld%% used"
+          }
+        }
+      }
+    },
+    "Erlauben …" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow…"
+          }
+        }
+      }
+    },
+    "Mitteilungen sind noch nicht erlaubt." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifications aren’t allowed yet."
+          }
+        }
+      }
+    },
+    "„~/.claude/settings.json“ verweist auf eine Datei, die es nicht gibt. Die App ändert den Verweis deshalb nicht." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“~/.claude/settings.json” links to a file that doesn’t exist, so the app doesn’t change the link."
+          }
+        }
+      }
+    },
+    "und %lld weitere" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "and %lld more"
           }
         }
       }

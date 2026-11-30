@@ -9,7 +9,7 @@ struct ClaudeCodeSettingsView: View {
     var body: some View {
         Form {
             HookSection(installer: installer, lastEventDate: sessions.lastEventDate)
-            CredentialSection(planName: monitor.snapshot?.planName, tokenExpiry: monitor.tokenExpiry)
+            CredentialSection(planName: monitor.planName, tokenExpiry: monitor.tokenExpiry)
         }
         .formStyle(.grouped)
         .onAppear { installer.refresh() }
@@ -93,7 +93,8 @@ private struct CredentialSection: View {
 
     var body: some View {
         Section {
-            LabeledContent("Quelle", value: "Schlüsselbund von Claude Code")
+            // The value: overload shows its text verbatim, so it would stay German.
+            LabeledContent("Quelle") { Text("Schlüsselbund von Claude Code") }
             LabeledContent("Plan", value: planName ?? "–")
             LabeledContent("Token gültig bis") {
                 if let tokenExpiry {

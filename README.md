@@ -62,13 +62,16 @@ Willkommensfenster benutzt hat, bekommt es nach dem Update nicht zu sehen.
   Jeder Zustand hat eine eigene Form, damit er auch ohne Farbe lesbar ist; Rot bleibt dem fast
   aufgebrauchten Limit vorbehalten. Bei mehreren Sitzungen gilt Gelb vor Koralle vor Grün.
 - **Mitteilung, wenn Claude Code wartet:** Wartet eine Sitzung 10 Sekunden lang auf eine Antwort oder
-  Freigabe, kommt eine Mitteilung mit dem Projektordner. Sie verschwindet aus der Mitteilungszentrale,
-  sobald die Sitzung weiterläuft. Ein Klick holt das Terminal oder den Editor der Sitzung nach vorn
-  (bei Hintergrundsitzungen öffnet sich das Popover). Abschaltbar unter Mitteilungen ▸ Claude Code.
+  Freigabe, kommt eine Mitteilung mit dem Projektordner. Eine offene Freigabe meldet Claude Code selbst
+  erst nach 6 Sekunden, die Mitteilung kommt dann also etwa 16 Sekunden nach der Frage. Sie verschwindet
+  aus der Mitteilungszentrale, sobald die Sitzung weiterläuft. Ein Klick holt das Terminal oder den
+  Editor der Sitzung nach vorn (bei Hintergrundsitzungen öffnet sich das Popover). Abschaltbar unter
+  Mitteilungen ▸ Claude Code.
 - **Popover (Linksklick):** großer Ring für die Sitzung mit Reset-Countdown, Karten für die
-  Wochenlimits (alle Modelle und modellspezifisch), Wochennutzung nach Bereich und die laufenden
-  Claude-Code-Sitzungen mit Projektordner und Zustand. Sitzungen, die Claude Code im Hintergrund
-  ausführt (Agentenübersicht, `claude --bg`), tragen den Hinweis „Hintergrund“.
+  Wochenlimits (alle Modelle und modellspezifisch), Wochennutzung nach Bereich, der Token-Verbrauch
+  von Claude Code mit seinem Wert zu API-Preisen und die laufenden Claude-Code-Sitzungen mit
+  Projektordner und Zustand. Sitzungen, die Claude Code im Hintergrund ausführt (Agentenübersicht,
+  `claude --bg`), tragen den Hinweis „Hintergrund“.
 - **Menü (Rechtsklick):** Einstellungen …, Jetzt aktualisieren, Nach Updates suchen …, Einrichtung …,
   Beenden.
 
@@ -101,6 +104,35 @@ Neubuilds der App und wenn Claude Code den Eintrag neu schreibt.
 Ablauf oder Ablehnung neu gelesen und erscheint nie in Logs. Die App speichert, ändert oder erneuert
 es nie; das übernimmt Claude Code. Läuft es ab, genügt ein Start von `claude` im Terminal.
 
+**Plan:** Den Namen im Popover, etwa „Ultra“ oder „Max 20x“, liest die App aus dem Kontoprofil, das
+Claude Code bei jedem Start abruft und in `~/.claude.json` ablegt (`oauthAccount`, nur gelesen). Die
+Angaben im Schlüsselbund stammen von der Anmeldung und kennen spätere Upgrades nicht; sie dienen nur
+noch als Rückfall.
+
+### Token-Verbrauch und API-Kosten
+
+Die Karte „Token-Verbrauch“ zeigt, wie viele Tokens Claude Code auf diesem Mac verbraucht hat und was
+sie über die API gekostet hätten: für die laufende Sitzung (dasselbe 5-Stunden-Fenster wie der Ring),
+heute, die laufende Woche (bis zum Wochen-Reset) und die letzten 30 Tage. Der Tooltip einer Zeile
+nennt Eingabe, Ausgabe, Cache-Schreiben und Cache-Lesen sowie die Kosten pro Modell.
+
+- **Quelle:** die Protokolle, die Claude Code ohnehin schreibt (`~/.claude/projects/**/*.jsonl`,
+  auch Subagenten und Workflows). Die App liest nur die Zähler aus `message.usage` sowie Modell und
+  Zeit einer Antwort, nie Eingaben oder Inhalte, und speichert nichts davon auf der Festplatte. Claude
+  Code legt jede Antwort mehrfach ab; sie zählt einmal (`message.id` und `requestId`).
+- **Preise:** API-Listenpreise in US-Dollar vom 30. November 2026, wie auf der
+  [Preisseite](https://platform.claude.com/docs/en/about-claude/pricing) und in Claude Codes eigenem
+  Modellkatalog. Gerechnet wird wie bei Claude Codes `/cost`: Cache-Schreiben für 5 Minuten oder
+  1 Stunde und Cache-Lesen je nach Modell, Fast-Modus, Faktor 1,1 für US-Inferenz, 0,01 $ pro
+  Websuche und die höheren Preise von Haiku 5.5 ab 100.000 Prompt-Tokens. Unbekannte Modelle schätzt
+  die App nach ihrer Familie; der Tooltip weist darauf hin.
+- **Grenzen:** Nur Claude Code auf diesem Mac, keine Chats auf claude.ai. Claude Code löscht seine
+  Protokolle nach 30 Tagen (`cleanupPeriodDays`); ist das kürzer eingestellt, fehlt entsprechend mehr.
+  Der Betrag ist ein Vergleichswert: Mit dem Abo zahlst du ihn nicht.
+- **Aufwand:** Beim Start liest die App die Protokolle der letzten 30 Tage einmal parallel (bei 750 MB
+  rund eine halbe Sekunde), danach alle zwei Minuten und beim Öffnen des Popovers nur, was neu
+  hinzugekommen ist. Ausgeschaltet unter Einstellungen ▸ Popover liest sie gar nichts.
+
 ## Claude-Code-Status
 
 Den Statuspunkt einrichten: im Willkommensfenster oder unter **Einstellungen ▸ Claude Code ▸
@@ -122,8 +154,10 @@ heraus.
 Die Hooks nutzen Ereignisse, die es in aktuellen Claude-Code-Versionen gibt (getestet mit 2.1.294).
 Mit deutlich älteren Versionen, etwa über geteilte Dotfiles, besser nicht einrichten.
 
-Grenzen: Nach dem Genehmigen einer Berechtigung bleibt der Punkt gelb, bis das Werkzeug fertig ist.
-Nach einem Abbruch mit Esc wird er erst nach etwa einer Minute wieder grün.
+Grenzen: Für das Genehmigen einer Berechtigung gibt es kein Ereignis. Deshalb wird der Punkt erst
+gelb, wenn Claude Code die Berechtigung nach 6 Sekunden als unbeantwortet meldet, und bleibt nach
+einer späteren Genehmigung gelb, bis das Werkzeug fertig ist. Nach einem Abbruch mit Esc wird er erst
+nach etwa einer Minute wieder grün.
 
 ## Updates
 
@@ -242,7 +276,8 @@ Genauso das Fenster nach einem Update, mit den Änderungen seit 1.2.3:
 
 Vor dem Tag einen Abschnitt `## MAJOR.MINOR.PATCH` in `CHANGELOG.md` anlegen: Er wird der Text der
 Release-Seite, auf die „Was ist neu?“ in der App führt, und das Fenster, das die App nach einem
-Update zeigt. Fehlt er, bricht der Release-Job ab
+Update zeigt. Fehlt er oder steht in der Überschrift mehr als die Version, etwa ein Datum, bricht der
+Release-Job ab, denn die App würde einen solchen Abschnitt übergehen
 (`scripts/release-notes.sh` zeigt vorab, was übernommen würde). Ein Release ist ein Git-Tag der Form
 `vMAJOR.MINOR.PATCH`:
 

@@ -38,7 +38,11 @@ jobs:
           set -o pipefail
           if ! xcodebuild -project ClaudeRing.xcodeproj -scheme ClaudeRing -destination 'platform=macOS' \
               -testLanguage de -testRegion DE test 2>&1 | tee "$RUNNER_TEMP/test.log"; then
-            failures=$(grep -E "error:|failed on|recorded an issue" "$RUNNER_TEMP/test.log" | grep -v "^ld: warning" | head -30)
+            # Under -e and pipefail, no match (a crash) or head cutting grep off
+            # (many matches) would end the step here, without the annotation;
+            # without a matching line, the end of the log stands in.
+            failures=$(grep -E "error:|failed on|recorded an issue|encountered an error" "$RUNNER_TEMP/test.log" | grep -v "^ld: warning" | head -30) || true
+            [ -n "$failures" ] || failures=$(tail -n 25 "$RUNNER_TEMP/test.log")
             failures=${failures:0:4000}
             failures=${failures//'%'/'%25'}; failures=${failures//$'\r'/'%0D'}; failures=${failures//$'\n'/'%0A'}
             echo "::error title=Failed tests::${failures}"

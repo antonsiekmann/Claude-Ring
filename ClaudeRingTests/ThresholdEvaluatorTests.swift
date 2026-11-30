@@ -10,12 +10,17 @@ struct ThresholdEvaluatorTests {
         UsageWindowInfo(id: "session", usedPercent: used, resetsAt: resetsAt)
     }
 
-    private func run(_ steps: [(used: Double, resetsAt: Date?)], notifiesOnReset: Bool = false) -> [[ThresholdEvaluator.Event]] {
+    /// - Parameter now: When the windows are read; by default right after the
+    ///   first reset, like the app notices it while running.
+    private func run(
+        _ steps: [(used: Double, resetsAt: Date?)], notifiesOnReset: Bool = false, now: Date? = nil
+    ) -> [[ThresholdEvaluator.Event]] {
         var state: ThresholdEvaluator.State?
         return steps.map { step in
             let result = ThresholdEvaluator.evaluate(
                 window: window(used: step.used, resetsAt: step.resetsAt),
-                state: state, thresholds: thresholds, notifiesOnReset: notifiesOnReset
+                state: state, thresholds: thresholds, notifiesOnReset: notifiesOnReset,
+                now: now ?? reset.addingTimeInterval(1)
             )
             state = result.state
             return result.events
@@ -55,5 +60,24 @@ struct ThresholdEvaluatorTests {
     @Test func `Reports the reset when the window expires without new usage`() {
         let events = run([(97, reset), (0, nil)], notifiesOnReset: true)
         #expect(events == [[.critical(usedPercent: 97)], [.reset]])
+    }
+
+    @Test func `Reports a reset that the first request after waking up notices`() {
+        let events = run([(85, reset), (3, reset.addingTimeInterval(5 * 3600))], notifiesOnReset: true,
+                         now: reset.addingTimeInterval(10 * 60))
+        #expect(events == [[.warning(usedPercent: 85)], [.reset]])
+    }
+
+    @Test func `Reports a reset that comes earlier than announced`() {
+        let events = run([(85, reset), (0, nil)], notifiesOnReset: true, now: reset.addingTimeInterval(-3600))
+        #expect(events == [[.warning(usedPercent: 85)], [.reset]])
+    }
+
+    @Test func `Starts the next period silently when its reset is long over`() {
+        // The evening's warning, then the Mac was off overnight.
+        let next = reset.addingTimeInterval(12 * 3600)
+        let events = run([(85, reset), (0, nil), (2, next), (88, next)], notifiesOnReset: true,
+                         now: reset.addingTimeInterval(10 * 3600))
+        #expect(events == [[.warning(usedPercent: 85)], [], [], [.warning(usedPercent: 88)]])
     }
 }

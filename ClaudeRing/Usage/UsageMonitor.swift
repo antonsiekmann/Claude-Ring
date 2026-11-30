@@ -11,7 +11,9 @@ enum UsageProblem: Equatable, Sendable {
     case rateLimited
     /// No connection right now.
     case offline
-    /// Anything else, such as a server error or an unexpected answer.
+    /// Anthropic's servers fail (HTTP 5xx). Nothing to do; the last data stays.
+    case serverError(Int)
+    /// Anything else, such as an unexpected answer.
     case other(String)
 
     private static let offlineCodes: Set<URLError.Code> = [
@@ -27,6 +29,8 @@ enum UsageProblem: Equatable, Sendable {
             self = .rateLimited
         case let error as URLError where Self.offlineCodes.contains(error.code):
             self = .offline
+        case UsageAPIError.httpStatus(let code) where code >= 500:
+            self = .serverError(code)
         default:
             self = .other(error.localizedDescription)
         }
@@ -36,12 +40,13 @@ enum UsageProblem: Equatable, Sendable {
         if case .signIn = self { true } else { false }
     }
 
-    /// Something the person can or should act on. Throttling and a short
-    /// time offline are not; the last data stays in view without alarm.
+    /// Something the person can or should act on. Throttling, failing
+    /// servers and a short time offline are not; the last data stays in view
+    /// without alarm until it is outdated.
     var needsAttention: Bool {
         switch self {
         case .signIn, .other: true
-        case .rateLimited, .offline: false
+        case .rateLimited, .offline, .serverError: false
         }
     }
 
@@ -53,6 +58,8 @@ enum UsageProblem: Equatable, Sendable {
             String(localized: "Anthropic drosselt die Abfragen gerade.")
         case .offline:
             String(localized: "Gerade keine Internetverbindung.")
+        case .serverError(let code):
+            String(localized: "Anthropic hat gerade Serverprobleme (HTTP \(code)).")
         }
     }
 }
@@ -81,8 +88,19 @@ final class UsageMonitor {
     private(set) var tokenExpiry: Date?
     /// When the next request happens after a failure.
     private(set) var nextAttempt: Date?
+    /// What Claude Code last stored about the account's plan. Read before
+    /// every request, whatever its outcome, and kept when the file can't be
+    /// read for a moment, so the plan tag doesn't flicker.
+    private(set) var profile: ClaudeAccountProfile?
 
     var errorMessage: String? { problem?.message }
+
+    /// The plan for the tag in the popover and the settings. Follows Claude
+    /// Code's account profile even while the usage endpoint throttles; the
+    /// plan stored with the usage data is the fallback.
+    var planName: String? {
+        PlanName.make(profile: profile, subscriptionType: nil, rateLimitTier: nil) ?? snapshot?.planName
+    }
 
     /// Whether the menu bar marks the data and the popover warns: for problems
     /// the person can fix, for outdated data, and when there is no data at all.
@@ -95,19 +113,22 @@ final class UsageMonitor {
     private enum SignInIssue: Equatable {
         /// No usable login in the keychain.
         case missing
-        /// The API turned this token down; another one is needed.
-        case rejected(token: String)
+        /// The API turned this token down at that time; another one is
+        /// needed, or the time in `rejectedTokenRetry` has to pass.
+        case rejected(token: String, at: Date)
     }
 
     @ObservationIgnored private let settings: AppSettings
     @ObservationIgnored private let credentials: CredentialProvider
     @ObservationIgnored private let apiClient: UsageAPIClient
     @ObservationIgnored private let loginChecker: any LoginChecking
+    @ObservationIgnored private let profileReader: any AccountProfileReading
     @ObservationIgnored private let activity = SystemActivityObserver()
     @ObservationIgnored private var pollingTask: Task<Void, Never>?
     @ObservationIgnored private var settingsTask: Task<Void, Never>?
     @ObservationIgnored private var signInTask: Task<Void, Never>?
     @ObservationIgnored private var resetTask: Task<Void, Never>?
+    @ObservationIgnored private var outdatedTask: Task<Void, Never>?
     /// A replaced refresh may still be winding down while the next one runs.
     @ObservationIgnored private var activeRefreshes = 0 {
         didSet { isRefreshing = activeRefreshes > 0 }
@@ -121,8 +142,13 @@ final class UsageMonitor {
     @ObservationIgnored private var backoffUntil: Date?
     @ObservationIgnored private let logger = Logger(subsystem: "eu.siekmann.ClaudeRing", category: "usage")
 
-    /// How often the keychain is checked while waiting for a login.
-    private static let signInCheckInterval: Duration = .seconds(30)
+    /// How often the keychain is checked while waiting for a login; nil turns
+    /// the watch off, as in tests that don't ask for it. Internal for tests.
+    @ObservationIgnored var signInCheckInterval: Duration? = AppEnvironment.isRunningTests ? nil : .seconds(30)
+    /// How long a token the API turned down is held back before automatic
+    /// refreshes send it again, in case the rejection was a passing one.
+    /// Claude Code waits an hour too; a click sends it at once. Internal for tests.
+    @ObservationIgnored var rejectedTokenRetry: Duration = .seconds(60 * 60)
     /// Automatic triggers leave data this young alone.
     private static let minimumAutomaticAge: TimeInterval = 60
 
@@ -131,13 +157,15 @@ final class UsageMonitor {
         credentials: CredentialProvider = CredentialProvider(),
         apiClient: UsageAPIClient = UsageAPIClient(),
         cache: UsageSnapshotCache? = AppEnvironment.isRunningTests ? nil : UsageSnapshotCache(defaults: .standard),
-        loginChecker: any LoginChecking = SecurityToolLoginChecker()
+        loginChecker: any LoginChecking = SecurityToolLoginChecker(),
+        profileReader: any AccountProfileReading = ClaudeConfigProfileReader()
     ) {
         self.settings = settings
         self.credentials = credentials
         self.apiClient = apiClient
         self.cache = cache
         self.loginChecker = loginChecker
+        self.profileReader = profileReader
         if let cached = cache?.load() {
             lastUpdated = cached.fetchedAt
             show(cached.snapshot)
@@ -196,6 +224,8 @@ final class UsageMonitor {
         signInTask = nil
         resetTask?.cancel()
         resetTask = nil
+        outdatedTask?.cancel()
+        outdatedTask = nil
     }
 
     /// Called when the popover opens: refreshes data older than a few
@@ -219,8 +249,11 @@ final class UsageMonitor {
         startPolling(after: .zero)
     }
 
-    /// Fetches now and restarts the timer from here.
+    /// Fetches now and restarts the timer from here. A token the API turned
+    /// down is sent once more, since the rejection may have passed; another
+    /// rejection holds it back again.
     func refreshNow() {
+        if case .rejected = signInIssue { signInIssue = nil }
         startPolling(after: .zero)
     }
 
@@ -234,11 +267,11 @@ final class UsageMonitor {
         switch issue {
         case .missing:
             if await loginChecker.hasLogin() {
-                isReady = (try? await credentials.credentials()) != nil
+                isReady = await credentials.availableCredentials() != nil
             } else {
                 isReady = false
             }
-        case .rejected(let token):
+        case .rejected(let token, _):
             isReady = ((try? await credentials.credentials(replacingRejected: token)) ?? nil) != nil
         }
         guard isReady, problem?.isSignIn == true else { return }
@@ -285,7 +318,7 @@ final class UsageMonitor {
         case .signIn:
             // The keychain watch fetches as soon as the login is back.
             delay = interval
-        case .rateLimited, .other, nil:
+        case .rateLimited, .serverError, .other, nil:
             delay = RefreshSchedule.delay(
                 interval: interval,
                 consecutiveFailures: consecutiveFailures,
@@ -294,7 +327,7 @@ final class UsageMonitor {
             )
         }
         let backsOff = switch problem {
-        case .rateLimited, .other: true
+        case .rateLimited, .serverError, .other: true
         case .offline, .signIn, nil: false
         }
         backoffUntil = backsOff ? .now.addingTimeInterval(delay.timeInterval) : nil
@@ -308,14 +341,16 @@ final class UsageMonitor {
     private func refresh() async {
         activeRefreshes += 1
         defer { activeRefreshes -= 1 }
+        await loadProfile()
 
         var sentToken: String?
         do {
             var oauth = try await credentials.credentials()
-            if case .rejected(let rejected) = signInIssue, oauth.accessToken == rejected {
-                // Don't send a token the API has already turned down.
+            if case .rejected(let rejected, let rejectedAt) = signInIssue, oauth.accessToken == rejected,
+               Date.now.timeIntervalSince(rejectedAt) < rejectedTokenRetry.timeInterval {
+                // Don't send a token the API has just turned down. Thrown
+                // without `sentToken`, so the rejection keeps its time.
                 guard let fresh = try await credentials.credentials(replacingRejected: rejected) else {
-                    sentToken = rejected
                     throw UsageAPIError.unauthorized
                 }
                 oauth = fresh
@@ -333,13 +368,15 @@ final class UsageMonitor {
                 sentToken = oauth.accessToken
                 response = try await apiClient.fetchUsage(accessToken: oauth.accessToken)
             }
-            let fetched = UsageSnapshot(response: response, credentials: oauth)
+            let fetched = UsageSnapshot(response: response, credentials: oauth, profile: profile)
             let now = Date.now
             tokenExpiry = oauth.expiryDate
             lastUpdated = now
             show(fetched)
             problem = nil
             isOutdated = false
+            outdatedTask?.cancel()
+            outdatedTask = nil
             consecutiveFailures = 0
             retryAfter = nil
             isRateLimited = false
@@ -357,8 +394,10 @@ final class UsageMonitor {
             switch problem {
             case .signIn:
                 // A local problem: no backoff, the keychain is watched instead.
-                if case UsageAPIError.unauthorized = error, let sentToken {
-                    signInIssue = .rejected(token: sentToken)
+                if case UsageAPIError.unauthorized = error {
+                    // Without `sentToken` the token was held back and stays
+                    // rejected since the time it was turned down.
+                    if let sentToken { signInIssue = .rejected(token: sentToken, at: .now) }
                 } else {
                     signInIssue = .missing
                 }
@@ -374,24 +413,50 @@ final class UsageMonitor {
             case .offline:
                 retryAfter = nil
                 isRateLimited = false
-            case .other:
+            case .serverError, .other:
                 consecutiveFailures += 1
                 retryAfter = nil
                 isRateLimited = false
             }
             isOutdated = RefreshSchedule.isOutdated(lastUpdated: lastUpdated, interval: settings.refreshInterval.duration, now: .now)
+            scheduleOutdatedMark()
             logger.error("Usage refresh failed: \(error.localizedDescription, privacy: .public)")
         }
+    }
+
+    // MARK: - Plan
+
+    private func loadProfile() async {
+        let fresh: ClaudeAccountProfile?
+        do {
+            fresh = try await profileReader.profile()
+        } catch {
+            logger.error("Could not read Claude Code's account profile: \(error.localizedDescription, privacy: .public)")
+            return
+        }
+        // After a switch to another account, the cached token still belongs
+        // to the old one until it expires; read the new one now.
+        if let identity = fresh?.identity, let previous = profile?.identity, identity != previous {
+            logger.info("Claude Code switched accounts")
+            await credentials.invalidate()
+        }
+        profile = fresh
     }
 
     // MARK: - Waiting for a login
 
     private func startWatchingSignIn() {
-        guard signInTask == nil, !AppEnvironment.isRunningTests else { return }
+        guard signInTask == nil, let interval = signInCheckInterval else { return }
         signInTask = Task { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(for: Self.signInCheckInterval, tolerance: .seconds(5))
-                guard !Task.isCancelled, let self, self.problem?.isSignIn == true else { return }
+                try? await Task.sleep(for: interval, tolerance: interval / 6)
+                guard !Task.isCancelled, let self else { return }
+                guard self.problem?.isSignIn == true else {
+                    // Let go, so the next sign-in problem starts a new watch.
+                    // Not cancelled, so no newer watch has replaced this one.
+                    self.signInTask = nil
+                    return
+                }
                 await self.checkSignIn()
             }
         }
@@ -400,6 +465,28 @@ final class UsageMonitor {
     private func stopWatchingSignIn() {
         signInTask?.cancel()
         signInTask = nil
+    }
+
+    // MARK: - Outdated data
+
+    /// Marks the data in view as outdated once it is, also during a long
+    /// wait (a 429 backoff or `Retry-After`) in which no request fails.
+    private func scheduleOutdatedMark() {
+        outdatedTask?.cancel()
+        outdatedTask = nil
+        guard problem != nil, !isOutdated, let lastUpdated else { return }
+        let interval = settings.refreshInterval.duration
+        let outdatedAt = lastUpdated.addingTimeInterval(max(RefreshSchedule.outdatedAfter, interval * 3).timeInterval)
+        outdatedTask = Task { [weak self] in
+            // A second past the limit, so `isOutdated` below agrees.
+            try? await Task.sleep(for: .seconds(max(0, outdatedAt.timeIntervalSinceNow) + 1), tolerance: .seconds(1))
+            guard !Task.isCancelled, let self, self.problem != nil else { return }
+            self.isOutdated = RefreshSchedule.isOutdated(
+                lastUpdated: self.lastUpdated, interval: self.settings.refreshInterval.duration, now: .now
+            )
+            // Not yet when a longer interval was chosen meanwhile.
+            self.scheduleOutdatedMark()
+        }
     }
 
     // MARK: - Resets

@@ -150,7 +150,9 @@ struct CredentialProviderTests {
     }
 
     @Test func `Reports malformed data`() async {
-        let provider = CredentialProvider(keychain: FakeKeychain([.success(Data("{}".utf8))]), fallbackFileURL: missingFile)
+        let provider = CredentialProvider(
+            keychain: FakeKeychain([.success(Data(#"{ "claudeAiOauth": {} }"#.utf8))]), fallbackFileURL: missingFile
+        )
 
         await #expect(throws: CredentialError.malformed) {
             try await provider.credentials()
@@ -163,6 +165,68 @@ struct CredentialProviderTests {
         await #expect(throws: CredentialError.notFound) {
             try await provider.credentials()
         }
+    }
+
+    @Test(arguments: ["{}", #"{ "coworkRemoteDevice": {} }"#])
+    func `Takes stored data without a claude.ai login for no login`(json: String) async {
+        let provider = CredentialProvider(keychain: FakeKeychain([.success(Data(json.utf8))]), fallbackFileURL: missingFile)
+
+        await #expect(throws: CredentialError.notFound) {
+            try await provider.credentials()
+        }
+    }
+
+    @Test func `Forgets the token once the login is gone`() async throws {
+        let clock = TestClock()
+        let keychain = FakeKeychain([
+            .success(credentialsJSON(token: "old", expiresAt: nil)),
+            // After a logout Claude Code may keep the item with other sections only.
+            .success(Data(#"{ "coworkRemoteDevice": {} }"#.utf8)),
+        ])
+        let provider = CredentialProvider(keychain: keychain, fallbackFileURL: missingFile, now: { clock.now })
+
+        _ = try await provider.credentials()
+        clock.advance(by: 61)
+        await #expect(throws: CredentialError.notFound) {
+            try await provider.credentials(replacingRejected: "old")
+        }
+
+        // The revoked token isn't handed out again.
+        await #expect(throws: CredentialError.notFound) {
+            try await provider.credentials()
+        }
+    }
+
+    @Test func `Reads the keychain at most once a minute while waiting for a login`() async throws {
+        let clock = TestClock()
+        let keychain = FakeKeychain([
+            .failure(.notFound),
+            .success(credentialsJSON(token: "new", expiresAt: nil)),
+        ])
+        let provider = CredentialProvider(keychain: keychain, fallbackFileURL: missingFile, now: { clock.now })
+
+        #expect(await provider.availableCredentials() == nil)
+        clock.advance(by: 30)
+        #expect(await provider.availableCredentials() == nil)
+        #expect(await keychain.reads == 1)
+
+        clock.advance(by: 31)
+        #expect(await provider.availableCredentials()?.accessToken == "new")
+        #expect(await keychain.reads == 2)
+    }
+
+    @Test func `Reads the keychain right away when asked directly`() async throws {
+        let clock = TestClock()
+        let keychain = FakeKeychain([
+            .failure(.notFound),
+            .success(credentialsJSON(token: "new", expiresAt: nil)),
+        ])
+        let provider = CredentialProvider(keychain: keychain, fallbackFileURL: missingFile, now: { clock.now })
+
+        #expect(await provider.availableCredentials() == nil)
+        clock.advance(by: 5)
+        // Like after signing in through the welcome window.
+        #expect(try await provider.credentials().accessToken == "new")
     }
 }
 

@@ -25,14 +25,14 @@
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "ClaudeRing"
+            "state" : "translated",
+            "value" : "Claude Ring"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ClaudeRing"
+            "value" : "Claude Ring"
           }
         }
       }

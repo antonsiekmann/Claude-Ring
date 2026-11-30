@@ -105,6 +105,11 @@ final class AppSettings {
     var showsClaudeSessions: Bool {
         didSet { defaults.set(showsClaudeSessions, forKey: Key.showsClaudeSessions) }
     }
+    /// Tokens of Claude Code and what they would cost on the API. Off also
+    /// stops reading the transcripts.
+    var showsTokenUsage: Bool {
+        didSet { defaults.set(showsTokenUsage, forKey: Key.showsTokenUsage) }
+    }
 
     // MARK: Notifications
     var notificationsEnabled: Bool {
@@ -167,6 +172,7 @@ final class AppSettings {
         showsModelLimits = defaults.bool(forKey: Key.showsModelLimits, default: true)
         showsBreakdown = defaults.bool(forKey: Key.showsBreakdown, default: true)
         showsClaudeSessions = defaults.bool(forKey: Key.showsClaudeSessions, default: true)
+        showsTokenUsage = defaults.bool(forKey: Key.showsTokenUsage, default: true)
         notificationsEnabled = defaults.bool(forKey: Key.notificationsEnabled, default: false)
         warningThreshold = defaults.object(forKey: Key.warningThreshold) as? Int ?? 80
         criticalThreshold = defaults.object(forKey: Key.criticalThreshold) as? Int ?? 95
@@ -193,6 +199,7 @@ final class AppSettings {
         static let showsModelLimits = "showsModelLimits"
         static let showsBreakdown = "showsBreakdown"
         static let showsClaudeSessions = "showsClaudeSessions"
+        static let showsTokenUsage = "showsTokenUsage"
         static let notificationsEnabled = "notificationsEnabled"
         static let warningThreshold = "warningThreshold"
         static let criticalThreshold = "criticalThreshold"

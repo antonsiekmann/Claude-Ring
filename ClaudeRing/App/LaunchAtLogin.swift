@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import Observation
 import ServiceManagement
 
@@ -16,12 +16,26 @@ final class LaunchAtLogin {
     var isEnabled: Bool { status == .enabled }
     var requiresApproval: Bool { status == .requiresApproval }
 
-    init() {
+    @ObservationIgnored private let readStatus: () -> SMAppService.Status
+    @ObservationIgnored private var activationObserver: NSObjectProtocol?
+
+    init(
+        readStatus: @escaping () -> SMAppService.Status = { SMAppService.mainApp.status },
+        notificationCenter: NotificationCenter = .default
+    ) {
+        self.readStatus = readStatus
         refresh()
+        // The approval, or switching the item off, happens in System Settings;
+        // the welcome window and the settings show it once people come back.
+        activationObserver = notificationCenter.addObserver(
+            forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refresh() }
+        }
     }
 
     func refresh() {
-        status = SMAppService.mainApp.status
+        status = readStatus()
     }
 
     func setEnabled(_ enabled: Bool) {

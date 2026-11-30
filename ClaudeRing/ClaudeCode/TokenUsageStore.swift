@@ -1,0 +1,298 @@
+import Foundation
+import Observation
+import OSLog
+
+/// Reads Claude Code's transcripts (`~/.claude/projects`, subagents and
+/// workflows included) and keeps the usage of every answer. Each scan reads
+/// only what was appended since the last one; the first scan reads the
+/// files of the retention period once. Prompts and other contents are never
+/// decoded: a line is only parsed when it mentions both `"usage"` and
+/// `"assistant"`, and only the usage fields are kept.
+actor TranscriptScanner {
+    /// How far each file was read: up to the end of the last complete line,
+    /// and which file that was, to notice a file replaced under the same name.
+    private struct Progress {
+        var offset: UInt64
+        var fileID: UInt64?
+    }
+
+    private var progress: [URL: Progress] = [:]
+    /// Keyed by message and request, so repeated answers count once.
+    private var keyed: [String: TokenUsageRecord] = [:]
+    private var unkeyed: [TokenUsageRecord] = []
+    private var isScanning = false
+
+    private let directory: URL
+    private static let chunkSize = 4 << 20
+    private static let needles = [Array(#""usage""#.utf8), Array(#""assistant""#.utf8)]
+
+    init(directory: URL) {
+        self.directory = directory
+    }
+
+    /// Reads what is new and returns the answers since `cutoff`, oldest first.
+    /// The files are read in parallel; the first scan of a few hundred
+    /// megabytes takes about a second.
+    func scan(since cutoff: Date) async -> [TokenUsageRecord] {
+        // The actor is reentrant across the await below: a second caller
+        // must not read the same bytes again.
+        guard !isScanning else { return records(since: cutoff) }
+        isScanning = true
+        defer { isScanning = false }
+
+        var pending: [(url: URL, offset: UInt64)] = []
+        var current: [URL: Progress] = [:]
+        for file in Self.transcriptFiles(in: directory, modifiedSince: cutoff) {
+            var offset = progress[file.url]?.offset ?? 0
+            // A replaced or shortened file is read again from the start;
+            // answers read before are recognized by their key.
+            if file.size < offset || progress[file.url]?.fileID != file.id {
+                offset = 0
+            }
+            current[file.url] = Progress(offset: offset, fileID: file.id)
+            if file.size > offset {
+                pending.append((file.url, offset))
+            }
+        }
+
+        let results = await withTaskGroup(of: (URL, UInt64, [TranscriptLine.Usage]).self) { group in
+            for (url, offset) in pending {
+                group.addTask { Self.read(url, from: offset) }
+            }
+            var results: [(URL, UInt64, [TranscriptLine.Usage])] = []
+            for await result in group {
+                results.append(result)
+            }
+            return results
+        }
+        for (url, offset, usages) in results {
+            current[url]?.offset = offset
+            for usage in usages {
+                add(usage)
+            }
+        }
+        progress = current
+        keyed = keyed.filter { $0.value.date >= cutoff }
+        unkeyed.removeAll { $0.date < cutoff }
+        return records(since: cutoff)
+    }
+
+    private func records(since cutoff: Date) -> [TokenUsageRecord] {
+        (Array(keyed.values) + unkeyed).filter { $0.date >= cutoff }.sorted { $0.date < $1.date }
+    }
+
+    private static func transcriptFiles(in directory: URL, modifiedSince cutoff: Date) -> [(url: URL, size: UInt64, id: UInt64?)] {
+        let keys: [URLResourceKey] = [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey, .fileIdentifierKey]
+        guard let enumerator = FileManager.default.enumerator(
+            at: directory, includingPropertiesForKeys: keys, options: [.skipsPackageDescendants]
+        ) else { return [] }
+        var result: [(url: URL, size: UInt64, id: UInt64?)] = []
+        for case let url as URL in enumerator where url.pathExtension == "jsonl" {
+            guard let values = try? url.resourceValues(forKeys: Set(keys)),
+                  values.isRegularFile == true,
+                  let modified = values.contentModificationDate, modified >= cutoff,
+                  let size = values.fileSize
+            else { continue }
+            result.append((url, UInt64(size), values.fileIdentifier))
+        }
+        return result
+    }
+
+    /// Reads the complete lines after `offset`. Returns the offset after the
+    /// last of them and the answers found. A line Claude Code is still
+    /// writing waits for the next scan.
+    private static func read(_ url: URL, from offset: UInt64) -> (URL, UInt64, [TranscriptLine.Usage]) {
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return (url, offset, []) }
+        defer { try? handle.close() }
+        guard (try? handle.seek(toOffset: offset)) != nil else { return (url, offset, []) }
+
+        let decoder = JSONDecoder()
+        var usages: [TranscriptLine.Usage] = []
+        var consumed = offset
+        var pending = Data()
+        while let chunk = try? handle.read(upToCount: chunkSize), !chunk.isEmpty {
+            pending.append(chunk)
+            let lineBytes = pending.withUnsafeBytes { buffer in
+                completeLines(in: buffer) { line in
+                    if let usage = TranscriptLine.usage(from: Data(line), decoder: decoder) {
+                        usages.append(usage)
+                    }
+                }
+            }
+            consumed += UInt64(lineBytes)
+            pending.removeSubrange(pending.startIndex..<pending.startIndex + lineBytes)
+        }
+        return (url, consumed, usages)
+    }
+
+    /// Passes every complete line that may hold usage to `body` and returns
+    /// how many bytes the complete lines span.
+    private static func completeLines(in buffer: UnsafeRawBufferPointer, _ body: (UnsafeRawBufferPointer) -> Void) -> Int {
+        guard let base = buffer.baseAddress else { return 0 }
+        var start = 0
+        while start < buffer.count, let newline = memchr(base + start, 0x0A, buffer.count - start) {
+            let end = base.distance(to: UnsafeRawPointer(newline))
+            let line = UnsafeRawBufferPointer(rebasing: buffer[start..<end])
+            if mayHoldUsage(line) {
+                body(line)
+            }
+            start = end + 1
+        }
+        return start
+    }
+
+    private static func mayHoldUsage(_ line: UnsafeRawBufferPointer) -> Bool {
+        guard let base = line.baseAddress else { return false }
+        return needles.allSatisfy { needle in
+            needle.withUnsafeBytes { memmem(base, line.count, $0.baseAddress, needle.count) != nil }
+        }
+    }
+
+    private func add(_ usage: TranscriptLine.Usage) {
+        if let key = usage.key {
+            if keyed[key] == nil {
+                keyed[key] = usage.record
+            }
+        } else {
+            unkeyed.append(usage.record)
+        }
+    }
+}
+
+/// One row of the token usage in the popover.
+struct TokenUsageWindow: Identifiable, Equatable, Sendable {
+    enum ID: Sendable {
+        case session, today, week, sevenDays, thirtyDays
+    }
+
+    let id: ID
+    let totals: TokenUsageTotals
+
+    var title: String {
+        switch id {
+        case .session: String(localized: "Sitzung")
+        case .today: String(localized: "Heute")
+        case .week: String(localized: "Woche")
+        case .sevenDays: String(localized: "7 Tage")
+        case .thirtyDays: String(localized: "30 Tage")
+        }
+    }
+}
+
+/// The tokens Claude Code used on this Mac and their worth at API list
+/// prices, for the popover. Reads the transcripts in the background every
+/// few minutes and when the popover opens.
+@MainActor
+@Observable
+final class TokenUsageStore {
+    /// Answers of the last 30 days, oldest first.
+    private(set) var records: [TokenUsageRecord] = []
+    /// When the transcripts were last read; nil until the first scan is done.
+    private(set) var lastScan: Date?
+
+    @ObservationIgnored private let scanner: TranscriptScanner
+    @ObservationIgnored private var scanTask: Task<Void, Never>?
+    @ObservationIgnored private var pollingTask: Task<Void, Never>?
+    @ObservationIgnored private let logger = Logger(subsystem: "eu.siekmann.ClaudeRing", category: "tokens")
+
+    /// The longest window shown, plus a margin for files written meanwhile.
+    static let retention: TimeInterval = 30 * 86_400
+    private static let pollInterval: Duration = .seconds(120)
+    /// Opening the popover reads again when the last scan is older.
+    private static let staleAfter: TimeInterval = 15
+
+    init(directory: URL = FileManager.default.homeDirectoryForCurrentUser.appending(path: ".claude/projects")) {
+        scanner = TranscriptScanner(directory: directory)
+    }
+
+    /// Reads now and then every two minutes. Safe to call more than once.
+    func start() {
+        guard pollingTask == nil, !AppEnvironment.isRunningTests else { return }
+        pollingTask = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self else { return }
+                await scan()
+                try? await Task.sleep(for: Self.pollInterval, tolerance: .seconds(30))
+            }
+        }
+    }
+
+    func stop() {
+        pollingTask?.cancel()
+        pollingTask = nil
+        scanTask?.cancel()
+        scanTask = nil
+    }
+
+    /// For the popover: reads what is new unless that just happened.
+    func refreshIfStale() {
+        guard pollingTask != nil else { return }
+        if let lastScan, Date.now.timeIntervalSince(lastScan) < Self.staleAfter { return }
+        Task { await scan() }
+    }
+
+    /// Reads what is new in the transcripts. Waits for a scan already running
+    /// instead of starting a second one.
+    func scan() async {
+        if let scanTask {
+            await scanTask.value
+            return
+        }
+        let task = Task {
+            let start = Date.now
+            let found = await scanner.scan(since: start.addingTimeInterval(-Self.retention))
+            guard !Task.isCancelled else { return }
+            records = found
+            lastScan = .now
+            logger.info("Read \(found.count, privacy: .public) answers in \(Date.now.timeIntervalSince(start), format: .fixed(precision: 2), privacy: .public) s")
+        }
+        scanTask = task
+        await task.value
+        // stop() and a new start() may have replaced it meanwhile.
+        if scanTask == task {
+            scanTask = nil
+        }
+    }
+
+    /// The windows the popover shows. The session and the week follow the
+    /// limits' reset times, so they cover the same span as the ring and the
+    /// weekly card; without them, the week is the last seven days.
+    func windows(for snapshot: UsageSnapshot?, now: Date = .now, calendar: Calendar = .current) -> [TokenUsageWindow] {
+        var windows: [TokenUsageWindow] = []
+        if let resetsAt = snapshot?.session?.resetsAt, resetsAt > now {
+            windows.append(.init(id: .session, totals: totals(since: resetsAt.addingTimeInterval(-5 * 3_600))))
+        }
+        windows.append(.init(id: .today, totals: totals(since: calendar.startOfDay(for: now))))
+        if let resetsAt = snapshot?.weekly?.resetsAt, resetsAt > now {
+            windows.append(.init(id: .week, totals: totals(since: resetsAt.addingTimeInterval(-7 * 86_400))))
+        } else {
+            windows.append(.init(id: .sevenDays, totals: totals(since: now.addingTimeInterval(-7 * 86_400))))
+        }
+        windows.append(.init(id: .thirtyDays, totals: totals(since: now.addingTimeInterval(-30 * 86_400))))
+        return windows
+    }
+
+    /// The answers from `start` up to now.
+    func totals(since start: Date) -> TokenUsageTotals {
+        // Binary search for the first answer at or after `start`.
+        var low = records.startIndex
+        var high = records.endIndex
+        while low < high {
+            let middle = (low + high) / 2
+            if records[middle].date < start {
+                low = middle + 1
+            } else {
+                high = middle
+            }
+        }
+        return TokenUsageTotals(records: records[low...])
+    }
+
+    #if DEBUG
+    /// Shows fixed answers, for previews and snapshot tests.
+    func showPreview(records: [TokenUsageRecord]) {
+        self.records = records.sorted { $0.date < $1.date }
+        lastScan = .now
+    }
+    #endif
+}

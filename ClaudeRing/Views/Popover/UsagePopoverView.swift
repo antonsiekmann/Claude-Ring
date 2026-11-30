@@ -12,6 +12,7 @@ struct UsagePopoverView: View {
     let openSettings: () -> Void
     /// Offers setting up the status dot right here while it isn't.
     var installer: HookInstaller?
+    var tokenUsage: TokenUsageStore?
 
     /// Cards inside derive their corner radius from this shape, so they stay
     /// concentric with the popover.
@@ -20,7 +21,7 @@ struct UsagePopoverView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            PopoverHeader(planName: monitor.snapshot?.planName)
+            PopoverHeader(planName: monitor.planName)
 
             if let snapshot = monitor.snapshot {
                 if let session = snapshot.session {
@@ -39,6 +40,12 @@ struct UsagePopoverView: View {
                 }
             } else if monitor.problem == nil {
                 LoadingRow()
+            }
+
+            if settings.showsTokenUsage, let tokenUsage, tokenUsage.lastScan == nil || !tokenUsage.records.isEmpty {
+                TokenUsageCard(
+                    windows: tokenUsage.lastScan == nil ? nil : tokenUsage.windows(for: monitor.snapshot)
+                )
             }
 
             if let installer, installer.status != .installed, !settings.dismissedStatusDotTip {
@@ -277,7 +284,69 @@ private struct BreakdownCard: View {
     }
 }
 
-private struct ClaudeSessionsCard: View {
+/// Claude Code's tokens per window and what they would cost on the API.
+private struct TokenUsageCard: View {
+    /// Nil while the transcripts are read for the first time.
+    let windows: [TokenUsageWindow]?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Token-Verbrauch")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+            if let windows {
+                Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 4) {
+                    ForEach(windows) { window in
+                        GridRow {
+                            Text(window.title)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            Text("\(Text(window.totals.counts.total, format: .number.notation(.compactName))) Tokens")
+                                .foregroundStyle(.secondary)
+                                .gridColumnAlignment(.trailing)
+                            Text(window.totals.cost, format: .currency(code: "USD"))
+                                .gridColumnAlignment(.trailing)
+                        }
+                        .help(Self.details(window.totals))
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+                .font(.callout)
+                .monospacedDigit()
+            } else {
+                HStack(spacing: 6) {
+                    ProgressView()
+                        .controlSize(.mini)
+                    Text("Wird berechnet …")
+                }
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            }
+            Text("API-Listenpreise, nur Claude Code auf diesem Mac")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .card()
+    }
+
+    /// The tooltip: tokens by kind and the cost per model.
+    private static func details(_ totals: TokenUsageTotals) -> String {
+        let counts = totals.counts
+        let tokens = { (value: Int) in value.formatted(.number.notation(.compactName)) }
+        var lines = [String(localized: "Eingabe \(tokens(counts.input)) · Ausgabe \(tokens(counts.output)) · Cache schreiben \(tokens(counts.cacheWrite)) · Cache lesen \(tokens(counts.cacheRead))")]
+        lines += totals.models.map { "\(APIPricing.displayName(for: $0.model)): \($0.cost.formatted(.currency(code: "USD")))" }
+        if totals.includesEstimates {
+            lines.append(String(localized: "Enthält geschätzte Preise für unbekannte Modelle."))
+        }
+        return lines.joined(separator: "\n")
+    }
+}
+
+struct ClaudeSessionsCard: View {
+    /// The popover grows with every row and doesn't scroll, so many open
+    /// sessions would push its footer off a 13-inch screen. The store lists
+    /// the sessions that need attention first, so idle ones are left out first.
+    static let maxRows = 5
+
     let sessions: [ClaudeSession]
 
     var body: some View {
@@ -285,53 +354,80 @@ private struct ClaudeSessionsCard: View {
             Text("Claude Code")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
-            ForEach(sessions) { session in
+            ForEach(sessions.prefix(Self.maxRows)) { session in
                 SessionRow(
-                    projectName: session.projectName, isBackground: session.isBackground,
-                    activity: session.activity, since: session.since
+                    projectName: session.projectName, workingFolderName: session.workingFolderName,
+                    isBackground: session.isBackground, activity: session.activity, since: session.since
                 )
+            }
+            if sessions.count > Self.maxRows {
+                HStack(spacing: 8) {
+                    // Lines the text up with the project names.
+                    ActivityDot(activity: .idle)
+                        .hidden()
+                    Text("und \(sessions.count - Self.maxRows) weitere")
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
             }
         }
         .card()
     }
 }
 
+/// The status gets a line of its own: next to the project name it would be
+/// cut off, and the duration is what matters most.
 private struct SessionRow: View {
     let projectName: String
+    let workingFolderName: String?
     let isBackground: Bool
     let activity: ClaudeActivity
     let since: Date
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
             ActivityDot(activity: activity)
-            Text(projectName)
-                .lineLimit(1)
-                .truncationMode(.middle)
-            if isBackground {
-                // Tells a background session apart from a terminal in the same project.
-                Text("Hintergrund")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 1)
-                    .background(.fill.tertiary, in: Capsule())
-                    .fixedSize()
-            }
-            Spacer(minLength: 8)
-            TimelineView(.everyMinute) { context in
-                Group {
-                    if let duration = CompactDuration.until(context.date, from: since) {
-                        Text("\(Text(activity.label)) seit \(duration)")
-                    } else {
-                        Text(activity.label)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(projectName)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    if isBackground {
+                        // Tells a background session apart from a terminal in the same project.
+                        Text("Hintergrund")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 1)
+                            .background(.fill.tertiary, in: Capsule())
+                            .fixedSize()
+                    }
+                }
+                HStack(spacing: 4) {
+                    TimelineView(.everyMinute) { context in
+                        Group {
+                            if let duration = CompactDuration.until(context.date, from: since) {
+                                Text("\(Text(activity.label)) seit \(duration)")
+                            } else {
+                                Text(activity.label)
+                            }
+                        }
+                        .lineLimit(1)
+                    }
+                    .layoutPriority(1)
+                    if let workingFolderName {
+                        // Where the session works right now, such as a worktree.
+                        Text(verbatim: "· \(workingFolderName)")
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                            .accessibilityLabel(Text(verbatim: workingFolderName))
                     }
                 }
                 .font(.caption)
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
-                .lineLimit(1)
             }
+            Spacer(minLength: 0)
         }
         .font(.callout)
         .accessibilityElement(children: .combine)
@@ -434,11 +530,19 @@ private struct NoticeRow: View {
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
         } icon: {
-            Image(systemName: problem == .offline ? "wifi.slash" : "hourglass")
+            Image(systemName: symbolName)
                 .foregroundStyle(.secondary)
         }
         .padding(.horizontal, 4)
         .accessibilityElement(children: .combine)
+    }
+
+    private var symbolName: String {
+        switch problem {
+        case .offline: "wifi.slash"
+        case .serverError: "server.rack"
+        case .signIn, .rateLimited, .other: "hourglass"
+        }
     }
 }
 

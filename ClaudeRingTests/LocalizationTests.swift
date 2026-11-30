@@ -30,4 +30,34 @@ struct LocalizationTests {
         }
         #expect(untranslated.isEmpty, "Without English text: \(untranslated.sorted())")
     }
+
+    /// The bold app menu and the About panel show the localized bundle name,
+    /// the menu items („Über Claude Ring“) the display name.
+    @Test(arguments: ["de", "en"])
+    func `Names the app menu like its items`(language: String) throws {
+        let folder = try #require(Bundle.main.url(forResource: language, withExtension: "lproj"))
+        let strings = try #require(NSDictionary(contentsOf: folder.appending(path: "InfoPlist.strings")))
+        #expect(strings["CFBundleName"] as? String == "Claude Ring")
+    }
+
+    /// `LabeledContent(_:value:)` shows its value as it is: a German text
+    /// there never reaches the catalog and stays German on English systems.
+    @Test func `Passes no fixed text as a value that is shown verbatim`() throws {
+        let sources = URL(filePath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "ClaudeRing")
+        let files = try #require(FileManager.default.enumerator(at: sources, includingPropertiesForKeys: nil))
+            .compactMap { $0 as? URL }
+            .filter { $0.pathExtension == "swift" }
+        #expect(!files.isEmpty)
+
+        var verbatim: [String] = []
+        for file in files {
+            for line in try String(contentsOf: file, encoding: .utf8).split(separator: "\n")
+            where line.contains("LabeledContent(") && line.contains("value: \"") {
+                verbatim.append("\(file.lastPathComponent): \(line.trimmingCharacters(in: .whitespaces))")
+            }
+        }
+        #expect(verbatim.isEmpty, "Shown verbatim: \(verbatim)")
+    }
 }

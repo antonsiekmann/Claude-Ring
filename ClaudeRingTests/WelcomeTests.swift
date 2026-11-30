@@ -1,4 +1,6 @@
+import AppKit
 import Foundation
+import ServiceManagement
 import Testing
 @testable import ClaudeRing
 
@@ -124,6 +126,40 @@ struct WelcomeModelTests {
 
         #expect(!model.statusDotDone)
         #expect(!model.hasPendingSetup)
+    }
+}
+
+/// The login item is approved or switched off in System Settings, outside
+/// the app; the app reads its state again when people come back.
+@MainActor
+struct LaunchAtLoginTests {
+    private let center = NotificationCenter()
+    private let folder = TemporaryFolder("launch-at-login")
+
+    @Test func `Notices the approval from System Settings when the app becomes active`() {
+        var systemStatus = SMAppService.Status.requiresApproval
+        let launchAtLogin = LaunchAtLogin(readStatus: { systemStatus }, notificationCenter: center)
+        let model = WelcomeModel(installer: HookInstaller(paths: .init(home: folder.url)), launchAtLogin: launchAtLogin, needsMove: false)
+        #expect(launchAtLogin.requiresApproval)
+        #expect(!model.loginItemDone)
+
+        systemStatus = .enabled
+        center.post(name: NSApplication.didBecomeActiveNotification, object: nil)
+
+        #expect(launchAtLogin.isEnabled)
+        #expect(model.loginItemDone)
+    }
+
+    @Test func `Notices the login item switched off in System Settings`() {
+        var systemStatus = SMAppService.Status.enabled
+        let launchAtLogin = LaunchAtLogin(readStatus: { systemStatus }, notificationCenter: center)
+        #expect(launchAtLogin.isEnabled)
+
+        systemStatus = .notRegistered
+        center.post(name: NSApplication.didBecomeActiveNotification, object: nil)
+
+        #expect(!launchAtLogin.isEnabled)
+        #expect(!launchAtLogin.requiresApproval)
     }
 }
 

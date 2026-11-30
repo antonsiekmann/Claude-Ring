@@ -10,6 +10,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     private let monitor: UsageMonitor
     private let settings: AppSettings
     private let sessions: ClaudeSessionStore
+    private let tokenUsage: TokenUsageStore?
     private let openSettings: () -> Void
     private let checkForUpdates: () -> Void
     private let openWelcome: () -> Void
@@ -36,11 +37,13 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         openSettings: @escaping () -> Void,
         checkForUpdates: @escaping () -> Void,
         openWelcome: @escaping () -> Void = {},
-        installer: HookInstaller? = nil
+        installer: HookInstaller? = nil,
+        tokenUsage: TokenUsageStore? = nil
     ) {
         self.monitor = monitor
         self.settings = settings
         self.sessions = sessions
+        self.tokenUsage = tokenUsage
         self.openSettings = openSettings
         self.checkForUpdates = checkForUpdates
         self.openWelcome = openWelcome
@@ -81,7 +84,8 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
             sessions: sessions,
             updater: updater,
             openSettings: { [weak self] in self?.openSettingsFromPopover() },
-            installer: installer
+            installer: installer,
+            tokenUsage: tokenUsage
         ))
         hostingController.sizingOptions = .preferredContentSize
         popover.contentViewController = hostingController
@@ -231,6 +235,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     func showPopover() {
         guard let button = statusItem.button, !popover.isShown else { return }
         monitor.refreshIfStale()
+        tokenUsage?.refreshIfStale()
         // An accessory app must be active, or clicks outside won't close the popover.
         NSApp.activate()
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)

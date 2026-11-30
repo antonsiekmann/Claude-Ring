@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import Synchronization
 import Testing
 @preconcurrency import UserNotifications
@@ -15,7 +16,9 @@ struct UsageProblemTests {
         #expect(UsageProblem(UsageAPIError.rateLimited(retryAfter: nil)) == .rateLimited)
         #expect(UsageProblem(URLError(.notConnectedToInternet)) == .offline)
         #expect(UsageProblem(URLError(.timedOut)) == .offline)
-        #expect(UsageProblem(UsageAPIError.httpStatus(500)) == .other(UsageAPIError.httpStatus(500).localizedDescription))
+        #expect(UsageProblem(UsageAPIError.httpStatus(500)) == .serverError(500))
+        #expect(UsageProblem(UsageAPIError.httpStatus(529)) == .serverError(529))
+        #expect(UsageProblem(UsageAPIError.httpStatus(404)) == .other(UsageAPIError.httpStatus(404).localizedDescription))
         #expect(UsageProblem(CredentialError.timedOut) == .other(CredentialError.timedOut.localizedDescription))
     }
 
@@ -24,6 +27,7 @@ struct UsageProblemTests {
         #expect(UsageProblem.other("x").needsAttention)
         #expect(!UsageProblem.rateLimited.needsAttention)
         #expect(!UsageProblem.offline.needsAttention)
+        #expect(!UsageProblem.serverError(503).needsAttention)
     }
 }
 
@@ -143,7 +147,7 @@ struct ExpiredTokenTests {
 /// Answers the usage requests of one test with scripted responses.
 final class StubUsageServer: URLProtocol, @unchecked Sendable {
     enum Answer {
-        case status(Int, body: String = "{}")
+        case status(Int, body: String = "{}", headers: [String: String] = [:])
         case failure(URLError.Code)
     }
 
@@ -173,8 +177,8 @@ final class StubUsageServer: URLProtocol, @unchecked Sendable {
             return state.answers.count > 1 ? state.answers.removeFirst() : state.answers.first ?? .status(500)
         }
         switch answer {
-        case .status(let code, let body):
-            let response = HTTPURLResponse(url: request.url!, statusCode: code, httpVersion: "HTTP/1.1", headerFields: nil)!
+        case .status(let code, let body, let headers):
+            let response = HTTPURLResponse(url: request.url!, statusCode: code, httpVersion: "HTTP/1.1", headerFields: headers)!
             client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
             client?.urlProtocol(self, didLoad: Data(body.utf8))
             client?.urlProtocolDidFinishLoading(self)
@@ -193,19 +197,105 @@ private final class SwitchableLoginChecker: LoginChecking, @unchecked Sendable {
     func hasLogin() async -> Bool { hasLoginValue }
 }
 
+/// Hands out the account profile a test sets, or fails like an unreadable file.
+private final class ScriptedProfiles: AccountProfileReading, @unchecked Sendable {
+    struct Unreadable: Error {}
+
+    private let value = Mutex<Result<ClaudeAccountProfile?, Unreadable>>(.success(nil))
+
+    func set(_ result: Result<ClaudeAccountProfile?, Unreadable>) {
+        value.withLock { $0 = result }
+    }
+
+    func profile() async throws -> ClaudeAccountProfile? {
+        try value.withLock { $0 }.get()
+    }
+}
+
 @MainActor
 @Suite(.serialized)
 struct UsageMonitorTests {
     private let store = TestDefaults()
 
-    private func makeMonitor(keychain: ScriptedKeychain, loginChecker: SwitchableLoginChecker = SwitchableLoginChecker()) -> UsageMonitor {
+    private func makeMonitor(
+        keychain: ScriptedKeychain,
+        loginChecker: SwitchableLoginChecker = SwitchableLoginChecker(),
+        profiles: ScriptedProfiles = ScriptedProfiles()
+    ) -> UsageMonitor {
         UsageMonitor(
             settings: AppSettings(defaults: store.defaults),
             credentials: CredentialProvider(keychain: keychain, fallbackFileURL: noFallbackFile, minimumReloadInterval: .zero),
             apiClient: StubUsageServer.makeClient(),
             cache: nil,
-            loginChecker: loginChecker
+            loginChecker: loginChecker,
+            profileReader: profiles
         )
+    }
+
+    @Test func `Shows the plan Claude Code fetched from the account, also while throttled`() async {
+        StubUsageServer.reset([.status(200, body: StubUsageServer.usageBody), .status(429)])
+        let keychain = ScriptedKeychain([.success(credentialsJSON(token: "t", expiresAt: .now.addingTimeInterval(3_600)))])
+        let profiles = ScriptedProfiles()
+        let monitor = makeMonitor(keychain: keychain, profiles: profiles)
+
+        _ = await monitor.refreshAndScheduleNext()
+        #expect(monitor.planName == "Max")
+
+        profiles.set(.success(ClaudeAccountProfile(
+            planDisplayName: "Ultra", organizationType: "claude_max", rateLimitTier: "default_claude_max_20x"
+        )))
+        _ = await monitor.refreshAndScheduleNext()
+
+        #expect(monitor.problem == .rateLimited)
+        #expect(monitor.planName == "Ultra")
+        #expect(monitor.snapshot?.session?.usedPercent == 13)
+    }
+
+    @Test func `Shows the plan before any usage data arrived`() async {
+        StubUsageServer.reset([.status(429)])
+        let keychain = ScriptedKeychain([.success(credentialsJSON(token: "t", expiresAt: .now.addingTimeInterval(3_600)))])
+        let profiles = ScriptedProfiles()
+        profiles.set(.success(ClaudeAccountProfile(planDisplayName: nil, organizationType: "claude_max", rateLimitTier: "default_claude_max_20x")))
+        let monitor = makeMonitor(keychain: keychain, profiles: profiles)
+
+        _ = await monitor.refreshAndScheduleNext()
+
+        #expect(monitor.snapshot == nil)
+        #expect(monitor.planName == "Max 20x")
+    }
+
+    @Test func `Reads the token again after Claude Code switched accounts`() async {
+        StubUsageServer.reset([.status(200, body: StubUsageServer.usageBody)])
+        let keychain = ScriptedKeychain([.success(credentialsJSON(token: "t", expiresAt: .now.addingTimeInterval(3_600)))])
+        let profiles = ScriptedProfiles()
+        profiles.set(.success(ClaudeAccountProfile(organizationType: "claude_max", accountID: "a", organizationID: "o1")))
+        let monitor = makeMonitor(keychain: keychain, profiles: profiles)
+
+        _ = await monitor.refreshAndScheduleNext()
+        _ = await monitor.refreshAndScheduleNext()
+        #expect(await keychain.reads == 1)
+
+        profiles.set(.success(ClaudeAccountProfile(organizationType: "claude_pro", accountID: "b", organizationID: "o2")))
+        _ = await monitor.refreshAndScheduleNext()
+
+        #expect(await keychain.reads == 2)
+        #expect(monitor.planName == "Pro")
+    }
+
+    @Test func `Keeps the plan while Claude Code's file can't be read`() async {
+        StubUsageServer.reset([.status(200, body: StubUsageServer.usageBody)])
+        let keychain = ScriptedKeychain([.success(credentialsJSON(token: "t", expiresAt: .now.addingTimeInterval(3_600)))])
+        let profiles = ScriptedProfiles()
+        profiles.set(.success(ClaudeAccountProfile(planDisplayName: "Ultra", organizationType: "claude_max", rateLimitTier: nil)))
+        let monitor = makeMonitor(keychain: keychain, profiles: profiles)
+
+        _ = await monitor.refreshAndScheduleNext()
+        #expect(monitor.snapshot?.planName == "Ultra")
+        profiles.set(.failure(.init()))
+        _ = await monitor.refreshAndScheduleNext()
+
+        #expect(monitor.problem == nil)
+        #expect(monitor.planName == "Ultra")
     }
 
     @Test func `Waits for the login without backing off and fetches once it appears`() async throws {
@@ -283,8 +373,166 @@ struct UsageMonitorTests {
         #expect(monitor.needsAttention)
     }
 
-    private func waitUntil(_ condition: @MainActor () -> Bool) async throws {
-        for _ in 0..<200 where !condition() {
+    @Test func `Sends a turned-down token once more when asked to refresh`() async throws {
+        StubUsageServer.reset([.status(401)])
+        let keychain = ScriptedKeychain([.success(credentialsJSON(token: "t", expiresAt: .now.addingTimeInterval(3_600)))])
+        let monitor = makeMonitor(keychain: keychain)
+        _ = await monitor.refreshAndScheduleNext()
+        #expect(monitor.problem?.isSignIn == true)
+
+        // The rejection has passed; the keychain still holds the same token.
+        StubUsageServer.reset([.status(200, body: StubUsageServer.usageBody)])
+        monitor.refreshNow()
+        try await waitUntil { monitor.problem == nil }
+
+        #expect(StubUsageServer.requests == 1)
+        #expect(monitor.snapshot?.session?.usedPercent == 13)
+    }
+
+    @Test func `Tries a turned-down token again after a while`() async throws {
+        StubUsageServer.reset([.status(401), .status(200, body: StubUsageServer.usageBody)])
+        let keychain = ScriptedKeychain([.success(credentialsJSON(token: "t", expiresAt: .now.addingTimeInterval(3_600)))])
+        let monitor = makeMonitor(keychain: keychain)
+
+        _ = await monitor.refreshAndScheduleNext()
+        try await Task.sleep(for: .milliseconds(500))
+        // Held back, which must not restart the wait.
+        _ = await monitor.refreshAndScheduleNext()
+        #expect(StubUsageServer.requests == 1)
+
+        monitor.rejectedTokenRetry = .milliseconds(400)
+        _ = await monitor.refreshAndScheduleNext()
+
+        #expect(StubUsageServer.requests == 2)
+        #expect(monitor.problem == nil)
+    }
+
+    private static let revokedBody = #"{"type":"error","error":{"type":"permission_error","message":"OAuth token has been revoked. Please obtain a new token."}}"#
+
+    @Test func `Takes a 403 for throttling unless the token was revoked`() async throws {
+        StubUsageServer.reset([.status(403, body: "<html>Access denied</html>", headers: ["Retry-After": "120"])])
+        do {
+            _ = try await StubUsageServer.makeClient().fetchUsage(accessToken: "t")
+            Issue.record("A 403 must not count as data")
+        } catch UsageAPIError.rateLimited(let retryAfter) {
+            #expect(retryAfter == .seconds(120))
+        }
+
+        StubUsageServer.reset([.status(403, body: Self.revokedBody)])
+        do {
+            _ = try await StubUsageServer.makeClient().fetchUsage(accessToken: "t")
+            Issue.record("A 403 must not count as data")
+        } catch UsageAPIError.unauthorized {}
+    }
+
+    @Test func `Keeps using the token after a 403 that isn't about it`() async {
+        StubUsageServer.reset([
+            .status(200, body: StubUsageServer.usageBody),
+            .status(403, body: "<html>Access denied</html>"),
+            .status(200, body: StubUsageServer.usageBody),
+        ])
+        let keychain = ScriptedKeychain([.success(credentialsJSON(token: "t", expiresAt: .now.addingTimeInterval(3_600)))])
+        let monitor = makeMonitor(keychain: keychain)
+
+        _ = await monitor.refreshAndScheduleNext()
+        _ = await monitor.refreshAndScheduleNext()
+        #expect(monitor.problem == .rateLimited)
+        #expect(!monitor.needsAttention)
+
+        _ = await monitor.refreshAndScheduleNext()
+        #expect(monitor.problem == nil)
+        #expect(StubUsageServer.requests == 3)
+    }
+
+    @Test func `Holds back a revoked token`() async {
+        StubUsageServer.reset([.status(403, body: Self.revokedBody)])
+        let keychain = ScriptedKeychain([.success(credentialsJSON(token: "t", expiresAt: .now.addingTimeInterval(3_600)))])
+        let monitor = makeMonitor(keychain: keychain)
+
+        _ = await monitor.refreshAndScheduleNext()
+        _ = await monitor.refreshAndScheduleNext()
+
+        #expect(monitor.problem?.isSignIn == true)
+        #expect(StubUsageServer.requests == 1)
+    }
+
+    @Test func `Backs off quietly while Anthropic's servers fail`() async {
+        StubUsageServer.reset([.status(200, body: StubUsageServer.usageBody), .status(503)])
+        let keychain = ScriptedKeychain([.success(credentialsJSON(token: "t", expiresAt: .now.addingTimeInterval(3_600)))])
+        let monitor = makeMonitor(keychain: keychain)
+
+        _ = await monitor.refreshAndScheduleNext()
+        let delay = await monitor.refreshAndScheduleNext()
+
+        #expect(monitor.problem == .serverError(503))
+        #expect(!monitor.needsAttention)
+        #expect(monitor.snapshot?.session?.usedPercent == 13)
+        #expect(delay > RefreshInterval.minutes5.duration)
+        #expect(monitor.nextAttempt != nil)
+    }
+
+    @Test func `Marks the data as outdated in time, also while waiting long`() async throws {
+        StubUsageServer.reset([.status(429, headers: ["Retry-After": "3600"])])
+        let keychain = ScriptedKeychain([.success(credentialsJSON(token: "t", expiresAt: .now.addingTimeInterval(3_600)))])
+        let cache = UsageSnapshotCache(defaults: store.defaults)
+        let data = UsageSnapshot(
+            session: UsageWindowInfo(id: "session", usedPercent: 13, resetsAt: nil),
+            weekly: nil, scopedWeekly: [], breakdown: [], planName: nil
+        )
+        // Two seconds short of outdated: 15 minutes at the default interval.
+        cache.save(data, fetchedAt: .now.addingTimeInterval(2 - RefreshSchedule.outdatedAfter.timeInterval))
+        let monitor = UsageMonitor(
+            settings: AppSettings(defaults: store.defaults),
+            credentials: CredentialProvider(keychain: keychain, fallbackFileURL: noFallbackFile, minimumReloadInterval: .zero),
+            apiClient: StubUsageServer.makeClient(),
+            cache: cache,
+            loginChecker: SwitchableLoginChecker()
+        )
+
+        _ = await monitor.refreshAndScheduleNext()
+        #expect(monitor.problem == .rateLimited)
+        #expect(!monitor.needsAttention)
+
+        try await waitUntil(timeout: .seconds(10)) { monitor.needsAttention }
+
+        #expect(monitor.needsAttention)
+        #expect(StubUsageServer.requests == 1)
+    }
+
+    @Test func `Watches for the login again after another problem in between`() async throws {
+        StubUsageServer.reset([.status(429), .status(401), .status(200, body: StubUsageServer.usageBody)])
+        let keychain = ScriptedKeychain([.failure(.notFound)])
+        let login = SwitchableLoginChecker()
+        let monitor = makeMonitor(keychain: keychain, loginChecker: login)
+        monitor.signInCheckInterval = .milliseconds(20)
+
+        // No login: the watch starts.
+        _ = await monitor.refreshAndScheduleNext()
+        #expect(monitor.problem?.isSignIn == true)
+
+        // A login, but Anthropic throttles: the watch ends.
+        await keychain.set([.success(credentialsJSON(token: "t", expiresAt: .now.addingTimeInterval(3_600)))])
+        _ = await monitor.refreshAndScheduleNext()
+        #expect(monitor.problem == .rateLimited)
+        try await Task.sleep(for: .milliseconds(300))
+
+        // The token is turned down and the login is gone: a new watch …
+        await keychain.set([.failure(.notFound)])
+        _ = await monitor.refreshAndScheduleNext()
+        #expect(monitor.problem?.isSignIn == true)
+
+        // … fetches as soon as the login is back.
+        await keychain.set([.success(credentialsJSON(token: "new", expiresAt: .now.addingTimeInterval(3_600)))])
+        login.hasLoginValue = true
+        try await waitUntil(timeout: .seconds(5)) { monitor.problem == nil }
+
+        #expect(monitor.problem == nil)
+        #expect(monitor.snapshot?.session?.usedPercent == 13)
+    }
+
+    private func waitUntil(timeout: Duration = .seconds(2), _ condition: @MainActor () -> Bool) async throws {
+        let deadline = ContinuousClock.now + timeout
+        while !condition(), ContinuousClock.now < deadline {
             try await Task.sleep(for: .milliseconds(10))
         }
     }
@@ -322,5 +570,124 @@ struct NotificationPermissionTests {
         }
 
         #expect(notifier.authorization == .authorized)
+    }
+}
+
+// MARK: - Notifications
+
+/// Collects what the notifier hands to macOS.
+@MainActor
+private final class DeliveredNotifications {
+    private(set) var requests: [UNNotificationRequest] = []
+
+    var titles: [String] { requests.map(\.content.title) }
+
+    func append(_ request: UNNotificationRequest) {
+        requests.append(request)
+    }
+}
+
+/// Stands in for the updater's newest release.
+@MainActor
+@Observable
+private final class AvailableVersion {
+    var version: AppVersion?
+}
+
+@MainActor
+struct UsageNotifierTests {
+    private let store = TestDefaults()
+    private let delivered = DeliveredNotifications()
+
+    private func makeNotifier(_ settings: AppSettings, permission: PermissionBox? = nil) async -> UsageNotifier {
+        let delivered = delivered
+        let notifier = UsageNotifier(
+            settings: settings, defaults: store.defaults,
+            authorizationStatus: { permission?.status ?? .authorized },
+            deliver: { delivered.append($0) }
+        )
+        await notifier.refreshAuthorization()
+        return notifier
+    }
+
+    private func snapshot(weekly: Double, opus: Double) -> UsageSnapshot {
+        let resetsAt = Date.now.addingTimeInterval(3 * 86_400)
+        return UsageSnapshot(
+            session: UsageWindowInfo(id: "session", usedPercent: 10, resetsAt: .now.addingTimeInterval(3600)),
+            weekly: UsageWindowInfo(id: "weekly", usedPercent: weekly, resetsAt: resetsAt),
+            scopedWeekly: [UsageWindowInfo(id: "weekly_scoped_opus", modelName: "Opus", usedPercent: opus, resetsAt: resetsAt)],
+            breakdown: [], planName: nil
+        )
+    }
+
+    @Test func `Warns about the weekly limit of a single model by its name`() async {
+        let settings = AppSettings(defaults: store.defaults)
+        settings.notificationsEnabled = true
+        let notifier = await makeNotifier(settings)
+
+        notifier.evaluate(snapshot(weekly: 60, opus: 85))
+        notifier.evaluate(snapshot(weekly: 60, opus: 96))
+
+        #expect(delivered.requests.map(\.identifier) == ["weekly_scoped_opus-warning", "weekly_scoped_opus-critical"])
+        #expect(delivered.titles == ["Claude-Limit „Woche (Opus)“ zu 85 % genutzt", "Claude-Limit „Woche (Opus)“ fast aufgebraucht"])
+    }
+
+    @Test func `Leaves the limits of single models to the weekly switch`() async {
+        let settings = AppSettings(defaults: store.defaults)
+        settings.notificationsEnabled = true
+        settings.notifiesForWeekly = false
+        let notifier = await makeNotifier(settings)
+
+        notifier.evaluate(snapshot(weekly: 97, opus: 97))
+
+        #expect(delivered.requests.isEmpty)
+    }
+
+    @Test func `Announces a version that arrived while notifications were off once they are switched on`() async throws {
+        let settings = AppSettings(defaults: store.defaults)
+        let notifier = await makeNotifier(settings)
+        let available = AvailableVersion()
+        available.version = AppVersion("1.2.9")
+        let task = Task { await notifier.announceUpdates(of: { available.version }) }
+        defer { task.cancel() }
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(delivered.requests.isEmpty)
+
+        settings.notificationsEnabled = true
+        try await waitUntil { !delivered.requests.isEmpty }
+        #expect(delivered.titles == ["Claude Ring 1.2.9 ist verfügbar"])
+
+        // Switching off and on again doesn't repeat it; a newer version comes.
+        settings.notificationsEnabled = false
+        settings.notificationsEnabled = true
+        try await Task.sleep(for: .milliseconds(100))
+        available.version = AppVersion("1.2.10")
+        try await waitUntil { delivered.requests.count > 1 }
+        #expect(delivered.titles == ["Claude Ring 1.2.9 ist verfügbar", "Claude Ring 1.2.10 ist verfügbar"])
+    }
+
+    @Test func `Announces a waiting version as soon as notifications are allowed`() async throws {
+        let settings = AppSettings(defaults: store.defaults)
+        settings.notificationsEnabled = true
+        let permission = PermissionBox()
+        permission.status = .notDetermined
+        let notifier = await makeNotifier(settings, permission: permission)
+        let available = AvailableVersion()
+        available.version = AppVersion("1.2.9")
+        let task = Task { await notifier.announceUpdates(of: { available.version }) }
+        defer { task.cancel() }
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(delivered.requests.isEmpty)
+
+        permission.status = .authorized
+        await notifier.refreshAuthorization()
+        try await waitUntil { !delivered.requests.isEmpty }
+        #expect(delivered.titles == ["Claude Ring 1.2.9 ist verfügbar"])
+    }
+
+    private func waitUntil(_ condition: @MainActor () -> Bool) async throws {
+        for _ in 0..<200 where !condition() {
+            try await Task.sleep(for: .milliseconds(10))
+        }
     }
 }

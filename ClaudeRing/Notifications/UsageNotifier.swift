@@ -18,6 +18,7 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
     @ObservationIgnored private let settings: AppSettings
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let authorizationStatus: @Sendable () async -> UNAuthorizationStatus
+    @ObservationIgnored private let deliver: @MainActor (UNNotificationRequest) -> Void
     @ObservationIgnored private var isRecheckingAuthorization = false
     @ObservationIgnored private var activationObserver: NSObjectProtocol?
     @ObservationIgnored private var center: UNUserNotificationCenter { .current() }
@@ -30,21 +31,27 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
     nonisolated private static let waitingPrefix = "waiting-"
     nonisolated private static let pidKey = "pid"
 
-    /// - Parameter waitingDelay: How long a session waits before its
-    ///   notification goes out; an answer given right away at the terminal
-    ///   needs none. The footer in the settings names this time.
+    /// - Parameters:
+    ///   - waitingDelay: How long a session waits before its notification
+    ///     goes out; an answer given right away at the terminal needs none.
+    ///     The footer in the settings names this time.
+    ///   - deliver: Hands a notification to macOS; tests collect them instead.
     init(
         settings: AppSettings,
         defaults: UserDefaults = .standard,
         waitingDelay: Duration = .seconds(10),
         authorizationStatus: @escaping @Sendable () async -> UNAuthorizationStatus = {
             await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+        },
+        deliver: @escaping @MainActor (UNNotificationRequest) -> Void = {
+            UNUserNotificationCenter.current().add($0)
         }
     ) {
         self.settings = settings
         self.defaults = defaults
         self.waitingDelay = waitingDelay
         self.authorizationStatus = authorizationStatus
+        self.deliver = deliver
         super.init()
     }
 
@@ -118,23 +125,37 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
 
         var states = loadStates()
         let thresholds = settings.thresholds
-        var windows: [(UsageWindowInfo, isSession: Bool)] = []
-        if let session = snapshot.session { windows.append((session, true)) }
-        if settings.notifiesForWeekly, let weekly = snapshot.weekly { windows.append((weekly, false)) }
+        var windows: [(UsageWindowInfo, Limit)] = []
+        if let session = snapshot.session { windows.append((session, .session)) }
+        if settings.notifiesForWeekly {
+            if let weekly = snapshot.weekly { windows.append((weekly, .weekly)) }
+            // The limit of a single model is often the first one reached.
+            windows += snapshot.scopedWeekly.map { ($0, .model) }
+        }
 
-        for (window, isSession) in windows {
+        for (window, limit) in windows {
             let result = ThresholdEvaluator.evaluate(
                 window: window,
                 state: states[window.id],
                 thresholds: thresholds,
-                notifiesOnReset: isSession && settings.notifiesOnSessionReset
+                notifiesOnReset: limit == .session && settings.notifiesOnSessionReset,
+                now: .now
             )
             states[window.id] = result.state
             for event in result.events {
-                send(event, for: window, isSession: isSession)
+                send(event, for: window, limit: limit)
             }
         }
         saveStates(states)
+    }
+
+    /// Which limit a window stands for; each kind has its own titles.
+    private enum Limit {
+        case session
+        /// The weekly limit across all models.
+        case weekly
+        /// The weekly limit of a single model.
+        case model
     }
 
     /// Call with every change of the Claude Code sessions. A session that
@@ -183,9 +204,24 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
         center.removeDeliveredNotifications(withIdentifiers: [Self.updateNotificationID])
     }
 
-    /// Announces a new version once. A version that arrives while
-    /// notifications are off is announced when they get switched on.
-    func announceUpdate(_ version: AppVersion) {
+    /// Announces every new version `availableVersion` reports, once each,
+    /// until the task is cancelled. Also looks again when notifications
+    /// become possible, so a version that arrived while they were off or not
+    /// allowed yet is announced then.
+    func announceUpdates(of availableVersion: @escaping @MainActor @Sendable () -> AppVersion?) async {
+        for await (version, _) in Observations({ (availableVersion(), self.canAnnounceUpdates) }) {
+            if let version {
+                announceUpdate(version)
+            }
+        }
+    }
+
+    private var canAnnounceUpdates: Bool {
+        settings.notificationsEnabled && settings.notifiesAboutUpdates && isAuthorized
+    }
+
+    /// Remembers the announced version, so it doesn't come again.
+    private func announceUpdate(_ version: AppVersion) {
         guard settings.notificationsEnabled, settings.notifiesAboutUpdates else { return }
         guard isAuthorized else {
             recheckAuthorization { [weak self] in self?.announceUpdate(version) }
@@ -200,23 +236,29 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
              body: String(localized: "Klicke hier, um das Update anzusehen und zu installieren."))
     }
 
-    private func send(_ event: ThresholdEvaluator.Event, for window: UsageWindowInfo, isSession: Bool) {
+    private func send(_ event: ThresholdEvaluator.Event, for window: UsageWindowInfo, limit: Limit) {
         let remaining = Int(window.remainingPercent.rounded())
         let resetText = window.resetsAt.map {
             String(localized: "Reset \($0.formatted(.relative(presentation: .named)))")
         } ?? ""
+        // A model's limit is named like its card in the popover, as there
+        // can be several.
         switch event {
         case .warning(let used):
-            post(id: "\(window.id)-warning",
-                 title: isSession
-                    ? String(localized: "Claude-Sitzung zu \(used) % genutzt")
-                    : String(localized: "Claude-Wochenlimit zu \(used) % genutzt"),
+            let title = switch limit {
+            case .session: String(localized: "Claude-Sitzung zu \(used) % genutzt")
+            case .weekly: String(localized: "Claude-Wochenlimit zu \(used) % genutzt")
+            case .model: String(localized: "Claude-Limit „\(window.title)“ zu \(used) % genutzt")
+            }
+            post(id: "\(window.id)-warning", title: title,
                  body: String(localized: "Noch \(remaining) % übrig. \(resetText)"))
         case .critical(let used):
-            post(id: "\(window.id)-critical",
-                 title: isSession
-                    ? String(localized: "Claude-Sitzung fast aufgebraucht")
-                    : String(localized: "Claude-Wochenlimit fast aufgebraucht"),
+            let title = switch limit {
+            case .session: String(localized: "Claude-Sitzung fast aufgebraucht")
+            case .weekly: String(localized: "Claude-Wochenlimit fast aufgebraucht")
+            case .model: String(localized: "Claude-Limit „\(window.title)“ fast aufgebraucht")
+            }
+            post(id: "\(window.id)-critical", title: title,
                  body: String(localized: "\(used) % genutzt. \(resetText)"))
         case .reset:
             post(id: "\(window.id)-reset",
@@ -235,7 +277,7 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
         content.userInfo = userInfo
         content.threadIdentifier = threadIdentifier
         content.sound = .default
-        center.add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
+        deliver(UNNotificationRequest(identifier: id, content: content, trigger: nil))
     }
 
     private func loadStates() -> [String: ThresholdEvaluator.State] {
@@ -266,7 +308,7 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
             await showUpdate()
         } else if request.identifier.hasPrefix(Self.waitingPrefix) {
             let pid = request.content.userInfo[Self.pidKey] as? Int
-            await showWaitingSession(pid: pid.map(pid_t.init))
+            await showWaitingSession(pid: pid.map(pid_t.init), deliveredAt: response.notification.date)
         }
     }
 
@@ -274,9 +316,16 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
         openUpdate()
     }
 
-    /// Brings the terminal or editor of the session to the front.
-    private func showWaitingSession(pid: pid_t?) {
-        guard let pid, let app = HostApp.of(pid: pid) else {
+    /// Brings the terminal or editor of the session to the front. Internal
+    /// for tests.
+    ///
+    /// A notification can outlive its session, also across a restart of the
+    /// app, and macOS reuses pids: a process that started after the
+    /// notification is another program, whose app must not come forward.
+    func showWaitingSession(pid: pid_t?, deliveredAt date: Date) {
+        guard let pid, SystemProcessProbe().isAlive(pid: pid, recordedAt: date),
+              let app = HostApp.of(pid: pid)
+        else {
             showSessions()
             return
         }

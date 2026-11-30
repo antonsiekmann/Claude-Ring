@@ -16,24 +16,33 @@ enum ThresholdEvaluator {
     enum Event: Equatable, Sendable {
         case warning(usedPercent: Int)
         case critical(usedPercent: Int)
-        /// The previous period had reached the warning threshold and is over.
+        /// The previous period had reached the warning threshold and has just ended.
         case reset
     }
 
     typealias Thresholds = UsageThresholds
 
+    /// How late a reset is still announced, such as by the first request
+    /// after the Mac wakes up. An older one happened while the app wasn't
+    /// running or notifications were off, and is no news anymore.
+    static let resetAnnouncementDelay: TimeInterval = 15 * 60
+
+    /// - Parameter now: When the window was read.
     static func evaluate(
         window: UsageWindowInfo,
         state: State?,
         thresholds: Thresholds,
-        notifiesOnReset: Bool
+        notifiesOnReset: Bool,
+        now: Date
     ) -> (events: [Event], state: State) {
         let period = window.resetsAt.map(roundedToMinute)
         var state = state ?? State(period: period, notifiedLevel: 0)
         var events: [Event] = []
 
         if state.period != period {
-            if notifiesOnReset && state.notifiedLevel > 0 {
+            // A period that Anthropic ends early counts as just ended, too.
+            if notifiesOnReset, state.notifiedLevel > 0, let ended = state.period,
+               now.timeIntervalSince(ended) <= resetAnnouncementDelay {
                 events.append(.reset)
             }
             state = State(period: period, notifiedLevel: 0)

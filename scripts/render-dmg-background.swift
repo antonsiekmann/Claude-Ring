@@ -33,8 +33,10 @@ enum Layout {
     static let labelStrip = 212.0...248.0
 
     static let titleBaseline: CGFloat = 56
-    static let firstStepBaseline: CGFloat = 304
-    static let stepSpacing: CGFloat = 25
+    static let firstStepBaseline: CGFloat = 274
+    static let stepSpacing: CGFloat = 44
+    /// From the baseline of a step to that of its English line.
+    static let translationOffset: CGFloat = 17
     static let footerBaseline: CGFloat = 414
 
     /// The arrow runs between the icons as a gently raised arc, from
@@ -72,6 +74,14 @@ enum Copy {
         "In „Programme“ öffnen und die Meldung mit „Fertig“ schließen",
         "Systemeinstellungen ▸ Datenschutz & Sicherheit ▸ „Dennoch öffnen“",
         "Bestätigen – danach führt Claude Ring durch die Einrichtung",
+    ]
+    /// The picture can't follow the system language, and while macOS blocks
+    /// the first launch it is the only guide; so each step also comes in
+    /// English, with the names of the English buttons.
+    static let englishSteps = [
+        "Open it from Applications, close the message with “Done”",
+        "System Settings ▸ Privacy & Security ▸ “Open Anyway”",
+        "Confirm – Claude Ring then guides you through setup",
     ]
     static let footer = "Inoffiziell, nicht mit Anthropic verbunden · GPL-3.0"
 }
@@ -111,6 +121,11 @@ let steps = Copy.steps.enumerated().map { index, step in
         (step, .systemFont(ofSize: 13), Palette.secondaryText),
     ])
 }
+let englishSteps = Copy.englishSteps.map { Text([($0, .systemFont(ofSize: 11), Palette.secondaryText)]) }
+/// The English lines start below the German text, after the number.
+let stepIndent = CTLineGetOffsetForStringIndex(steps[0].line, ("1 · " as NSString).length, nil)
+/// The steps share a left edge; the block is centred as a whole.
+let stepBlockWidth = (steps.map(\.width) + englishSteps.map { stepIndent + $0.width }).max()!
 let footer = Text([(Copy.footer, .systemFont(ofSize: 11), Palette.secondaryText)])
 
 /// Fails the build instead of drawing text that runs off the picture or into
@@ -118,13 +133,18 @@ let footer = Text([(Copy.footer, .systemFont(ofSize: 11), Palette.secondaryText)
 func checkLayout() {
     let usableWidth = Layout.content.width - 2 * Layout.margin
     let lowestBaseline = Layout.content.height - Layout.coverableBottom
-    for text in [title, footer] + steps {
-        precondition(text.width <= usableWidth, "Text is too wide for the window: \(text.width) pt")
+    precondition(englishSteps.count == steps.count, "Every step needs its English line")
+    for width in [title.width, footer.width, stepBlockWidth] {
+        precondition(width <= usableWidth, "Text is too wide for the window: \(width) pt")
     }
+    let stepAscent = steps.map(\.ascent).max()!, stepDescent = steps.map(\.descent).max()!
+    let englishAscent = englishSteps.map(\.ascent).max()!, englishDescent = englishSteps.map(\.descent).max()!
     precondition(Layout.titleBaseline - title.ascent >= Layout.margin, "Title is too close to the top")
-    precondition(Layout.firstStepBaseline - steps[0].ascent > Layout.labelStrip.upperBound, "Steps overlap the icon names")
-    let lastStep = Layout.firstStepBaseline + CGFloat(steps.count - 1) * Layout.stepSpacing
-    precondition(lastStep + steps[0].descent < Layout.footerBaseline - footer.ascent, "Steps overlap the footer")
+    precondition(Layout.firstStepBaseline - stepAscent > Layout.labelStrip.upperBound, "Steps overlap the icon names")
+    precondition(stepDescent < Layout.translationOffset - englishAscent, "English lines touch their steps")
+    precondition(Layout.translationOffset + englishDescent < Layout.stepSpacing - stepAscent, "English lines touch the next step")
+    let lastEnglish = Layout.firstStepBaseline + CGFloat(steps.count - 1) * Layout.stepSpacing + Layout.translationOffset
+    precondition(lastEnglish + englishDescent < Layout.footerBaseline - footer.ascent, "Steps overlap the footer")
     precondition(Layout.footerBaseline + footer.descent <= lowestBaseline, "Footer reaches the band Finder may cover")
 }
 
@@ -183,11 +203,11 @@ func render(scale: CGFloat) -> CGImage {
     title.draw(x: (Layout.content.width - title.width) / 2, baseline: Layout.titleBaseline, in: context)
     drawArrow(in: context)
 
-    // The steps share a left edge; the block is centred as a whole.
-    let blockWidth = steps.map(\.width).max()!
-    let left = ((Layout.content.width - blockWidth) / 2).rounded()
-    for (index, step) in steps.enumerated() {
-        step.draw(x: left, baseline: Layout.firstStepBaseline + CGFloat(index) * Layout.stepSpacing, in: context)
+    let left = ((Layout.content.width - stepBlockWidth) / 2).rounded()
+    for (index, (step, english)) in zip(steps, englishSteps).enumerated() {
+        let baseline = Layout.firstStepBaseline + CGFloat(index) * Layout.stepSpacing
+        step.draw(x: left, baseline: baseline, in: context)
+        english.draw(x: left + stepIndent, baseline: baseline + Layout.translationOffset, in: context)
     }
     footer.draw(x: (Layout.content.width - footer.width) / 2, baseline: Layout.footerBaseline, in: context)
 

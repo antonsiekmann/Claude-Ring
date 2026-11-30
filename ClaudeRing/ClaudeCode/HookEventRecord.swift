@@ -5,7 +5,11 @@ struct HookEventRecord: Decodable, Equatable, Sendable {
     var pid: Int32
     var event: String
     var session: String?
+    /// The folder the event happened in; `cd` and subagents move it.
     var cwd: String?
+    /// `CLAUDE_PROJECT_DIR`: the folder the session started in. Missing in
+    /// records of hook scripts before version 4.
+    var project: String?
     var tool: String?
     /// `notification_type` of Notification events.
     var ntype: String?

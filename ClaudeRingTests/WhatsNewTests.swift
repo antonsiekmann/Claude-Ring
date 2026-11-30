@@ -3,6 +3,8 @@ import Testing
 @testable import ClaudeRing
 
 struct ChangelogTests {
+    private let folder = TemporaryFolder("release-notes")
+
     private static let sample = """
     # Änderungen
 
@@ -66,6 +68,60 @@ struct ChangelogTests {
         #expect(!Changelog.bundled.releases.isEmpty)
         #expect(Changelog.bundled == fromRepository)
     }
+
+    /// A heading the app skips, such as one with a date, would otherwise only
+    /// show up as a missing window after the release.
+    @Test func `Reads every version heading in the changelog`() throws {
+        let file = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "CHANGELOG.md")
+        let text = try String(contentsOf: file, encoding: .utf8)
+        let headings = text.split(separator: "\n").compactMap { line -> String? in
+            guard line.hasPrefix("## "), line.dropFirst(3).first?.isNumber == true else { return nil }
+            return line.dropFirst(3).trimmingCharacters(in: .whitespaces)
+        }
+
+        #expect(!headings.isEmpty)
+        #expect(Changelog(markdown: text).releases.map(\.version.description) == headings)
+    }
+
+    @Test func `Release script takes only the sections the app reads`() throws {
+        let changelog = """
+        ## 1.2.5 – 2026-12-01
+
+        - Mit Datum.
+
+        ## 1.2.4
+
+        - Vier.
+        """
+
+        #expect(Changelog(markdown: changelog).releases.map(\.version.description) == ["1.2.4"])
+        #expect(try releaseNotes(for: "1.2.4", in: changelog) == "- Vier.\n")
+        #expect(try releaseNotes(for: "1.2.5", in: changelog) == nil)
+    }
+
+    /// Runs scripts/release-notes.sh on the given changelog; nil when it fails.
+    private func releaseNotes(for version: String, in changelog: String) throws -> String? {
+        let repository = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let script = folder.url.appending(path: "scripts/release-notes.sh")
+        if !FileManager.default.fileExists(atPath: script.path) {
+            try FileManager.default.createDirectory(at: script.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try FileManager.default.copyItem(at: repository.appending(path: "scripts/release-notes.sh"), to: script)
+        }
+        try Data(changelog.utf8).write(to: folder.url.appending(path: "CHANGELOG.md"))
+
+        let process = Process()
+        process.executableURL = URL(filePath: "/bin/sh")
+        process.arguments = [script.path, version]
+        let output = Pipe()
+        process.standardInput = FileHandle.nullDevice
+        process.standardOutput = output
+        process.standardError = FileHandle.nullDevice
+        try process.run()
+        let data = output.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        return process.terminationStatus == 0 ? String(decoding: data, as: UTF8.self) : nil
+    }
 }
 
 @MainActor
@@ -100,6 +156,25 @@ struct WhatsNewPolicyTests {
         let settings = settings(lastLaunched: nil, welcomeDone: true)
 
         #expect(WhatsNewPolicy.update(settings: settings, current: AppVersion("1.2.4")) == .init(from: nil, to: AppVersion("1.2.4")!))
+    }
+
+    @Test func `Lists every version since 1.2.3 after an update from before the record existed`() {
+        let changelog = Changelog(markdown: """
+        ## 1.2.5
+        - e
+        ## 1.2.4
+        - d
+        ## 1.2.3
+        - c
+        """)
+        func shown(from: String?, to: String) -> [String] {
+            let update = WhatsNewPolicy.Update(from: from.flatMap(AppVersion.init), to: AppVersion(to)!)
+            return WhatsNewPolicy.releases(for: update, in: changelog).map(\.version.description)
+        }
+
+        #expect(shown(from: nil, to: "1.2.5") == ["1.2.5", "1.2.4"])
+        #expect(shown(from: nil, to: "1.2.4") == ["1.2.4"])
+        #expect(shown(from: "1.2.4", to: "1.2.5") == ["1.2.5"])
     }
 
     @Test func `Keeps the highest version through a local build`() {

@@ -7,7 +7,11 @@ struct ClaudeSession: Identifiable, Equatable, Sendable {
     /// `<pid>-<session id>`, the name of the session's file.
     let id: String
     let pid: Int32
+    /// The folder the session started in.
     let projectName: String
+    /// The folder the session works in right now, when that is another one,
+    /// such as a subfolder or a worktree.
+    let workingFolderName: String?
     /// Runs in the background (agent view, `claude --bg`) instead of a terminal.
     let isBackground: Bool
     let activity: ClaudeActivity
@@ -164,10 +168,16 @@ final class ClaudeSessionStore {
 
             let since = previous?.activity == activity ? previous?.since ?? modified : modified
             updatedKnown[id] = Known(activity: activity, since: since, modified: modified)
+            // Named after the folder the session started in, so `cd` and
+            // subagents in other folders don't rename it.
+            let projectFolder = record.project.flatMap { $0.isEmpty ? nil : $0 } ?? record.cwd
+            let projectName = projectFolder.map { URL(filePath: $0).lastPathComponent } ?? "Claude Code"
+            let workingFolderName = record.cwd.map { URL(filePath: $0).lastPathComponent }
             updated.append(ClaudeSession(
                 id: id,
                 pid: record.pid,
-                projectName: record.cwd.map { URL(filePath: $0).lastPathComponent } ?? "Claude Code",
+                projectName: projectName,
+                workingFolderName: workingFolderName == projectName ? nil : workingFolderName,
                 isBackground: record.kind == "bg",
                 activity: activity,
                 since: since
@@ -175,10 +185,14 @@ final class ClaudeSessionStore {
         }
 
         known = updatedKnown
-        // Sessions that need attention first, then by project.
+        // Sessions that need attention first, then by project. Ties go by
+        // start and ID, because the dictionary's order changes every reload.
         let sorted = updated.sorted { a, b in
             if a.activity != b.activity { return a.activity > b.activity }
-            return a.projectName.localizedStandardCompare(b.projectName) == .orderedAscending
+            let byName = a.projectName.localizedStandardCompare(b.projectName)
+            if byName != .orderedSame { return byName == .orderedAscending }
+            if a.since != b.since { return a.since < b.since }
+            return a.id < b.id
         }
         if sorted != sessions {
             sessions = sorted

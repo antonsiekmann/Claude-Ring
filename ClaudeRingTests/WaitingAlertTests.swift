@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Testing
 @testable import ClaudeRing
@@ -7,7 +8,7 @@ private let start = Date(timeIntervalSince1970: 1_000_000)
 private func session(
     _ id: String, _ activity: ClaudeActivity, since: Date = start.addingTimeInterval(5)
 ) -> ClaudeSession {
-    ClaudeSession(id: id, pid: 100, projectName: id, isBackground: false, activity: activity, since: since)
+    ClaudeSession(id: id, pid: 100, projectName: id, workingFolderName: nil, isBackground: false, activity: activity, since: since)
 }
 
 struct WaitingAlertTrackerTests {
@@ -58,6 +59,23 @@ struct WaitingAlertTrackerTests {
         let earlier = session("b", .waiting, since: start.addingTimeInterval(3))
 
         #expect(tracker.update([later, earlier, session("c", .idle)]).started == [earlier, later])
+    }
+}
+
+@MainActor
+struct WaitingNotificationClickTests {
+    private let store = TestDefaults()
+
+    @Test func `Opens the popover instead of an app that got the pid of an ended session`() {
+        let notifier = UsageNotifier(settings: AppSettings(defaults: store.defaults), defaults: store.defaults)
+        var openedPopover = false
+        notifier.showSessions = { openedPopover = true }
+        // Any app with a Dock icon stands in for the program that got the pid
+        // later; its process started after the notification.
+        let pid = NSWorkspace.shared.runningApplications.first { $0.activationPolicy == .regular }?.processIdentifier
+        notifier.showWaitingSession(pid: pid ?? getpid(), deliveredAt: .distantPast)
+
+        #expect(openedPopover)
     }
 }
 

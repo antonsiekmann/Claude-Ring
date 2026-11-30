@@ -18,6 +18,20 @@ struct NotificationSettingsView: View {
                     } label: {
                         Label("Mitteilungen sind für Claude Ring ausgeschaltet.", systemImage: "exclamationmark.triangle")
                     }
+                } else if settings.notificationsEnabled && notifier.authorization == .notDetermined {
+                    // The permission prompt of macOS was dismissed or is still
+                    // open; until it is answered, nothing gets delivered.
+                    LabeledContent {
+                        Button("Erlauben …") {
+                            Task {
+                                await notifier.requestAuthorization()
+                                // No new prompt came up: only System Settings is left.
+                                if notifier.authorization == .notDetermined { notifier.openSystemSettings() }
+                            }
+                        }
+                    } label: {
+                        Label("Mitteilungen sind noch nicht erlaubt.", systemImage: "bell.slash")
+                    }
                 }
             }
 
@@ -40,7 +54,7 @@ struct NotificationSettingsView: View {
             }
 
             Section {
-                Toggle("Auch für das Wochenlimit", isOn: $settings.notifiesForWeekly)
+                Toggle("Auch für die Wochenlimits", isOn: $settings.notifiesForWeekly)
                 Toggle("Melden, wenn die Sitzung zurückgesetzt wurde", isOn: $settings.notifiesOnSessionReset)
             } footer: {
                 Text("Jede Schwelle meldet sich höchstens einmal pro Zeitraum. Die Reset-Meldung kommt nur, wenn vorher die Warnschwelle erreicht war.")

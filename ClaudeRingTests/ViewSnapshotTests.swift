@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import Testing
+import UserNotifications
 @testable import ClaudeRing
 
 /// Renders SwiftUI screens offscreen to PNG files for a visual check. Runs
@@ -44,6 +45,12 @@ struct ViewSnapshotTests {
         for (name, view) in tabs {
             try Self.write(view.frame(width: 520), name: name)
         }
+
+        // Switched on, but the permission prompt of macOS was never answered.
+        settings.notificationsEnabled = true
+        let undecided = UsageNotifier(settings: settings, defaults: defaults, authorizationStatus: { .notDetermined })
+        try Self.write(NotificationSettingsView(settings: settings, notifier: undecided).frame(width: 520),
+                       name: "settings-notifications-undecided")
     }
 
     @Test(.enabled(if: directory != nil))
@@ -60,15 +67,17 @@ struct ViewSnapshotTests {
             { "key": "claude_code", "display_name": "Claude Code", "percent": 52 },
             { "key": "chat", "display_name": "Chats", "percent": 12 } ] } }
         """#.utf8))
-        let snapshot = UsageSnapshot(response: response, credentials: .init(
-            accessToken: "t", expiresAt: nil, subscriptionType: "max", rateLimitTier: "default_claude_max_5x"
-        ))
+        let snapshot = UsageSnapshot(
+            response: response,
+            credentials: .init(accessToken: "t", expiresAt: nil, subscriptionType: "max", rateLimitTier: "default_claude_max_5x"),
+            profile: .init(planDisplayName: "Ultra", organizationType: "claude_max", rateLimitTier: "default_claude_max_20x")
+        )
 
         let sessionsDirectory = FileManager.default.temporaryDirectory.appending(path: "popover-\(UUID())")
         try FileManager.default.createDirectory(at: sessionsDirectory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: sessionsDirectory) }
         for (pid, event, project, kind) in [
-            (11, "UserPromptSubmit", "claude-ring", "null"), (12, "PermissionRequest", "Ticketverkauf", "null"),
+            (11, "UserPromptSubmit", "claude-ring", "null"), (12, "Elicitation", "Ticketverkauf", "null"),
             (13, "Stop", "claude-ring", #""bg""#),
         ] {
             let json = #"{"pid":\#(pid),"event":"\#(event)","session":"s","cwd":"/Users/me/\#(project)","kind":\#(kind)}"#
@@ -82,7 +91,22 @@ struct ViewSnapshotTests {
         let updater = AppUpdater(settings: settings, defaults: defaults)
         let monitor = UsageMonitor(settings: settings)
         monitor.showPreview(snapshot: snapshot)
-        try Self.write(UsagePopoverView(monitor: monitor, settings: settings, sessions: sessions, updater: updater, openSettings: {}), name: "popover-full")
+        let tokens = TokenUsageStore(directory: sessionsDirectory.appending(path: "none"))
+        tokens.showPreview(records: [
+            .init(date: .now.addingTimeInterval(-1_800), model: "claude-opus-5-5",
+                  counts: .init(input: 9_000, output: 2_400_000, cacheWrite5m: 6_100_000, cacheWrite1h: 2_000_000, cacheRead: 318_000_000), cost: 168.52),
+            .init(date: .now.addingTimeInterval(-7_200), model: "claude-fable-5-2",
+                  counts: .init(input: 3_000, output: 900_000, cacheWrite5m: 4_000_000, cacheWrite1h: 0, cacheRead: 95_000_000), cost: 95.04),
+            .init(date: .now.addingTimeInterval(-3 * 86_400), model: "claude-sonnet-5",
+                  counts: .init(input: 1_200, output: 700_000, cacheWrite5m: 2_500_000, cacheWrite1h: 0, cacheRead: 61_000_000), cost: 25.47),
+            .init(date: .now.addingTimeInterval(-12 * 86_400), model: "claude-opus-5-5",
+                  counts: .init(input: 5_000, output: 3_100_000, cacheWrite5m: 9_000_000, cacheWrite1h: 1_000_000, cacheRead: 410_000_000), cost: 199.80),
+        ])
+        try Self.write(UsagePopoverView(monitor: monitor, settings: settings, sessions: sessions, updater: updater, openSettings: {}, tokenUsage: tokens), name: "popover-full")
+        let scanning = TokenUsageStore(directory: sessionsDirectory.appending(path: "none"))
+        settings.showsModelLimits = false
+        try Self.write(UsagePopoverView(monitor: monitor, settings: settings, sessions: sessions, updater: updater, openSettings: {}, tokenUsage: scanning), name: "popover-tokens-loading")
+        settings.showsModelLimits = true
 
         let loading = UsageMonitor(settings: settings)
         try Self.write(UsagePopoverView(monitor: loading, settings: settings, sessions: ClaudeSessionStore(directory: sessionsDirectory.appending(path: "none")), updater: updater, openSettings: {}), name: "popover-loading")
@@ -103,6 +127,36 @@ struct ViewSnapshotTests {
         let updating = AppUpdater(settings: settings, defaults: defaults, currentVersion: AppVersion("1.0.0"))
         updating.showPreview(release: Self.previewRelease)
         try Self.write(UsagePopoverView(monitor: monitor, settings: settings, sessions: sessions, updater: updating, openSettings: {}), name: "popover-update")
+    }
+
+    /// Long names and waits, a working folder and more sessions than rows.
+    @Test(.enabled(if: directory != nil))
+    func `Render many Claude Code sessions`() throws {
+        let settings = AppSettings(defaults: store.defaults)
+        let folder = TemporaryFolder("popover-sessions")
+        var records: [(event: String, cwd: String, project: String?, kind: String?, age: TimeInterval)] = [
+            ("Elicitation", "/Users/me/claude-ring", nil, "bg", 7_980),
+            ("Elicitation", "/Users/me/logiclogistic/.worktrees/verb-be3", "/Users/me/logiclogistic", nil, 190),
+            ("UserPromptSubmit", "/Users/me/my-long-project-name-backend", nil, nil, 3_900),
+            ("UserPromptSubmit", "/Users/me/shop-app/ios", "/Users/me/shop-app", nil, 600),
+        ]
+        for index in 1...5 {
+            records.append(("Stop", "/Users/me/app-\(index)", nil, nil, 1_200))
+        }
+        for (index, record) in records.enumerated() {
+            let pid = 30 + index
+            let project = record.project.map { #""\#($0)""# } ?? "null"
+            let kind = record.kind.map { #""\#($0)""# } ?? "null"
+            let json = #"{"pid":\#(pid),"event":"\#(record.event)","session":"s","cwd":"\#(record.cwd)","project":\#(project),"kind":\#(kind)}"#
+            let url = folder.url.appending(path: "\(pid)-s.json")
+            try Data(json.utf8).write(to: url)
+            try FileManager.default.setAttributes([.modificationDate: Date.now.addingTimeInterval(-record.age)], ofItemAtPath: url.path)
+        }
+        let sessions = ClaudeSessionStore(directory: folder.url, processProbe: AlwaysAlive())
+        sessions.reloadNow()
+
+        let updater = AppUpdater(settings: settings, defaults: store.defaults)
+        try Self.write(UsagePopoverView(monitor: UsageMonitor(settings: settings), settings: settings, sessions: sessions, updater: updater, openSettings: {}), name: "popover-sessions")
     }
 
     @Test(.enabled(if: directory != nil))

@@ -16,7 +16,15 @@ enum SessionReducer {
             return .working
         case "PreToolUse":
             return questionTools.contains(record.tool ?? "") ? .waiting : .working
-        case "PermissionRequest", "Elicitation":
+        case "PermissionRequest":
+            // Approving fires no event until PostToolUse, which can come
+            // minutes later. So a prompt only counts as a wait once Claude
+            // Code reports it still open: Notification "permission_prompt",
+            // sent after 6 s without input. A question tool's dialog, or a
+            // prompt queued behind an open one, waits all the same.
+            if previous == .waiting || questionTools.contains(record.tool ?? "") { return .waiting }
+            return .working
+        case "Elicitation":
             return .waiting
         case "Notification":
             switch record.ntype {

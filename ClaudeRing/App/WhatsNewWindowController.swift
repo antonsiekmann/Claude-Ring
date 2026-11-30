@@ -11,6 +11,15 @@ enum WhatsNewPolicy {
         let to: AppVersion
     }
 
+    /// Versions up to this one did not record themselves.
+    static let lastUnrecordedVersion = AppVersion("1.2.3")!
+
+    /// The notes the window shows, newest first. Without a record the update
+    /// came from 1.2.3 or older, so the versions skipped since then show too.
+    static func releases(for update: Update, in changelog: Changelog) -> [Changelog.Release] {
+        changelog.releases(after: update.from ?? lastUnrecordedVersion, upTo: update.to)
+    }
+
     /// Records the running version. Call once per launch, after the welcome
     /// policy, which records people who used the app before.
     ///
