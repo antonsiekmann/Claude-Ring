@@ -4700,6 +4700,36 @@
           }
         }
       }
+    },
+    "1 Stunde pausieren" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause for 1 Hour"
+          }
+        }
+      }
+    },
+    "Zusammenfassung teilen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share Summary"
+          }
+        }
+      }
+    },
+    "Die wichtigsten Zahlen teilen, etwa per Nachrichten oder AirDrop" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share the main numbers, for example with Messages or AirDrop"
+          }
+        }
+      }
     }
   },
   "version" : "1.3"

@@ -385,3 +385,28 @@ struct DailyByProjectTests {
         #expect(chart.bars.filter { $0.day == today }.map(\.cost) == [5, 1])
     }
 }
+
+@MainActor
+struct NotificationPauseActionTests {
+    private let store = TestDefaults()
+
+    private final class Collected {
+        var requests: [UNNotificationRequest] = []
+    }
+
+    @Test func `Offers pausing under every notification`() async {
+        let settings = AppSettings(defaults: store.defaults)
+        settings.notificationsEnabled = true
+        let collected = Collected()
+        let notifier = UsageNotifier(settings: settings, defaults: store.defaults, authorizationStatus: { .authorized },
+                                     deliver: { collected.requests.append($0) })
+        await notifier.refreshAuthorization()
+
+        notifier.sendTest()
+        #expect(collected.requests.first?.content.categoryIdentifier == UsageNotifier.categoryID)
+
+        let now = Date(timeIntervalSince1970: 1_796_025_600)
+        notifier.pauseForAnHour(now: now)
+        #expect(settings.notificationsPausedUntil == now.addingTimeInterval(3_600))
+    }
+}

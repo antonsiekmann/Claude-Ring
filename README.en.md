@@ -101,7 +101,8 @@ Applications. Open it again any time via **right-click ▸ Setup…** or **Setti
 - **Pace mark:** a thin mark on the ring and the weekly bars shows how much would be left until the
   reset at an even pace. If the bar ends before it, you're using it faster than evenly. Can be turned
   off under Settings ▸ Popover.
-- **Pause notifications (right-click):** for 1 hour, 4 hours or until 8 o'clock tomorrow. What comes
+- **Pause notifications (right-click):** for 1 hour, 4 hours or until 8 o'clock tomorrow; every
+  notification also offers “Pause for 1 Hour”. What comes
   up during the pause is dropped, not delivered later; the test notification still comes. The settings
   show the pause with a button to resume.
 - **Menu (right-click):** Settings…, Statistics…, Refresh Now, Check for Updates…, Setup…, Pause
@@ -225,7 +226,8 @@ as the “Token usage” card, and it can be resized.
 - **Limits' history:** the chart from the section “History and forecast”, and below it how often the
   session limit was used up in the last 7 days. “Export History as CSV…” saves every reading with the
   session, the week and their resets, in local time as ISO 8601.
-- **Copy Summary:** puts the main numbers on the clipboard as text: the 30 days' cost and tokens, the
+- **Copy and share the summary:** puts the main numbers on the clipboard as text, or shares them with
+  the button next to it, for example with Messages or AirDrop: the 30 days' cost and tokens, the
   top project and model with their share, what the prompt cache saved, and the plan.
 - **Export as CSV…:** one line per day and model with the date (ISO 8601), model, input, output, cache
   writes, cache reads and the cost in US dollars, with a dot as the decimal separator.

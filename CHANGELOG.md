@@ -28,7 +28,8 @@ Release-Job ab.
   arbeitet.
 - Der Wert im Vergleich zum Abo („das 9-Fache deines Abos“) und der Verlauf der Limits mit den
   aufgebrauchten Sitzungen.
-- Export als CSV, für die Tokens und für den Verlauf der Limits, und eine Zusammenfassung zum Kopieren.
+- Export als CSV, für die Tokens und für den Verlauf der Limits, und eine Zusammenfassung zum Kopieren
+  und Teilen.
 
 ### Mitteilungen
 
@@ -37,7 +38,8 @@ Release-Job ab.
 - „Kontext fast voll“, kurz bevor Claude Code die Unterhaltung einer Sitzung komprimiert.
 - Auf Wunsch: Vorwarnung vor dem Sitzungs- und dem Wochenlimit, ein Tagesbudget, ein Wochenrückblick
   sowie Störungen bei Claude und ihr Ende.
-- Rechtsklick ▸ Mitteilungen pausieren: für 1 Stunde, 4 Stunden oder bis morgen früh.
+- Rechtsklick ▸ Mitteilungen pausieren: für 1 Stunde, 4 Stunden oder bis morgen früh; jede Mitteilung
+  bietet außerdem „1 Stunde pausieren“.
 
 ### Menüleiste und System
 

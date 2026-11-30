@@ -47,12 +47,14 @@ struct StatisticsContent: View {
         // Computed again after every scan; hovering the chart doesn't come back here.
         let statistics = TokenStatistics(records: tokenUsage.records, calendar: calendar)
         VStack(alignment: .leading, spacing: 16) {
+            let summary = statistics.summary(planName: monitor.planName)
             StatisticsHeader(
                 lastScan: tokenUsage.lastScan, canExport: !statistics.isEmpty, export: exportCSV,
                 copySummary: {
                     NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(statistics.summary(planName: monitor.planName), forType: .string)
-                }
+                    NSPasteboard.general.setString(summary, forType: .string)
+                },
+                summary: summary
             )
 
             if tokenUsage.lastScan == nil {
@@ -130,45 +132,70 @@ private struct StatisticsHeader: View {
     let canExport: Bool
     let export: () -> Void
     var copySummary: () -> Void = {}
+    /// For sharing, as text.
+    var summary = ""
     @State private var copied = false
 
     var body: some View {
-        HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Claude Code auf diesem Mac")
-                    .font(.title3.weight(.semibold))
-                Group {
-                    if let lastScan {
-                        Text("Letzte 30 Tage zu API-Listenpreisen, Stand \(lastScan, format: .dateTime.hour().minute())")
-                    } else {
-                        Text("Letzte 30 Tage zu API-Listenpreisen")
-                    }
-                }
-                .font(.callout)
-                .foregroundStyle(.secondary)
+        // Side by side when there is room, else the buttons below the title.
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: 12) {
+                title
+                Spacer(minLength: 0)
+                buttons
             }
-            Spacer(minLength: 0)
-            Button {
-                copySummary()
-                copied = true
-            } label: {
-                if copied {
-                    Text("Kopiert")
-                } else {
-                    Text("Zusammenfassung kopieren")
+            VStack(alignment: .leading, spacing: 10) {
+                title
+                HStack(spacing: 8) {
+                    buttons
                 }
             }
-            .disabled(!canExport)
-            .help("Die wichtigsten Zahlen als Text in die Zwischenablage")
-            .task(id: copied) {
-                guard copied else { return }
-                try? await Task.sleep(for: .seconds(2))
-                copied = false
-            }
-            Button("Als CSV exportieren …", action: export)
-                .disabled(!canExport)
-                .help("Tokens und Kosten pro Tag und Modell als Tabelle sichern")
         }
+        .task(id: copied) {
+            guard copied else { return }
+            try? await Task.sleep(for: .seconds(2))
+            copied = false
+        }
+    }
+
+    private var title: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("Claude Code auf diesem Mac")
+                .font(.title3.weight(.semibold))
+            Group {
+                if let lastScan {
+                    Text("Letzte 30 Tage zu API-Listenpreisen, Stand \(lastScan, format: .dateTime.hour().minute())")
+                } else {
+                    Text("Letzte 30 Tage zu API-Listenpreisen")
+                }
+            }
+            .font(.callout)
+            .foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder private var buttons: some View {
+        Button {
+            copySummary()
+            copied = true
+        } label: {
+            if copied {
+                Text("Kopiert")
+            } else {
+                Text("Zusammenfassung kopieren")
+            }
+        }
+        .disabled(!canExport)
+        .help("Die wichtigsten Zahlen als Text in die Zwischenablage")
+        ShareLink(item: summary) {
+            Label("Zusammenfassung teilen", systemImage: "square.and.arrow.up")
+        }
+        .labelStyle(.iconOnly)
+        .disabled(!canExport)
+        .help("Die wichtigsten Zahlen teilen, etwa per Nachrichten oder AirDrop")
+        Button("Als CSV exportieren …", action: export)
+            .disabled(!canExport)
+            .help("Tokens und Kosten pro Tag und Modell als Tabelle sichern")
     }
 }
 

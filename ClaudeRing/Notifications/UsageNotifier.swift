@@ -59,9 +59,19 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
         super.init()
     }
 
+    /// "1 Stunde pausieren" under every notification of the app.
+    nonisolated static let categoryID = "claude-ring"
+    nonisolated static let pauseActionID = "pause-hour"
+
     /// Must run early, so notifications also show while the app is frontmost.
     func activate() {
         center.delegate = self
+        center.setNotificationCategories([UNNotificationCategory(
+            identifier: Self.categoryID,
+            actions: [UNNotificationAction(identifier: Self.pauseActionID, title: String(localized: "1 Stunde pausieren"), options: [])],
+            intentIdentifiers: [],
+            options: []
+        )])
         Task { await refreshAuthorization() }
         // Permission given in System Settings counts as soon as people come back.
         activationObserver = NotificationCenter.default.addObserver(
@@ -448,6 +458,7 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
         content.body = body
         content.userInfo = userInfo
         content.threadIdentifier = threadIdentifier
+        content.categoryIdentifier = Self.categoryID
         content.sound = .default
         deliver(UNNotificationRequest(identifier: id, content: content, trigger: nil))
     }
@@ -474,6 +485,10 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
         _ center: UNUserNotificationCenter,
         didReceive response: UNNotificationResponse
     ) async {
+        if response.actionIdentifier == Self.pauseActionID {
+            await pauseForAnHour()
+            return
+        }
         guard response.actionIdentifier == UNNotificationDefaultActionIdentifier else { return }
         let request = response.notification.request
         if request.identifier == Self.updateNotificationID {
@@ -496,6 +511,12 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
 
     private func showUpdate() {
         openUpdate()
+    }
+
+    /// The action under a notification: none for an hour, like the menu's
+    /// pause. Internal for tests.
+    func pauseForAnHour(now: Date = .now) {
+        settings.notificationsPausedUntil = now.addingTimeInterval(3_600)
     }
 
     private func showStatistics() {

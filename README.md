@@ -112,7 +112,8 @@ Willkommensfenster benutzt hat, bekommt es nach dem Update nicht zu sehen.
 - **Tempo-Marke:** Ein feiner Strich an Ring und Wochenbalken zeigt, wie viel bei gleichmäßigem
   Verbrauch bis zum Reset noch übrig wäre. Endet der Balken davor, verbrauchst du schneller als
   gleichmäßig. Abschaltbar unter Einstellungen ▸ Popover.
-- **Mitteilungen pausieren (Rechtsklick):** für 1 Stunde, 4 Stunden oder bis morgen 8 Uhr. Was in der
+- **Mitteilungen pausieren (Rechtsklick):** für 1 Stunde, 4 Stunden oder bis morgen 8 Uhr; jede
+  Mitteilung bietet außerdem „1 Stunde pausieren“. Was in der
   Pause anfällt, wird verworfen, nicht nachgeholt; die Test-Mitteilung kommt trotzdem. Die Einstellungen
   zeigen die Pause mit einem Knopf zum Fortsetzen.
 - **Menü (Rechtsklick):** Einstellungen …, Statistik …, Jetzt aktualisieren, Nach Updates suchen …,
@@ -248,7 +249,8 @@ Protokollen, Preisen und Grenzen wie die Karte „Token-Verbrauch“ und lässt 
 - **Verlauf der Limits:** das Diagramm aus dem Abschnitt „Verlauf und Vorhersage“ und darunter, wie oft
   das Sitzungslimit in den letzten 7 Tagen aufgebraucht war. „Verlauf als CSV exportieren …“ sichert
   jeden Abruf mit Sitzung, Woche und ihren Resets, in Ortszeit nach ISO 8601.
-- **Zusammenfassung kopieren:** legt die wichtigsten Zahlen als Text in die Zwischenablage: Kosten und
+- **Zusammenfassung kopieren und teilen:** legt die wichtigsten Zahlen als Text in die Zwischenablage
+  oder teilt sie über den Knopf daneben, etwa per Nachrichten oder AirDrop: Kosten und
   Tokens der 30 Tage, das teuerste Projekt und Modell mit ihrem Anteil, was der Prompt-Cache gespart
   hat, und den Plan.
 - **Als CSV exportieren …:** eine Zeile pro Tag und Modell mit Datum (ISO 8601), Modell, Eingabe,

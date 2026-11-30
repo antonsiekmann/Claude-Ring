@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import Observation
+import Synchronization
 import Testing
 @testable import ClaudeRing
 
@@ -295,11 +296,14 @@ struct MenuBarClockTests {
 
     @Test func `Tells the menu bar when it wakes up`() async {
         let clock = MenuBarClock()
-        await confirmation { woke in
-            withObservationTracking { _ = clock.now } onChange: { woke() }
-            clock.wake(at: .distantPast)
-            try? await Task.sleep(for: .milliseconds(300))
+        let woke = Mutex(false)
+        withObservationTracking { _ = clock.now } onChange: { woke.withLock { $0 = true } }
+        clock.wake(at: .distantPast)
+        // During a full, parallel test run the wake-up can take a while.
+        for _ in 0..<500 where !woke.withLock({ $0 }) {
+            try? await Task.sleep(for: .milliseconds(10))
         }
+        #expect(woke.withLock { $0 })
     }
 
     @Test func `Keeps only the latest wake-up`() async {
