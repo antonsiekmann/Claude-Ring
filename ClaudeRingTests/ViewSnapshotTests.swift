@@ -635,6 +635,31 @@ struct ViewSnapshotTests {
             .padding(20).frame(width: 720), name: "statistics-loading")
     }
 
+    /// The months card on the afternoon of 20 November: the running month
+    /// shows what it comes to at its pace so far below its name, at the
+    /// window's minimum width and wider. Built step by step for the CI's compiler.
+    @Test(.enabled(if: directory != nil))
+    func `Render the running month's projection in the statistics`() throws {
+        let calendar: Calendar = .current
+        let now: Date = try #require(calendar.date(from: DateComponents(year: 2026, month: 11, day: 20, hour: 15)))
+        let today: Date = calendar.startOfDay(for: now)
+        var records: [TokenUsageRecord] = []
+        for offset in (0..<150).reversed() {
+            let date: Date = today.addingTimeInterval(Double(offset) * -86_400 + 43_200)
+            let tokens: Int = 4_000_000 + offset * 20_000
+            let cost: Double = 20 + Double((offset * 7) % 30)
+            records.append(TokenUsageRecord(date: date, model: "claude-opus-5-5", counts: TokenCounts(output: tokens), cost: cost))
+        }
+        let ledger = CostLedger(fileURL: nil)
+        ledger.update(from: records, coveredSince: today.addingTimeInterval(-151 * 86_400), now: now, calendar: calendar)
+        let months: [CostLedger.Month] = ledger.months(now: now, calendar: calendar)
+        let coveredSince: Date? = ledger.coveredSinceDate(calendar: calendar)
+        try Self.write(MonthsSection(months: months, coveredSince: coveredSince, now: now).padding(20)
+            .frame(width: StatisticsView.minimumSize.width), name: "statistics-months-projection-narrow")
+        try Self.write(MonthsSection(months: months, coveredSince: coveredSince, now: now).padding(20).frame(width: 720),
+                       name: "statistics-months-projection")
+    }
+
     /// 30 days of a busy month: lighter Sundays, a main model with a few
     /// others, eight projects and an unknown model with an estimated price.
     private static func statisticsRecords(now: Date = .now) -> [TokenUsageRecord] {

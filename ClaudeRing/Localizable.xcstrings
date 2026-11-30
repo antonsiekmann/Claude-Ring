@@ -5191,6 +5191,46 @@
         }
       }
     },
+    "Hochgerechnet auf den Monat: etwa %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Projected for the month: about %@"
+          }
+        }
+      }
+    },
+    "Hochgerechnet auf den Monat: etwa %@, das %@-Fache deines Abos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Projected for the month: about %@, %@ times your subscription"
+          }
+        }
+      }
+    },
+    "Hochgerechnet auf den Monat: etwa %@, %@ deines Abos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Projected for the month: about %@, %@ of your subscription"
+          }
+        }
+      }
+    },
+    "Hochgerechnet: etwa %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Projected: about %@"
+          }
+        }
+      }
+    },
     "Was die Tokens von Claude Code auf diesem Mac zu API-Listenpreisen gekostet hätten, für heute, 7 Tage, diesen Monat oder 30 Tage. Mit dem Abo zahlst du diesen Betrag nicht." : {
       "localizations" : {
         "en" : {
