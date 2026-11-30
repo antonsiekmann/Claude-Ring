@@ -36,6 +36,8 @@ struct StatisticsContent: View {
     var exportHistoryCSV: () -> Void = {}
     /// A day whose details show as if the pointer rested on it, for snapshot tests.
     var selectedDay: Date?
+    /// How the daily bars start out split; snapshot tests show both.
+    var grouping: DailyCostSection.Grouping = .model
     @Environment(\.calendar) private var calendar
 
     /// More rows would make the cards long without telling much more.
@@ -72,7 +74,7 @@ struct StatisticsContent: View {
                 .frame(maxWidth: .infinity, minHeight: 280)
             } else {
                 let chart = DailyCostChart(statistics: statistics)
-                DailyCostSection(statistics: statistics, chart: chart, initialSelection: selectedDay)
+                DailyCostSection(statistics: statistics, chart: chart, initialSelection: selectedDay, grouping: grouping)
 
                 SubscriptionSection(settings: settings, monitor: monitor, apiValue: statistics.cost)
 

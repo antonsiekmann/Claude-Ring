@@ -4,15 +4,38 @@ import SwiftUI
 /// The cost of every day as bars stacked by model, below the totals. Resting
 /// the pointer on a day shows its models.
 struct DailyCostSection: View {
+    enum Grouping: Hashable {
+        case model, project
+    }
+
     let statistics: TokenStatistics
-    let chart: DailyCostChart
+    /// The chart by model, whose colors the models card shares.
+    let modelChart: DailyCostChart
     /// The day under the pointer. Kept here, so hovering redraws only this card.
     @State private var hoveredDay: Date?
+    @State private var grouping: Grouping
 
-    init(statistics: TokenStatistics, chart: DailyCostChart, initialSelection: Date? = nil) {
+    init(statistics: TokenStatistics, chart: DailyCostChart, initialSelection: Date? = nil, grouping: Grouping = .model) {
         self.statistics = statistics
-        self.chart = chart
+        modelChart = chart
         _hoveredDay = State(initialValue: initialSelection)
+        _grouping = State(initialValue: grouping)
+    }
+
+    private var chart: DailyCostChart {
+        grouping == .model ? modelChart : DailyCostChart.byProject(statistics)
+    }
+
+    private var rows: [DailyModelUsage] {
+        grouping == .model ? statistics.daily : statistics.dailyByProject
+    }
+
+    /// What a day's row is called in its tooltip.
+    private func name(of id: String) -> String {
+        switch grouping {
+        case .model: APIPricing.displayName(for: id)
+        case .project: statistics.projects.first { $0.id == id }?.name ?? TokenStatistics.projectName(key: id, folder: nil)
+        }
     }
 
     var body: some View {
@@ -25,9 +48,18 @@ struct DailyCostSection: View {
                     label: "Tokens in 30 Tagen"
                 )
                 Spacer(minLength: 0)
+                Picker("Gruppieren nach", selection: $grouping) {
+                    Text("Modell").tag(Grouping.model)
+                    Text("Projekt").tag(Grouping.project)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+                .help("Die Balken nach Modell oder nach Projekt aufteilen")
             }
             .padding(.bottom, 4)
 
+            let chart = chart
             Chart {
                 ForEach(chart.bars) { bar in
                     BarMark(
@@ -35,7 +67,7 @@ struct DailyCostSection: View {
                         y: .value("Kosten", bar.cost),
                         width: .ratio(0.7)
                     )
-                    .foregroundStyle(by: .value("Modell", chart.series[bar.series].name))
+                    .foregroundStyle(by: .value("Reihe", chart.series[bar.series].name))
                     .cornerRadius(2)
                     .opacity(hoveredDay == nil || hoveredDay == bar.day ? 1 : 0.4)
                     .accessibilityLabel(Text(bar.day, format: .dateTime.day().month()))
@@ -50,7 +82,7 @@ struct DailyCostSection: View {
                             position: isInRightHalf(hoveredDay) ? .leading : .trailing, alignment: .top, spacing: 8,
                             overflowResolution: .init(x: .disabled, y: .disabled)
                         ) {
-                            DayDetails(day: hoveredDay, rows: statistics.daily.filter { $0.day == hoveredDay }, chart: chart)
+                            DayDetails(day: hoveredDay, rows: rows.filter { $0.day == hoveredDay }, chart: chart, name: name)
                         }
                 }
             }
@@ -122,12 +154,13 @@ struct DailyCostSection: View {
     }
 }
 
-/// The models of one day, as a tooltip over its bar.
+/// The models or projects of one day, as a tooltip over its bar.
 private struct DayDetails: View {
     let day: Date
-    /// The day's models, most expensive first.
+    /// The day's models or projects, most expensive first.
     let rows: [DailyModelUsage]
     let chart: DailyCostChart
+    let name: (String) -> String
 
     private static let rowLimit = 5
 
@@ -143,7 +176,8 @@ private struct DayDetails: View {
                     Circle()
                         .fill(StatisticsPalette.color(of: row.model, in: chart))
                         .frame(width: 7, height: 7)
-                    Text(APIPricing.displayName(for: row.model))
+                    Text(name(row.model))
+                        .lineLimit(1)
                     Spacer(minLength: 12)
                     Text(row.cost, format: .currency(code: "USD"))
                         .monospacedDigit()

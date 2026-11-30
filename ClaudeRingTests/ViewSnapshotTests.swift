@@ -520,6 +520,9 @@ struct ViewSnapshotTests {
         let twoDaysAgo = Calendar.current.date(byAdding: .day, value: -2, to: Calendar.current.startOfDay(for: .now))
         try Self.write(StatisticsContent(tokenUsage: tokens, settings: settings, monitor: monitor, selectedDay: twoDaysAgo)
             .padding(20).frame(width: StatisticsView.minimumSize.width), name: "statistics-narrow")
+        try Self.write(StatisticsContent(tokenUsage: tokens, settings: settings, monitor: monitor, selectedDay: twoDaysAgo,
+                                         grouping: .project)
+            .padding(20).frame(width: 720), name: "statistics-by-project")
 
         let empty = TokenUsageStore(directory: none)
         empty.showPreview(records: [])

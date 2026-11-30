@@ -339,3 +339,37 @@ struct TurnCostTests {
         #expect(store.cost(ofSession: "c", in: DateInterval(start: start, duration: 300)) == 0)
     }
 }
+
+struct DailyByProjectTests {
+    private var calendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Berlin")!
+        return calendar
+    }
+
+    /// 30 Nov 2026, 09:00 in Berlin.
+    private let now = Date(timeIntervalSince1970: 1_796_025_600)
+
+    private func record(_ hoursAgo: Double, cost: Double, project: String) -> TokenUsageRecord {
+        TokenUsageRecord(date: now.addingTimeInterval(-hoursAgo * 3_600), model: "claude-opus-5-5", counts: .init(output: 10),
+                         cost: cost, projectKey: "-Users-me-\(project)", cwd: "/Users/me/\(project)")
+    }
+
+    @Test func `Sums each day by project and charts the projects`() {
+        let records = [
+            record(1, cost: 5, project: "app"), record(2, cost: 1, project: "web"),
+            record(30, cost: 2, project: "app"), record(31, cost: 0.5, project: "notes"),
+        ]
+        let statistics = TokenStatistics(records: records, now: now, calendar: calendar)
+        let today = calendar.startOfDay(for: now)
+        let yesterday = today.addingTimeInterval(-86_400)
+
+        #expect(statistics.dailyByProject.map(\.model) == ["-Users-me-app", "-Users-me-notes", "-Users-me-app", "-Users-me-web"])
+        #expect(statistics.dailyByProject.map(\.day) == [yesterday, yesterday, today, today])
+
+        let chart = DailyCostChart.byProject(statistics, namedProjects: 2)
+        #expect(chart.series.map(\.name) == ["app", "web", "Andere"])
+        #expect(chart.seriesIndex(of: "-Users-me-notes") == 2)
+        #expect(chart.bars.filter { $0.day == today }.map(\.cost) == [5, 1])
+    }
+}

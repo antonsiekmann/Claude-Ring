@@ -201,7 +201,8 @@ as the “Token usage” card, and it can be resized.
 
 - **Cost per day:** bars stacked by model, with the 30-day total, today and the tokens above them. The
   four most expensive models get a color each, the others show in gray as “Other”. Resting the pointer
-  on a day lists its models with their amounts.
+  on a day lists its models with their amounts. The “Model | Project” switch splits the bars by project
+  instead, with the four most expensive projects in color.
 - **Your subscription’s value:** for example “30 days at API prices: $1,840 – 9 times your
   subscription”. You enter the monthly price in US dollars in the window. Without one, the list price
   of Pro ($20), Max 5x ($100) or Max 20x ($200) applies; for other plans the comparison appears once

@@ -23,7 +23,8 @@ Release-Job ab.
 ### Statistik
 
 - Ein neues Fenster mit den letzten 30 Tagen von Claude Code zu API-Listenpreisen: Kosten pro Tag nach
-  Modell, Projekte, Modelle, die teuersten Sitzungen, der Prompt-Cache und wann Claude Code arbeitet.
+  Modell oder Projekt, Projekte, Modelle, die teuersten Sitzungen, der Prompt-Cache und wann Claude Code
+  arbeitet.
 - Der Wert im Vergleich zum Abo („das 9-Fache deines Abos“) und der Verlauf der Limits mit den
   aufgebrauchten Sitzungen.
 - Export als CSV, für die Tokens und für den Verlauf der Limits, und eine Zusammenfassung zum Kopieren.

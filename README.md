@@ -226,7 +226,8 @@ Protokollen, Preisen und Grenzen wie die Karte „Token-Verbrauch“ und lässt 
 
 - **Kosten pro Tag:** gestapelte Balken nach Modell, darüber die Summe der 30 Tage, heute und die
   Tokens. Die vier teuersten Modelle haben eine eigene Farbe, die übrigen stehen grau unter „Andere“.
-  Der Zeiger auf einem Tag zeigt dessen Modelle mit ihren Beträgen.
+  Der Zeiger auf einem Tag zeigt dessen Modelle mit ihren Beträgen. Der Umschalter „Modell | Projekt“
+  teilt die Balken stattdessen nach Projekt auf, mit den vier teuersten Projekten in Farbe.
 - **Wert deines Abos:** etwa „30 Tage zu API-Preisen: 1.840 $ – das 9-Fache deines Abos“. Den
   Monatspreis in US-Dollar trägst du im Fenster ein. Ohne Eintrag gilt der Listenpreis von Pro (20 $),
   Max 5x (100 $) oder Max 20x (200 $); bei anderen Plänen erscheint der Vergleich erst mit einem Preis.

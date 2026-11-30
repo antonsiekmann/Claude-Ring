@@ -18,6 +18,8 @@ struct TokenStatistics: Equatable, Sendable {
     /// Tokens and cost per day and model, oldest day first and the most
     /// expensive model first within a day.
     let daily: [DailyModelUsage]
+    /// The same by project: `model` holds the project's key here.
+    let dailyByProject: [DailyModelUsage]
     let counts: TokenCounts
     /// US dollars at API list prices.
     let cost: Double
@@ -81,6 +83,7 @@ struct TokenStatistics: Equatable, Sendable {
         var cache = CacheSavings()
         var total = Sum()
         var byHour: [Int: Double] = [:]
+        var byDayProject: [DayModel: Sum] = [:]
         var bySession: [String: SessionSum] = [:]
         var subagentCost = 0.0
 
@@ -90,6 +93,7 @@ struct TokenStatistics: Equatable, Sendable {
             byModel[record.model, default: Sum()].add(record)
             let project = record.projectKey ?? ""
             byProject[project, default: Sum()].add(record)
+            byDayProject[DayModel(day: day, model: project), default: Sum()].add(record)
             if let folder = record.cwd, !folder.isEmpty, Self.isShorter(folder, than: shortestFolder[project]) {
                 shortestFolder[project] = folder
             }
@@ -119,9 +123,8 @@ struct TokenStatistics: Equatable, Sendable {
         let lastDay = days.count - 1
         self.days = days
         self.end = end
-        daily = byDay
-            .map { DailyModelUsage(day: days[$0.key.day], model: $0.key.model, counts: $0.value.counts, cost: $0.value.cost) }
-            .sorted { ($0.day, -$0.cost, $0.model) < ($1.day, -$1.cost, $1.model) }
+        daily = Self.dailyRows(byDay, days: days)
+        dailyByProject = Self.dailyRows(byDayProject, days: days)
         todayCost = byDay.filter { $0.key.day == lastDay }.reduce(0) { $0 + $1.value.cost }
         counts = total.counts
         cost = total.cost
@@ -206,6 +209,13 @@ struct TokenStatistics: Equatable, Sendable {
             }
         }
         return low
+    }
+
+    /// Oldest day first, the most expensive first within a day.
+    private static func dailyRows(_ sums: [DayModel: Sum], days: [Date]) -> [DailyModelUsage] {
+        sums
+            .map { DailyModelUsage(day: days[$0.key.day], model: $0.key.model, counts: $0.value.counts, cost: $0.value.cost) }
+            .sorted { ($0.day, -$0.cost, $0.model) < ($1.day, -$1.cost, $1.model) }
     }
 
     /// By bytes: counting characters would walk every path of every answer.
@@ -379,7 +389,21 @@ struct DailyCostChart: Equatable, Sendable {
     /// Four named models and gray for the rest: more colors in one stack get
     /// hard to tell apart.
     init(statistics: TokenStatistics, namedModels: Int = 4, remainderName: String = String(localized: "Andere")) {
-        let named = statistics.models.prefix(namedModels)
+        self.init(shares: statistics.models, daily: statistics.daily, named: namedModels, remainderName: remainderName)
+    }
+
+    /// The same chart by project instead of by model.
+    static func byProject(
+        _ statistics: TokenStatistics, namedProjects: Int = 4, remainderName: String = String(localized: "Andere")
+    ) -> DailyCostChart {
+        DailyCostChart(shares: statistics.projects, daily: statistics.dailyByProject, named: namedProjects,
+                       remainderName: remainderName)
+    }
+
+    /// Series for the first `named` shares, the most expensive first, and
+    /// one for the rest; `daily` rows name their share by its id.
+    init(shares: [UsageShare], daily: [DailyModelUsage], named namedCount: Int, remainderName: String) {
+        let named = shares.prefix(namedCount)
         var series: [Series] = []
         var seriesOfModel: [String: Int] = [:]
         for model in named {
@@ -388,15 +412,15 @@ struct DailyCostChart: Equatable, Sendable {
             seriesOfModel[model.id] = series.count
             series.append(Series(name: name))
         }
-        if statistics.models.count > named.count {
-            for model in statistics.models.dropFirst(named.count) {
+        if shares.count > named.count {
+            for model in shares.dropFirst(named.count) {
                 seriesOfModel[model.id] = series.count
             }
             series.append(Series(name: remainderName, isRemainder: true))
         }
 
         var costs: [Date: [Int: Double]] = [:]
-        for row in statistics.daily {
+        for row in daily {
             guard let index = seriesOfModel[row.model] else { continue }
             costs[row.day, default: [:]][index, default: 0] += row.cost
         }
