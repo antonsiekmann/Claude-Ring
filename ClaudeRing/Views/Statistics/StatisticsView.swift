@@ -11,13 +11,14 @@ struct StatisticsView: View {
     var ledger: CostLedger?
     var exportCSV: () -> Void = {}
     var exportHistoryCSV: () -> Void = {}
+    var exportMonthsCSV: () -> Void = {}
 
     static let minimumSize = CGSize(width: 560, height: 420)
 
     var body: some View {
         ScrollView {
             StatisticsContent(tokenUsage: tokenUsage, settings: settings, monitor: monitor, ledger: ledger, exportCSV: exportCSV,
-                              exportHistoryCSV: exportHistoryCSV)
+                              exportHistoryCSV: exportHistoryCSV, exportMonthsCSV: exportMonthsCSV)
                 .padding(20)
                 // Lines of numbers get hard to follow across a wide screen.
                 .frame(maxWidth: 880)
@@ -37,6 +38,7 @@ struct StatisticsContent: View {
     var ledger: CostLedger?
     var exportCSV: () -> Void = {}
     var exportHistoryCSV: () -> Void = {}
+    var exportMonthsCSV: () -> Void = {}
     /// A day whose details show as if the pointer rested on it, for snapshot tests.
     var selectedDay: Date?
     /// How the daily bars start out split; snapshot tests show both.
@@ -84,7 +86,8 @@ struct StatisticsContent: View {
                 SubscriptionSection(settings: settings, monitor: monitor, apiValue: statistics.cost)
 
                 if let ledger, !ledger.days.isEmpty {
-                    MonthsSection(months: ledger.months(calendar: calendar), coveredSince: ledger.coveredSinceDate(calendar: calendar))
+                    MonthsSection(months: ledger.months(calendar: calendar), coveredSince: ledger.coveredSinceDate(calendar: calendar),
+                                  export: exportMonthsCSV)
                 }
 
                 UsageShareSection(

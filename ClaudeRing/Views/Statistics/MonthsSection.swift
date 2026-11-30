@@ -6,6 +6,8 @@ struct MonthsSection: View {
     /// The latest first.
     let months: [CostLedger.Month]
     let coveredSince: Date?
+    /// Saves the months as CSV.
+    var export: () -> Void = {}
     @Environment(\.calendar) private var calendar
 
     private static let limit = 12
@@ -44,6 +46,9 @@ struct MonthsSection: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+            Button("Monate als CSV exportieren …", action: export)
+                .disabled(months.isEmpty)
+                .help("Kosten und Tokens jedes Monats als Tabelle sichern")
         }
     }
 }

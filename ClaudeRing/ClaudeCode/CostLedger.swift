@@ -224,3 +224,32 @@ enum MonthlyDigest {
         return (String(localized: "\(name) mit Claude Code"), body)
     }
 }
+
+/// The months as CSV for spreadsheets, like the other exports: one line per
+/// month, the oldest first, with dot decimals and fields quoted where needed.
+enum MonthsCSV {
+    static let header = ["month", "cost_usd", "tokens", "complete"]
+
+    /// Months are named like `2026-11` in the calendar's time zone, where
+    /// their starts were worked out. `complete` is true only for a month that
+    /// is over and known from its first day on: the running month still grows.
+    static func make(_ months: [CostLedger.Month], now: Date, calendar: Calendar) -> String {
+        let monthStyle = Date.ISO8601FormatStyle(timeZone: calendar.timeZone).year().month()
+        // Without a month to compare with, no month claims to be complete.
+        let thisMonth = calendar.dateInterval(of: .month, for: now)?.start ?? .distantPast
+        var lines = [header.joined(separator: ",")]
+        for month in months.sorted(by: { $0.start < $1.start }) {
+            let fields = [
+                month.start.formatted(monthStyle), TokenUsageCSV.decimal(month.cost), String(month.tokens),
+                String(month.isComplete && month.start < thisMonth),
+            ]
+            lines.append(fields.map(TokenUsageCSV.escape).joined(separator: ","))
+        }
+        return lines.map { $0 + "\r\n" }.joined()
+    }
+
+    /// `claude-code-months-2026-11-30.csv`
+    static func fileName(for date: Date, calendar: Calendar) -> String {
+        "claude-code-months-\(date.formatted(Date.ISO8601FormatStyle(timeZone: calendar.timeZone).year().month().day())).csv"
+    }
+}

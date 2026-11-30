@@ -85,7 +85,9 @@ struct UsagePopoverView: View {
                     windows: tokenUsage.lastScan == nil ? nil : tokenUsage.windows(for: monitor.snapshot),
                     lastHourCost: tokenUsage.lastScan == nil ? nil : tokenUsage.totals(since: .now.addingTimeInterval(-3_600)).cost,
                     dailyBudget: settings.dailyBudget,
-                    monthlyPrice: settings.monthlyPlanPrice ?? SubscriptionValue.suggestedMonthlyPrice(forPlan: monitor.planName)
+                    monthlyPrice: settings.monthlyPlanPrice ?? SubscriptionValue.suggestedMonthlyPrice(forPlan: monitor.planName),
+                    todayProjects: tokenUsage.topProjects(since: Calendar.current.startOfDay(for: .now),
+                                                          limit: TokenUsageCard.projectLimit)
                 )
             }
 
@@ -412,7 +414,7 @@ private struct BreakdownCard: View {
 }
 
 /// Claude Code's tokens per window and what they would cost on the API.
-private struct TokenUsageCard: View {
+struct TokenUsageCard: View {
     /// Nil while the transcripts are read for the first time.
     let windows: [TokenUsageWindow]?
     /// The pace: what the last hour cost.
@@ -421,6 +423,11 @@ private struct TokenUsageCard: View {
     var dailyBudget: Double?
     /// The subscription's price, for the month's tooltip.
     var monthlyPrice: Double?
+    /// Today's most expensive projects, for today's tooltip.
+    var todayProjects: [UsageShare] = []
+
+    /// A few names keep the tooltip short; the statistics list them all.
+    static let projectLimit = 3
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -439,7 +446,7 @@ private struct TokenUsageCard: View {
                             Text(window.totals.cost, format: .currency(code: "USD"))
                                 .gridColumnAlignment(.trailing)
                         }
-                        .help(Self.details(window.totals, comparedWith: window.id == .month ? monthlyPrice : nil))
+                        .help(Self.details(window, monthlyPrice: monthlyPrice, todayProjects: todayProjects))
                         .accessibilityElement(children: .combine)
                     }
                 }
@@ -471,8 +478,10 @@ private struct TokenUsageCard: View {
     }
 
     /// The tooltip: tokens by kind and the cost per model; for the month
-    /// also how it compares with the subscription.
-    private static func details(_ totals: TokenUsageTotals, comparedWith monthlyPrice: Double? = nil) -> String {
+    /// also how it compares with the subscription, for today the most
+    /// expensive projects.
+    static func details(_ window: TokenUsageWindow, monthlyPrice: Double? = nil, todayProjects: [UsageShare] = []) -> String {
+        let totals = window.totals
         let counts = totals.counts
         let tokens = { (value: Int) in value.formatted(.number.notation(.compactName)) }
         var lines = [String(localized: "Eingabe \(tokens(counts.input)) · Ausgabe \(tokens(counts.output)) · Cache schreiben \(tokens(counts.cacheWrite)) · Cache lesen \(tokens(counts.cacheRead))")]
@@ -480,7 +489,7 @@ private struct TokenUsageCard: View {
         if totals.includesEstimates {
             lines.append(String(localized: "Enthält geschätzte Preise für unbekannte Modelle."))
         }
-        if let monthlyPrice, let multiple = SubscriptionValue.multiple(of: totals.cost, monthlyPrice: monthlyPrice) {
+        if window.id == .month, let monthlyPrice, let multiple = SubscriptionValue.multiple(of: totals.cost, monthlyPrice: monthlyPrice) {
             let price = monthlyPrice.formatted(.currency(code: "USD").precision(.fractionLength(0...2)))
             if multiple >= 1 {
                 let factor = multiple.formatted(.number.precision(.fractionLength(multiple < 3 ? 1 : 0)))
@@ -488,6 +497,10 @@ private struct TokenUsageCard: View {
             } else {
                 lines.append(String(localized: "\(multiple.formatted(.percent.precision(.fractionLength(0)))) deines Abos (\(price) im Monat)"))
             }
+        }
+        if window.id == .today, !todayProjects.isEmpty {
+            lines.append(String(localized: "Teuerste Projekte heute:"))
+            lines += todayProjects.map { "\($0.name): \($0.cost.formatted(.currency(code: "USD")))" }
         }
         return lines.joined(separator: "\n")
     }

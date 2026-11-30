@@ -5010,6 +5010,36 @@
           }
         }
       }
+    },
+    "Monate als CSV exportieren …" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export Months as CSV…"
+          }
+        }
+      }
+    },
+    "Kosten und Tokens jedes Monats als Tabelle sichern" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save each month's cost and tokens as a spreadsheet"
+          }
+        }
+      }
+    },
+    "Teuerste Projekte heute:" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Top projects today:"
+          }
+        }
+      }
     }
   },
   "version" : "1.3"
