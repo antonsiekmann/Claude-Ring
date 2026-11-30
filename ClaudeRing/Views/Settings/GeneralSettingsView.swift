@@ -8,6 +8,8 @@ struct GeneralSettingsView: View {
     var openWelcome: () -> Void = {}
     /// Whether the global shortcut could be registered.
     var hotKey: GlobalHotKey?
+    /// Deletes the limits' history and the daily totals, after the row asked.
+    var eraseCollectedData: () -> Void = {}
 
     var body: some View {
         Form {
@@ -40,6 +42,15 @@ struct GeneralSettingsView: View {
                 Text("Updates")
             } footer: {
                 Text("Die App fragt kurz nach dem Start und dann einmal am Tag bei GitHub nach einer neuen Version. Geladen wird erst nach einem Klick auf „Installieren“. Die App prüft den Download gegen die Prüfsumme auf GitHub, ersetzt sich und startet neu; die Einstellungen bleiben erhalten.")
+                    .foregroundStyle(.secondary)
+            }
+
+            Section {
+                EraseCollectedDataRow(erase: eraseCollectedData)
+            } header: {
+                Text("Daten")
+            } footer: {
+                Text("Für die Vorhersage und den Verlauf merkt sich Claude Ring den Stand der Limits der letzten 8 Tage, für die Monate in der Statistik gut ein Jahr lang die Kosten und Tokens jedes Tages. Beides bleibt auf diesem Mac.")
                     .foregroundStyle(.secondary)
             }
 
@@ -151,6 +162,26 @@ private struct UpdateRows: View {
         if let error = updater.lastError {
             Label(error, systemImage: "exclamationmark.triangle")
                 .foregroundStyle(.orange)
+        }
+    }
+}
+
+/// Deletes what Claude Ring collected over time, after asking: the limits'
+/// history and the daily totals behind the months. Settings, the hooks, the
+/// sign-in and Claude Code's own files stay.
+private struct EraseCollectedDataRow: View {
+    let erase: () -> Void
+    @State private var isConfirming = false
+
+    var body: some View {
+        LabeledContent("Verlauf der Limits und Tagessummen") {
+            Button("Gesammelte Daten löschen …") { isConfirming = true }
+        }
+        .confirmationDialog("Gesammelte Daten löschen?", isPresented: $isConfirming, titleVisibility: .visible) {
+            Button("Löschen", role: .destructive, action: erase)
+            Button("Abbrechen", role: .cancel) {}
+        } message: {
+            Text("Löscht den Verlauf der Limits und die Tagessummen für die Monatsübersicht. Einstellungen, Hooks, Anmeldung und die Protokolle von Claude Code bleiben erhalten.")
         }
     }
 }

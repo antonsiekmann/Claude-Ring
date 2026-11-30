@@ -849,6 +849,16 @@
         }
       }
     },
+    "Daten" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Data"
+          }
+        }
+      }
+    },
     "Daten veraltet" : {
       "localizations" : {
         "en" : {
@@ -1249,6 +1259,16 @@
         }
       }
     },
+    "Für die Vorhersage und den Verlauf merkt sich Claude Ring den Stand der Limits der letzten 8 Tage, für die Monate in der Statistik gut ein Jahr lang die Kosten und Tokens jedes Tages. Beides bleibt auf diesem Mac." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For the forecast and the history, Claude Ring keeps how far the limits were used over the last 8 days; for the months in the statistics, each day’s cost and tokens for a little over a year. Both stay on this Mac."
+          }
+        }
+      }
+    },
     "Genutzt" : {
       "localizations" : {
         "en" : {
@@ -1275,6 +1295,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No internet connection right now."
+          }
+        }
+      }
+    },
+    "Gesammelte Daten löschen …" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete Collected Data…"
+          }
+        }
+      }
+    },
+    "Gesammelte Daten löschen?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete collected data?"
           }
         }
       }
@@ -1525,6 +1565,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Limit"
+          }
+        }
+      }
+    },
+    "Löschen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete"
+          }
+        }
+      }
+    },
+    "Löscht den Verlauf der Limits und die Tagessummen für die Monatsübersicht. Einstellungen, Hooks, Anmeldung und die Protokolle von Claude Code bleiben erhalten." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deletes the limit history and the daily totals behind the months overview. Settings, hooks, sign-in and Claude Code’s logs are kept."
           }
         }
       }
@@ -4187,6 +4247,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Limit history"
+          }
+        }
+      }
+    },
+    "Verlauf der Limits und Tagessummen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limit history and daily totals"
           }
         }
       }

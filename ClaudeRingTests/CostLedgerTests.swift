@@ -101,6 +101,43 @@ struct CostLedgerTests {
         #expect(january?.isComplete == false)
     }
 
+    /// „Gesammelte Daten löschen“ in the general settings. The hook script
+    /// lives in the same folder and must stay.
+    @Test func `Forgets every day on request and deletes only its file`() throws {
+        let file = folder.url.appending(path: "daily-costs.json")
+        let script = folder.url.appending(path: "claude-ring-hook.sh")
+        try Data("#!/bin/sh\n".utf8).write(to: script)
+        let ledger = CostLedger(fileURL: file)
+        ledger.update(from: [record(day(11, 2), cost: 4)], coveredSince: day(11, 1), now: day(11, 3), calendar: berlin)
+        #expect(FileManager.default.fileExists(atPath: file.path))
+
+        ledger.removeAll()
+
+        #expect(ledger.days.isEmpty)
+        #expect(ledger.months(now: day(11, 3), calendar: berlin).isEmpty)
+        #expect(ledger.coveredSinceDate(calendar: berlin) == nil)
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+        #expect(FileManager.default.fileExists(atPath: script.path))
+        #expect(CostLedger(fileURL: file).days.isEmpty)
+        // Again, without a file: nothing to do.
+        ledger.removeAll()
+        #expect(ledger.days.isEmpty)
+    }
+
+    @Test func `Starts over after forgetting`() {
+        let file = folder.url.appending(path: "daily-costs.json")
+        let ledger = CostLedger(fileURL: file)
+        ledger.update(from: [record(day(11, 2), cost: 8)], coveredSince: day(11, 1), now: day(11, 3), calendar: berlin)
+        ledger.removeAll()
+
+        // Less than before: the forgotten value no longer counts as the day's highest.
+        ledger.update(from: [record(day(11, 2), cost: 3)], coveredSince: day(11, 1), now: day(11, 3, hour: 13), calendar: berlin)
+
+        #expect(ledger.days == ["2026-11-02": .init(cost: 3, tokens: 1_000), "2026-11-03": .init(cost: 0, tokens: 0)])
+        #expect(ledger.months(now: day(11, 3, hour: 13), calendar: berlin).map(\.cost) == [3])
+        #expect(CostLedger(fileURL: file).days == ledger.days)
+    }
+
     @Test func `Counts the days anew after a change of time zone`() {
         var newYork = Calendar(identifier: .gregorian)
         newYork.timeZone = TimeZone(identifier: "America/New_York")!

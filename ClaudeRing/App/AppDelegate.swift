@@ -173,7 +173,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 updater: updater,
                 openWelcome: { [weak self] in self?.showWelcome() },
                 tokenUsage: tokenUsage,
-                hotKey: hotKey
+                hotKey: hotKey,
+                // Only what the app gathered over time; settings, the hooks,
+                // the sign-in and Claude Code's files stay.
+                eraseCollectedData: { [monitor, costLedger] in
+                    monitor.history?.removeAll()
+                    costLedger.removeAll()
+                }
             )
         }
         settingsWindowController?.show(tab: tab)
