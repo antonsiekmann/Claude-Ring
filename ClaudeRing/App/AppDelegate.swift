@@ -259,6 +259,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 notifier.contextChanged(sessions: running, usage: usage)
                 notifier.sessionCostChanged(sessions: running, usage: usage)
                 notifier.dailyCostChanged(tokenUsage.totals(since: Calendar.current.startOfDay(for: .now)).cost)
+                // The first scan from the evening's hour on, also after the Mac woke later.
+                notifier.checkDailyDigest(records: tokenUsage.records, samples: monitor.history?.samples ?? [])
                 // The same week as the token card's "Woche" row.
                 let now = Date.now
                 if let week = WeeklyBudgetAlert.checkedWeek(weekly: monitor.snapshot?.weekly, now: now) {

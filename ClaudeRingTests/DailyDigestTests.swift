@@ -1,0 +1,362 @@
+import Foundation
+import Synchronization
+import Testing
+@preconcurrency import UserNotifications
+@testable import ClaudeRing
+
+/// Days in Berlin, where the digest's day starts at local midnight.
+private enum Berlin {
+    static let calendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Berlin")!
+        return calendar
+    }()
+
+    /// A time in 2026; 1 December is a Tuesday.
+    static func date(month: Int = 12, day: Int, hour: Int, minute: Int = 0) -> Date {
+        calendar.date(from: DateComponents(year: 2026, month: month, day: day, hour: hour, minute: minute))!
+    }
+}
+
+/// The weekly limit resets on Friday morning; its window began the Friday before.
+private let weeklyReset: Date = Berlin.date(day: 4, hour: 9)
+
+private func answer(_ date: Date, cost: Double = 1, tokens: Int = 10_000) -> TokenUsageRecord {
+    TokenUsageRecord(date: date, model: "claude-opus-5-5", counts: TokenCounts(output: tokens), cost: cost,
+                     sessionID: "main", projectKey: "-Users-me-shop")
+}
+
+private func weekly(_ date: Date, _ percent: Double, resetsAt: Date = weeklyReset) -> UsageSample {
+    UsageSample(date: date, session: nil, weekly: UsageSample.Reading(usedPercent: percent, resetsAt: resetsAt))
+}
+
+/// Two answers on Tuesday morning, two minutes apart.
+private let tuesday: [TokenUsageRecord] = [
+    answer(Berlin.date(day: 1, hour: 10)),
+    answer(Berlin.date(day: 1, hour: 10, minute: 2)),
+]
+
+struct DailyDigestTests {
+    private let store = TestDefaults()
+    private let midnight: Date = Berlin.date(day: 1, hour: 0)
+    private let evening: Date = Berlin.date(day: 1, hour: 20)
+
+    private func due(_ records: [TokenUsageRecord], at date: Date, hour: Int = 20) -> DailyDigest.Summary? {
+        DailyDigest.due(hour: hour, records: records, samples: [], now: date, calendar: Berlin.calendar, defaults: store.defaults)
+    }
+
+    @Test func `Comes once a day from the chosen hour on`() {
+        #expect(due(tuesday, at: Berlin.date(day: 1, hour: 19, minute: 59)) == nil)
+
+        let summary: DailyDigest.Summary? = due(tuesday, at: evening)
+
+        #expect(summary?.day == midnight)
+        #expect(due(tuesday, at: Berlin.date(day: 1, hour: 20, minute: 2)) == nil)
+        #expect(due(tuesday, at: Berlin.date(day: 1, hour: 23, minute: 58)) == nil)
+    }
+
+    @Test func `Follows the hour from the settings`() {
+        #expect(due(tuesday, at: evening, hour: 22) == nil)
+        #expect(due(tuesday, at: Berlin.date(day: 1, hour: 22), hour: 22) != nil)
+    }
+
+    /// The Mac slept through the hour: the first scan after it brings the day.
+    @Test func `Comes again the next day, also later in the evening`() {
+        _ = due(tuesday, at: evening)
+        let wednesday: [TokenUsageRecord] = tuesday + [answer(Berlin.date(day: 2, hour: 9), cost: 3)]
+
+        #expect(due(wednesday, at: Berlin.date(day: 2, hour: 19)) == nil)
+        let next: DailyDigest.Summary? = due(wednesday, at: Berlin.date(day: 2, hour: 22, minute: 15))
+
+        #expect(next?.day == Berlin.date(day: 2, hour: 0))
+        #expect(next?.cost == 3)
+    }
+
+    /// Answers later that evening would bring a summary of a few minutes in
+    /// the middle of the work.
+    @Test func `Skips a day without answers, also when they come later that evening`() {
+        let monday: [TokenUsageRecord] = [answer(Berlin.date(month: 11, day: 30, hour: 15))]
+        #expect(due(monday, at: Berlin.date(day: 1, hour: 20, minute: 5)) == nil)
+
+        let late: [TokenUsageRecord] = monday + [answer(Berlin.date(day: 1, hour: 21)), answer(Berlin.date(day: 1, hour: 21, minute: 3))]
+        #expect(due(late, at: Berlin.date(day: 1, hour: 21, minute: 10)) == nil)
+
+        let wednesday: [TokenUsageRecord] = late + [answer(Berlin.date(day: 2, hour: 11))]
+        #expect(due(wednesday, at: Berlin.date(day: 2, hour: 20)) != nil)
+    }
+
+    @Test func `Sums up the day so far, with its working time and the weekly limit`() throws {
+        let records: [TokenUsageRecord] = [
+            answer(Berlin.date(month: 11, day: 30, hour: 23, minute: 58), cost: 5),
+            answer(Berlin.date(day: 1, hour: 0, minute: 1), cost: 2, tokens: 1_000),
+            answer(Berlin.date(day: 1, hour: 10), cost: 1.5),
+            answer(Berlin.date(day: 1, hour: 10, minute: 4), cost: 1.5),
+        ]
+        let samples: [UsageSample] = [weekly(Berlin.date(month: 11, day: 30, hour: 23), 40), weekly(Berlin.date(day: 1, hour: 19), 46)]
+
+        let summary = try #require(DailyDigest.summary(records: records, samples: samples, now: evening, calendar: Berlin.calendar))
+
+        #expect(summary.day == midnight)
+        #expect(summary.cost == 5)
+        #expect(summary.tokens == 21_000)
+        // A minute of the gap across midnight, four in the morning.
+        #expect(summary.workingTime == 300)
+        #expect(summary.weeklyPoints == 6)
+    }
+
+    @Test func `Counts what the weekly limit grew since midnight`() {
+        let samples: [UsageSample] = [
+            weekly(Berlin.date(month: 11, day: 26, hour: 10), 90, resetsAt: Berlin.date(month: 11, day: 27, hour: 9)),
+            weekly(Berlin.date(month: 11, day: 30, hour: 18), 31),
+            weekly(Berlin.date(month: 11, day: 30, hour: 23, minute: 50), 40),
+            weekly(Berlin.date(day: 1, hour: 8), 40),
+            weekly(Berlin.date(day: 1, hour: 12), 46.5),
+            weekly(Berlin.date(day: 1, hour: 19, minute: 55), 52.25),
+        ]
+
+        let points: Double? = DailyDigest.weeklyPoints(in: samples, since: midnight, now: evening)
+
+        #expect(points == 12.25)
+    }
+
+    @Test func `Counts from zero for a weekly window that began today`() {
+        let previousReset: Date = Berlin.date(day: 1, hour: 7)
+        let newReset: Date = Berlin.date(day: 8, hour: 7)
+        let samples: [UsageSample] = [
+            weekly(Berlin.date(month: 11, day: 30, hour: 22), 95, resetsAt: previousReset),
+            weekly(Berlin.date(day: 1, hour: 6, minute: 30), 97, resetsAt: previousReset),
+            weekly(Berlin.date(day: 1, hour: 9), 3, resetsAt: newReset),
+            weekly(Berlin.date(day: 1, hour: 19), 9, resetsAt: newReset),
+        ]
+
+        let points: Double? = DailyDigest.weeklyPoints(in: samples, since: midnight, now: evening)
+
+        #expect(points == 9)
+    }
+
+    @Test func `Knows nothing of the weekly limit without the history from before the day`() {
+        // The app ran for the first time this morning; the window began on Friday.
+        let todayOnly: [UsageSample] = [weekly(Berlin.date(day: 1, hour: 9), 40), weekly(Berlin.date(day: 1, hour: 19), 48)]
+        // Nothing read today.
+        let yesterdayOnly: [UsageSample] = [weekly(Berlin.date(month: 11, day: 30, hour: 23), 40)]
+        // A plan without a weekly limit.
+        let session = UsageSample.Reading(usedPercent: 20, resetsAt: Berlin.date(day: 1, hour: 22))
+        let sessionOnly: [UsageSample] = [UsageSample(date: Berlin.date(day: 1, hour: 19), session: session, weekly: nil)]
+
+        #expect(DailyDigest.weeklyPoints(in: todayOnly, since: midnight, now: evening) == nil)
+        #expect(DailyDigest.weeklyPoints(in: yesterdayOnly, since: midnight, now: evening) == nil)
+        #expect(DailyDigest.weeklyPoints(in: sessionOnly, since: midnight, now: evening) == nil)
+        #expect(DailyDigest.weeklyPoints(in: [], since: midnight, now: evening) == nil)
+        #expect(DailyDigest.summary(records: tuesday, samples: todayOnly, now: evening, calendar: Berlin.calendar)?.weeklyPoints == nil)
+    }
+
+    /// The Mac was off over the weekend: what grew before Tuesday's first
+    /// reading may have been used on another device on Saturday.
+    @Test func `Leaves the weekly limit out after days without readings, unless it didn't grow meanwhile`() {
+        let saturday: UsageSample = weekly(Berlin.date(month: 11, day: 28, hour: 18), 40)
+        let grown: [UsageSample] = [saturday, weekly(Berlin.date(day: 1, hour: 9), 45), weekly(Berlin.date(day: 1, hour: 19), 52)]
+        let unchanged: [UsageSample] = [saturday, weekly(Berlin.date(day: 1, hour: 9), 40), weekly(Berlin.date(day: 1, hour: 19), 47)]
+
+        #expect(DailyDigest.weeklyPoints(in: grown, since: midnight, now: evening) == nil)
+        #expect(DailyDigest.weeklyPoints(in: unchanged, since: midnight, now: evening) == 7)
+    }
+
+    /// Usage only grows within a window: a drop doesn't count against the day,
+    /// and what follows counts from there.
+    @Test func `Counts on from a lower reading, as after a change of plan`() {
+        let samples: [UsageSample] = [
+            weekly(Berlin.date(month: 11, day: 30, hour: 23), 40),
+            weekly(Berlin.date(day: 1, hour: 10), 44),
+            weekly(Berlin.date(day: 1, hour: 11), 22),
+            weekly(Berlin.date(day: 1, hour: 15), 25),
+        ]
+
+        let points: Double? = DailyDigest.weeklyPoints(in: samples, since: midnight, now: evening)
+
+        #expect(points == 7)
+    }
+
+    @Test func `Writes the day in one line`() {
+        let tokens: Int = 3_400_000
+        let summary = DailyDigest.Summary(day: midnight, cost: 12.5, tokens: tokens, workingTime: 11_520, weeklyPoints: 8.4)
+
+        let text = DailyDigest.text(for: summary)
+
+        let cost: String = 12.5.formatted(.currency(code: "USD"))
+        let compact: String = tokens.formatted(.number.notation(.compactName))
+        let work: String = WorkingTime.text(11_520)
+        #expect(text.title == "Dein Tag mit Claude Code")
+        #expect(text.body == "\(cost) zu API-Preisen, \(compact) Tokens · \(work) Arbeitszeit · 8 % des Wochenlimits genutzt")
+    }
+
+    @Test func `Leaves out what it doesn't know or what is too little to tell`() {
+        let tokens: Int = 20_000
+        let unknown = DailyDigest.Summary(day: midnight, cost: 0.4, tokens: tokens, workingTime: 45, weeklyPoints: nil)
+        let little = DailyDigest.Summary(day: midnight, cost: 0.4, tokens: tokens, workingTime: 45, weeklyPoints: 0.3)
+
+        let cost: String = 0.4.formatted(.currency(code: "USD"))
+        let compact: String = tokens.formatted(.number.notation(.compactName))
+        let start: String = "\(cost) zu API-Preisen, \(compact) Tokens"
+        #expect(DailyDigest.text(for: unknown).body == start)
+        #expect(DailyDigest.text(for: little).body == start + " · unter 1 % des Wochenlimits genutzt")
+    }
+
+    @Test func `Names the hours like the clock does`() {
+        #expect(DailyDigest.hourText(20, calendar: Berlin.calendar, locale: Locale(identifier: "de_DE")) == "20:00")
+        let english: String = DailyDigest.hourText(20, calendar: Berlin.calendar, locale: Locale(identifier: "en_US"))
+        #expect(english.hasPrefix("8:00"))
+        #expect(english.hasSuffix("PM"))
+        #expect(DailyDigest.hours.contains(DailyDigest.defaultHour))
+    }
+}
+
+/// Stands in for the answer of macOS about the permission, which can change.
+private final class Permission: @unchecked Sendable {
+    private let lock: Mutex<UNAuthorizationStatus>
+
+    init(_ status: UNAuthorizationStatus) {
+        lock = Mutex(status)
+    }
+
+    var status: UNAuthorizationStatus {
+        get { lock.withLock { $0 } }
+        set { lock.withLock { $0 = newValue } }
+    }
+}
+
+/// The daily digest goes through the notifier once a day, and only while it
+/// can go out, so a pause doesn't use the day up.
+@MainActor
+struct DailyDigestNotifierTests {
+    private let store = TestDefaults()
+    private let collected = Collected()
+
+    private final class Collected {
+        var requests: [UNNotificationRequest] = []
+    }
+
+    private func makeSettings(isOn: Bool = true) -> AppSettings {
+        let settings = AppSettings(defaults: store.defaults)
+        settings.notificationsEnabled = true
+        settings.notifiesDailyDigest = isOn
+        return settings
+    }
+
+    private func makeNotifier(_ settings: AppSettings, permission: Permission? = nil) async -> UsageNotifier {
+        let collected = collected
+        let notifier = UsageNotifier(settings: settings, defaults: store.defaults,
+                                     authorizationStatus: { permission?.status ?? .authorized },
+                                     deliver: { collected.requests.append($0) })
+        await notifier.refreshAuthorization()
+        return notifier
+    }
+
+    private func check(_ notifier: UsageNotifier, at date: Date) {
+        notifier.checkDailyDigest(records: tuesday, samples: [], now: date, calendar: Berlin.calendar)
+    }
+
+    private var identifiers: [String] { collected.requests.map(\.identifier) }
+
+    @Test func `Sends the day once, only when switched on`() async throws {
+        let settings = makeSettings(isOn: false)
+        let notifier = await makeNotifier(settings)
+
+        check(notifier, at: Berlin.date(day: 1, hour: 20, minute: 1))
+        #expect(collected.requests.isEmpty)
+
+        settings.notifiesDailyDigest = true
+        check(notifier, at: Berlin.date(day: 1, hour: 20, minute: 3))
+        check(notifier, at: Berlin.date(day: 1, hour: 20, minute: 5))
+
+        let request = try #require(collected.requests.first)
+        #expect(identifiers == [DailyDigest.notificationID])
+        #expect(request.content.title == "Dein Tag mit Claude Code")
+        #expect(request.content.body.contains("zu API-Preisen"))
+    }
+
+    @Test func `Keeps the day for after a pause`() async {
+        let settings = makeSettings()
+        let notifier = await makeNotifier(settings)
+
+        settings.notificationsPausedUntil = Berlin.date(day: 1, hour: 21)
+        check(notifier, at: Berlin.date(day: 1, hour: 20, minute: 1))
+        #expect(collected.requests.isEmpty)
+
+        // The pause is over. (Sending checks it against the real clock, so it's lifted here.)
+        settings.notificationsPausedUntil = nil
+        check(notifier, at: Berlin.date(day: 1, hour: 21, minute: 1))
+        check(notifier, at: Berlin.date(day: 1, hour: 21, minute: 3))
+
+        #expect(identifiers == [DailyDigest.notificationID])
+    }
+
+    @Test func `Keeps the day while notifications are off or not allowed`() async {
+        let settings = makeSettings()
+        settings.notificationsEnabled = false
+        let permission = Permission(.denied)
+        let notifier = await makeNotifier(settings, permission: permission)
+
+        check(notifier, at: Berlin.date(day: 1, hour: 20, minute: 1))
+        settings.notificationsEnabled = true
+        check(notifier, at: Berlin.date(day: 1, hour: 20, minute: 3))
+        #expect(collected.requests.isEmpty)
+
+        permission.status = .authorized
+        await notifier.refreshAuthorization()
+        check(notifier, at: Berlin.date(day: 1, hour: 20, minute: 5))
+
+        #expect(identifiers == [DailyDigest.notificationID])
+    }
+
+    @Test func `Doesn't send the same day again after a relaunch`() async {
+        let notifier = await makeNotifier(makeSettings())
+        check(notifier, at: Berlin.date(day: 1, hour: 20, minute: 1))
+
+        let relaunched = await makeNotifier(AppSettings(defaults: store.defaults))
+        check(relaunched, at: Berlin.date(day: 1, hour: 22))
+
+        #expect(identifiers == [DailyDigest.notificationID])
+    }
+
+    @Test func `Opens the statistics when clicked, like the other digests`() {
+        #expect(UsageNotifier.statisticsNotificationIDs.contains(DailyDigest.notificationID))
+        #expect(UsageNotifier.statisticsNotificationIDs.contains(WeeklyDigest.notificationID))
+    }
+}
+
+@MainActor
+struct DailyDigestSettingsTests {
+    private let store = TestDefaults()
+
+    @Test func `Keeps the daily digest and its hour across launches`() {
+        let settings = AppSettings(defaults: store.defaults)
+        #expect(!settings.notifiesDailyDigest)
+        #expect(settings.dailyDigestHour == 20)
+
+        settings.notifiesDailyDigest = true
+        settings.dailyDigestHour = 22
+        let relaunched = AppSettings(defaults: store.defaults)
+
+        #expect(relaunched.notifiesDailyDigest)
+        #expect(relaunched.dailyDigestHour == 22)
+    }
+
+    @Test func `Falls back to 20:00 for an hour the settings don't offer`() {
+        store.defaults.set(3, forKey: "dailyDigestHour")
+
+        #expect(AppSettings(defaults: store.defaults).dailyDigestHour == DailyDigest.defaultHour)
+    }
+
+    @Test func `Reads the transcripts for the daily digest only with notifications on`() {
+        let settings = AppSettings(defaults: store.defaults)
+        settings.showsTokenUsage = false
+        settings.notifiesDailyDigest = true
+        settings.notificationsEnabled = false
+        #expect(!settings.readsTokenUsage)
+
+        settings.notificationsEnabled = true
+        #expect(settings.readsTokenUsage)
+        settings.notifiesDailyDigest = false
+        #expect(!settings.readsTokenUsage)
+    }
+}

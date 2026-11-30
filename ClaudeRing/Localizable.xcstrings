@@ -4361,6 +4361,46 @@
         }
       }
     },
+    "Dein Tag mit Claude Code" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your day with Claude Code"
+          }
+        }
+      }
+    },
+    "%@ Arbeitszeit" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ of work"
+          }
+        }
+      }
+    },
+    "%lld %% des Wochenlimits genutzt" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%% of the weekly limit used"
+          }
+        }
+      }
+    },
+    "unter 1 % des Wochenlimits genutzt" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "less than 1% of the weekly limit used"
+          }
+        }
+      }
+    },
     "Melden, wenn der Kontext einer Sitzung fast voll ist" : {
       "localizations" : {
         "en" : {
@@ -5097,6 +5137,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Monthly summary at the start of the month"
+          }
+        }
+      }
+    },
+    "Tagesrückblick am Abend" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daily summary in the evening"
+          }
+        }
+      }
+    },
+    "Uhrzeit" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time"
+          }
+        }
+      }
+    },
+    "Der Tagesrückblick kommt einmal am Tag ab der gewählten Uhrzeit: Kosten, Tokens und Arbeitszeit des Tages und, soweit der Verlauf es kennt, wie viel vom Wochenlimit heute genutzt wurde. Hat Claude Code bis dahin nichts getan, kommt keiner." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The daily summary arrives once a day from the chosen time: the day’s cost, tokens and working time and, as far as the history knows, how much of the weekly limit was used today. If Claude Code hasn’t done anything by then, none arrives."
           }
         }
       }

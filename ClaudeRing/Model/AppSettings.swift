@@ -153,7 +153,7 @@ final class AppSettings {
     var readsTokenUsage: Bool {
         showsTokenUsage || menuBarValue.isCost
             || (notificationsEnabled && (dailyBudget != nil || weeklyBudget != nil || expensiveSessionAmount != nil
-                || notifiesWeeklyDigest || notifiesMonthlyDigest))
+                || notifiesWeeklyDigest || notifiesMonthlyDigest || notifiesDailyDigest))
     }
 
     // MARK: Notifications
@@ -268,6 +268,15 @@ final class AppSettings {
     var notifiesMonthlyDigest: Bool {
         didSet { defaults.set(notifiesMonthlyDigest, forKey: Key.notifiesMonthlyDigest) }
     }
+    /// In the evening, a look at the day: cost, tokens, working time and the
+    /// weekly limit.
+    var notifiesDailyDigest: Bool {
+        didSet { defaults.set(notifiesDailyDigest, forKey: Key.notifiesDailyDigest) }
+    }
+    /// The hour from which the daily digest comes, one of `DailyDigest.hours`.
+    var dailyDigestHour: Int {
+        didSet { defaults.set(dailyDigestHour, forKey: Key.dailyDigestHour) }
+    }
     /// No notifications until then, from the status item's menu.
     var notificationsPausedUntil: Date? {
         didSet { defaults.set(notificationsPausedUntil, forKey: Key.notificationsPausedUntil) }
@@ -325,6 +334,10 @@ final class AppSettings {
             ? nil : defaults.double(forKey: Key.expensiveSessionAmount)
         notifiesWeeklyDigest = defaults.bool(forKey: Key.notifiesWeeklyDigest, default: false)
         notifiesMonthlyDigest = defaults.bool(forKey: Key.notifiesMonthlyDigest, default: false)
+        notifiesDailyDigest = defaults.bool(forKey: Key.notifiesDailyDigest, default: false)
+        // An hour the picker doesn't offer would leave it without a selection.
+        let digestHour = defaults.object(forKey: Key.dailyDigestHour) as? Int ?? DailyDigest.defaultHour
+        dailyDigestHour = DailyDigest.hours.contains(digestHour) ? digestHour : DailyDigest.defaultHour
         notificationsPausedUntil = defaults.object(forKey: Key.notificationsPausedUntil) as? Date
     }
 
@@ -362,6 +375,8 @@ final class AppSettings {
         static let expensiveSessionAmount = "expensiveSessionAmount"
         static let notifiesWeeklyDigest = "notifiesWeeklyDigest"
         static let notifiesMonthlyDigest = "notifiesMonthlyDigest"
+        static let notifiesDailyDigest = "notifiesDailyDigest"
+        static let dailyDigestHour = "dailyDigestHour"
         static let notificationsPausedUntil = "notificationsPausedUntil"
         static let notifiesWhenDone = "notifiesWhenDone"
         static let doneAlertMinimum = "doneAlertMinimum"
