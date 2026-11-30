@@ -292,7 +292,9 @@ die Release-Seite mit dem Abschnitt aus `CHANGELOG.md`. Die Version kommt aus de
 Build-Nummer aus der Laufnummer, im Projekt muss sich dafür nichts ändern. Installierte Apps finden
 das neue Release spätestens nach einem Tag; die Updatefunktion braucht dafür die Datei
 `ClaudeRing.dmg` im Release, das Tag-Format `vMAJOR.MINOR.PATCH` und eine höhere Versionsnummer. Jeder Push auf `main` und
-jeder Pull Request lässt die Tests laufen.
+jeder Pull Request lässt die Tests laufen. Jeder Commit wird nur einmal getestet: Hat der Lauf von
+`main` den getaggten Commit schon getestet (ein kleiner Linux-Job prüft das und wartet notfalls auf
+ihn), baut der Lauf des Tags nur noch DMG und Release-Seite.
 
 ## Lizenz
 

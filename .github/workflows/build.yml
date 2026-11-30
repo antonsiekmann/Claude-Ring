@@ -3,8 +3,10 @@
 #
 #   git tag v1.2.0 && git push origin v1.2.0
 #
-# The version comes from the tag and the build number from the run number,
-# so nothing in the project has to change for a release.
+# Every commit is tested once: a tag on a commit that main's run has already
+# tested only builds and publishes. The version comes from the tag and the
+# build number from the run number, so nothing in the project has to change
+# for a release.
 name: Build
 
 on:
@@ -17,7 +19,41 @@ permissions:
   contents: read
 
 jobs:
+  # For a tag: did main's run test this commit? Waits for that run if it is
+  # still going. Runs on Linux, which is cheap and rarely queued, so a
+  # release takes one macOS runner instead of two for the same tests.
+  tested:
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      actions: read
+    outputs:
+      passed: ${{ steps.main.outputs.passed }}
+    steps:
+      - id: main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # main's run can show up a little after the tag's.
+          for attempt in 1 2 3 4 5 6; do
+            # A failed lookup only means this run tests the commit itself.
+            run=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow build.yml --branch main \
+              --commit "$GITHUB_SHA" --limit 1 --json databaseId --jq '.[0].databaseId // empty' || true)
+            [ -n "$run" ] && break
+            sleep 10
+          done
+          if [ -n "$run" ] && gh run watch "$run" --repo "$GITHUB_REPOSITORY" --exit-status --interval 30 > /dev/null; then
+            echo "Run $run on main tested $GITHUB_SHA."
+            echo "passed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "main has no successful run for $GITHUB_SHA, so this run tests it."
+          fi
+
   test:
+    needs: tested
+    # Skipped only for a tag whose commit main's run has tested.
+    if: ${{ !cancelled() && needs.tested.outputs.passed != 'true' }}
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v5
@@ -50,8 +86,8 @@ jobs:
           fi
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: test
+    needs: [tested, test]
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') && (needs.test.result == 'success' || needs.tested.outputs.passed == 'true') }}
     runs-on: macos-26
     permissions:
       contents: write

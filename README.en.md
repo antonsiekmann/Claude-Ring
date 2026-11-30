@@ -169,7 +169,9 @@ fails while any entry lacks its English text.
 
 A release is a git tag `vMAJOR.MINOR.PATCH` with a matching section in `CHANGELOG.md`, headed
 `## MAJOR.MINOR.PATCH` and nothing else (the release job stops at a heading with a date, which the app
-would skip). GitHub Actions runs the tests, builds the DMG and publishes the release.
+would skip). GitHub Actions runs the tests, builds the DMG and publishes the release. Each commit is
+tested once: when main's run has already tested the tagged commit (a small Linux job checks, and waits
+for it if needed), the tag's run only builds and publishes.
 
 ## License
 
