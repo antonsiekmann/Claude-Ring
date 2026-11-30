@@ -3,7 +3,8 @@ import SwiftUI
 
 /// The session usage of the last 24 hours and the weekly usage of the last
 /// seven days, from the usage history, with the resets as dashed lines and
-/// the forecasts of the current windows as dashed lines ahead.
+/// the forecasts of the current windows as dashed lines ahead. Below, how
+/// much of the weekly limit each of those days used.
 struct UsageHistoryChart: View {
     let history: UsageHistory
     /// The windows as they are now, whose forecasts continue the lines; nil
@@ -32,7 +33,117 @@ struct UsageHistoryChart: View {
             .font(.caption)
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
+
+            WeeklyLimitPerDayChart(samples: history.samples, now: end)
         }
+    }
+}
+
+/// How much of the weekly limit each of the last seven days used, a bar per
+/// day with its value on top. A day whose usage isn't known, as when Claude
+/// Ring didn't record, shows a dash instead, so it doesn't pass for a day
+/// without usage.
+struct WeeklyLimitPerDayChart: View {
+    let samples: [UsageSample]
+    /// Today, the last day, counts up to here.
+    let now: Date
+    @Environment(\.calendar) private var calendar
+
+    var body: some View {
+        let perDay = WeeklyLimitPerDay(samples: samples, now: now, calendar: calendar)
+        let percents = Self.axisPercents(highest: perDay.highest)
+        let today = perDay.days.last?.start ?? .distantFuture
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Wochenlimit pro Tag")
+                .font(.subheadline.weight(.medium))
+            Chart {
+                ForEach(perDay.days) { day in
+                    // A day of unknown usage gets a bar of no height, to carry its dash.
+                    BarMark(
+                        x: .value("Tag", day.start, unit: .day, calendar: calendar),
+                        y: .value("Genutzt", day.used ?? 0),
+                        width: .fixed(22)
+                    )
+                    .foregroundStyle(Color.accentColor)
+                    .cornerRadius(2)
+                    .annotation(position: .top, spacing: 3) {
+                        if !perDay.isEmpty {
+                            WeeklyLimitDayValue(used: day.used)
+                        }
+                    }
+                    .accessibilityLabel(Text(day.start, format: .dateTime.weekday(.wide).day().month(.wide)))
+                    .accessibilityValue(day.used.map { Text("\(Int($0.rounded())) %") } ?? Text("Nicht aufgezeichnet"))
+                }
+            }
+            .chartXScale(domain: (perDay.days.first?.start ?? now)...(perDay.days.last?.end ?? now))
+            .chartYScale(domain: 0...(percents.last ?? 100))
+            // Like the lines above: solid grid lines, percents on the leading side.
+            .chartYAxis {
+                AxisMarks(position: .leading, values: percents) { value in
+                    AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
+                    AxisValueLabel {
+                        if let percent = value.as(Double.self) {
+                            Text("\(Int(percent)) %")
+                        }
+                    }
+                }
+            }
+            .chartXAxis {
+                // Under the middle of each bar; today's is still growing.
+                AxisMarks(values: perDay.days.map(\.middle)) { value in
+                    let date = value.as(Date.self) ?? .distantPast
+                    AxisValueLabel {
+                        if date >= today {
+                            Text("Heute")
+                        } else {
+                            Text(date, format: .dateTime.weekday(.abbreviated))
+                        }
+                    }
+                }
+            }
+            .overlay {
+                if perDay.isEmpty {
+                    Text("Noch keine Daten")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .frame(height: 110)
+
+            Text("Wie viel vom Wochenlimit jeder Tag verbraucht hat. Claude Ring zeichnet nur auf, solange es läuft: Ein Tag ohne Abruf hat keinen Balken, sein Verbrauch zählt zum nächsten Tag mit Abruf.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// Lines at 5, 10, 20, 25 or 50 percent, at most three above zero, with
+    /// room above the highest bar for its value; the last is the chart's top.
+    nonisolated static func axisPercents(highest: Double) -> [Double] {
+        let needed = max(0, highest) * 1.25
+        let steps: [Double] = [5, 10, 20, 25, 50]
+        let step = steps.first { needed / $0 <= 3 } ?? (needed / 150).rounded(.up) * 50
+        let top = max(step, (needed / step).rounded(.up) * step)
+        return Array(stride(from: 0, through: top, by: step))
+    }
+}
+
+/// A day's value above its bar: the rounded percent, or a dash where it
+/// isn't known.
+private struct WeeklyLimitDayValue: View {
+    let used: Double?
+
+    var body: some View {
+        Group {
+            if let used {
+                Text("\(Int(used.rounded())) %")
+            } else {
+                Text(verbatim: "–")
+            }
+        }
+        .font(.caption2)
+        .monospacedDigit()
+        .foregroundStyle(.secondary)
     }
 }
 

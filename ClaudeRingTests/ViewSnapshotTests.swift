@@ -230,6 +230,44 @@ struct ViewSnapshotTests {
                        name: "history-chart-forecast")
     }
 
+    /// The weekly limit per day with a reset in the afternoon two days ago,
+    /// a day the Mac stayed off while Claude was used elsewhere, and a day
+    /// without usage: alone at the window's minimum width, and below the
+    /// lines. Built step by step for the CI's compiler.
+    @Test(.enabled(if: directory != nil))
+    func `Render the weekly limit per day`() throws {
+        let calendar: Calendar = Calendar.current
+        let now: Date = Date.now
+        let today: Date = calendar.startOfDay(for: now)
+        let twoDaysAgo: Date = calendar.date(byAdding: .day, value: -2, to: today) ?? today
+        var reset: Date = twoDaysAgo.addingTimeInterval(14 * 3_600)
+        var weekly: Double = 30
+        let history = UsageHistory(defaults: nil)
+        var date: Date = today.addingTimeInterval(-7.5 * 86_400)
+        while date <= now {
+            let daysAgo: Int = calendar.dateComponents([.day], from: calendar.startOfDay(for: date), to: today).day ?? 0
+            let hour: Int = calendar.component(.hour, from: date)
+            if reset <= date {
+                weekly = 0
+                reset.addTimeInterval(7 * 86_400)
+            }
+            // Used from nine to six, nothing five days ago.
+            if daysAgo != 5 && (9..<18).contains(hour) {
+                let pace: Double = Double(1 + daysAgo % 3) * 0.3
+                weekly = min(100, weekly + pace)
+            }
+            // Recorded while the Mac is awake, not at all three days ago.
+            if daysAgo != 3 && (8..<23).contains(hour) {
+                let window = UsageWindowInfo(id: "weekly", usedPercent: weekly, resetsAt: reset)
+                history.record(UsageSnapshot(session: nil, weekly: window, scopedWeekly: [], breakdown: [], planName: nil), at: date)
+            }
+            date.addTimeInterval(1_800)
+        }
+        try Self.write(WeeklyLimitPerDayChart(samples: history.samples, now: now).padding(20)
+            .frame(width: StatisticsView.minimumSize.width), name: "weekly-limit-per-day")
+        try Self.write(UsageHistoryChart(history: history, now: now).padding(20).frame(width: 720), name: "history-chart-per-day")
+    }
+
     @Test(.enabled(if: directory != nil))
     func `Render the forecast notification setting`() async throws {
         let settings = AppSettings(defaults: store.defaults)
