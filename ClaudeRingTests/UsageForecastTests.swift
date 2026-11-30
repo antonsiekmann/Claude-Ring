@@ -159,6 +159,53 @@ struct UsageForecastTests {
 
         #expect(UsageForecast(window: window(40, resetsAt: soon), samples: samples, now: now) == nil)
     }
+
+    // MARK: Pace
+
+    @Test func `Gives the pace and the latest reading the forecast starts from`() throws {
+        let samples = session([(-60, 10), (-30, 25), (0, 40)])
+
+        let pace = try #require(UsageForecast.pace(window: window(40, resetsAt: reset), samples: samples, now: now))
+
+        #expect(pace.latest == UsageForecast.Point(date: now, used: 40))
+        // 15 points every half hour.
+        #expect(abs(pace.slope * 3_600 - 30) < 1e-9)
+        #expect(pace.resetsAt == reset)
+        #expect(abs(pace.limitTime.timeIntervalSince(now.addingTimeInterval(2 * 3_600))) < 1)
+    }
+
+    @Test func `Expects the usage at the pace, up to the limit`() {
+        let latest = UsageForecast.Point(date: now, used: 40)
+        let pace = UsageForecast.Pace(latest: latest, slope: 30.0 / 3_600, resetsAt: reset)
+
+        #expect(abs(pace.used(at: now.addingTimeInterval(3_600)) - 70) < 1e-9)
+        #expect(pace.used(at: now.addingTimeInterval(3 * 3_600)) == 100)
+    }
+
+    @Test func `Decides from the pace as from the samples`() throws {
+        let runningOut = session([(-60, 10), (-30, 25), (0, 40)])
+        let lasting = session([(-60, 10), (0, 20)])
+        let standingStill = session([(-30, 20), (0, 20)])
+
+        let fast = try #require(UsageForecast.pace(window: window(40, resetsAt: reset), samples: runningOut, now: now))
+        let slow = try #require(UsageForecast.pace(window: window(20, resetsAt: reset), samples: lasting, now: now))
+
+        let expected = UsageForecast(window: window(40, resetsAt: reset), samples: runningOut, now: now)
+        #expect(expected != nil)
+        #expect(UsageForecast(pace: fast, now: now) == expected)
+        #expect(UsageForecast(pace: slow, now: now) == .lastsUntilReset)
+        #expect(UsageForecast.pace(window: window(20, resetsAt: reset), samples: standingStill, now: now) == nil)
+    }
+
+    @Test func `Keeps the pace when the expected time has passed, and leaves that to the forecast`() throws {
+        let soon = now.addingTimeInterval(3_600)
+        let samples = session([(-240, 10), (-180, 40)], resetsAt: soon)
+
+        let pace = try #require(UsageForecast.pace(window: window(40, resetsAt: soon), samples: samples, now: now))
+
+        #expect(pace.latest == UsageForecast.Point(date: now.addingTimeInterval(-180 * 60), used: 40))
+        #expect(UsageForecast(pace: pace, now: now) == nil)
+    }
 }
 
 // MARK: - Notification

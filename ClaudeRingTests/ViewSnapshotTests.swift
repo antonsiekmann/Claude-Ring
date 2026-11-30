@@ -216,6 +216,16 @@ struct ViewSnapshotTests {
         try Self.write(UsageHistoryChart(history: history, now: now).padding(20).frame(width: 560), name: "history-chart")
         try Self.write(UsageHistoryChart(history: UsageHistory(defaults: nil), now: now).padding(20).frame(width: 560),
                        name: "history-chart-empty")
+
+        // The windows as they end the week: the session lasts until its
+        // reset, the week runs out before its own.
+        let current = UsageSnapshot(
+            session: UsageWindowInfo(id: "session", usedPercent: session, resetsAt: sessionReset),
+            weekly: UsageWindowInfo(id: "weekly", usedPercent: weekly, resetsAt: weeklyReset),
+            scopedWeekly: [], breakdown: [], planName: nil
+        )
+        try Self.write(UsageHistoryChart(history: history, snapshot: current, now: now).padding(20).frame(width: 560),
+                       name: "history-chart-forecast")
     }
 
     @Test(.enabled(if: directory != nil))
@@ -505,9 +515,15 @@ struct ViewSnapshotTests {
             date.addTimeInterval(900)
         }
         let monitor = UsageMonitor(settings: settings, history: history)
-        // Max 5x suggests its list price of 100 dollars.
+        // Max 5x suggests its list price of 100 dollars. The windows end the
+        // history, so that its card shows their forecasts.
+        let response = UsageResponse(
+            fiveHour: UsageWindow(utilization: 56, resetsAt: now.addingTimeInterval(3_600)),
+            sevenDay: UsageWindow(utilization: 64, resetsAt: now.addingTimeInterval(300_000)),
+            limits: []
+        )
         monitor.showPreview(snapshot: UsageSnapshot(
-            response: UsageResponse(limits: []),
+            response: response,
             credentials: .init(accessToken: "t", expiresAt: nil, subscriptionType: "max", rateLimitTier: "default_claude_max_5x")
         ))
         let none = FileManager.default.temporaryDirectory.appending(path: "statistics-\(UUID())")

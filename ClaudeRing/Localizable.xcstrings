@@ -4860,6 +4860,16 @@
           }
         }
       }
+    },
+    "Senkrechte gestrichelte Linien markieren Resets, schräge zeigen die Vorhersage beim bisherigen Tempo. Aufgezeichnet wird bei jedem Abruf, solange Claude Ring läuft." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vertical dashed lines mark resets, sloping ones show the forecast at the pace so far. Usage is recorded with every refresh while Claude Ring is running."
+          }
+        }
+      }
     }
   },
   "version" : "1.3"

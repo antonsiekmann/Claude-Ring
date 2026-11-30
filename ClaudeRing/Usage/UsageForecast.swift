@@ -30,6 +30,14 @@ enum UsageForecast: Equatable, Sendable {
     /// two samples ten minutes apart, when the usage hasn't grown, and when
     /// the expected time has passed already, as with data that is hours old.
     init?(window: UsageWindowInfo, samples: [UsageSample], now: Date) {
+        guard let pace = Self.pace(window: window, samples: samples, now: now) else { return nil }
+        self.init(pace: pace, now: now)
+    }
+
+    /// The pace the forecast is made from, for the history chart as well. Nil
+    /// in the same cases as the forecast, except for an expected time that
+    /// has passed already: that is for the forecast to decide.
+    static func pace(window: UsageWindowInfo, samples: [UsageSample], now: Date) -> Pace? {
         guard let resetsAt = window.resetsAt, resetsAt > now, window.usedPercent < 100,
               let duration = Self.duration(ofWindow: window.id)
         else { return nil }
@@ -61,10 +69,15 @@ enum UsageForecast: Equatable, Sendable {
               last.date.timeIntervalSince(first.date) >= minimumSpan,
               let slope = Self.slope(of: points), slope > 0
         else { return nil }
+        return Pace(latest: last, slope: slope, resetsAt: resetsAt)
+    }
 
+    /// What the pace means for its window; nil when the expected time has
+    /// passed already.
+    init?(pace: Pace, now: Date) {
         // From the latest reading, which is what the popover shows.
-        let runsOut = last.date.addingTimeInterval((100 - last.used) / slope)
-        if runsOut >= resetsAt {
+        let runsOut = pace.limitTime
+        if runsOut >= pace.resetsAt {
             self = .lastsUntilReset
         } else if runsOut > now {
             self = .runsOut(at: runsOut)
@@ -77,6 +90,25 @@ enum UsageForecast: Equatable, Sendable {
         var date: Date
         /// Percent used.
         var used: Double
+    }
+
+    /// How fast a window fills up, from its latest reading on.
+    struct Pace: Equatable, Sendable {
+        /// The window's latest reading, where the forecast starts.
+        let latest: Point
+        /// Percent per second; more than zero when made from samples.
+        let slope: Double
+        let resetsAt: Date
+
+        /// When the usage reaches 100 % at this pace.
+        var limitTime: Date {
+            latest.date.addingTimeInterval((100 - latest.used) / slope)
+        }
+
+        /// The usage expected at `date` at this pace, at most 100 %.
+        func used(at date: Date) -> Double {
+            min(100, latest.used + slope * date.timeIntervalSince(latest.date))
+        }
     }
 
     /// The least-squares slope in percent per second of the usage curve
