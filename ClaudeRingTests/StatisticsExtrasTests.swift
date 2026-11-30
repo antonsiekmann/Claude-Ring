@@ -78,6 +78,18 @@ struct StatisticsExtrasTests {
         #expect(StatusItemController.pauseEnd(hours: 0, now: mondayMorning, calendar: calendar)
             == Date(timeIntervalSince1970: 1_796_108_400))
     }
+
+    @Test func `Pauses at night until the coming morning, on the clock`() {
+        // Monday 00:30 in Berlin: until 08:00 the same day, not the next.
+        let night = mondayMorning.addingTimeInterval(-8.5 * 3_600)
+        #expect(StatusItemController.pauseEnd(hours: 0, now: night, calendar: calendar) == mondayMorning.addingTimeInterval(-3_600))
+
+        // The evening before summer time starts (29 Mar 2026): still 08:00 on the clock.
+        let beforeSummerTime = Date(timeIntervalSince1970: 1_774_731_600) // Sat 28 Mar, 22:00 in Berlin
+        let end = StatusItemController.pauseEnd(hours: 0, now: beforeSummerTime, calendar: calendar)
+        #expect(calendar.component(.hour, from: end) == 8)
+        #expect(calendar.component(.day, from: end) == 29)
+    }
 }
 
 @MainActor

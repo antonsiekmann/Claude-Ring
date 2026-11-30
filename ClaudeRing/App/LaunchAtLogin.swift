@@ -116,7 +116,7 @@ final class LaunchAtLogin {
     }
 
     /// The first version that remembers the switch across updates.
-    static let firstRememberingVersion = AppVersion("1.2.6")!
+    static let firstRememberingVersion = AppVersion("1.3.0")!
 
     private func updateQuestion() {
         let pending = defaults?.bool(forKey: Key.asksAfterUpdate) == true

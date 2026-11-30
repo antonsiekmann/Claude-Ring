@@ -7,7 +7,7 @@ einem Update in einem Fenster; sie versteht `###`-Gruppen, `-`-Punkte und Markdo
 Die Überschrift enthält nur die Version (`## 1.2.5`), ohne Datum oder Zusatz; sonst bricht der
 Release-Job ab.
 
-## 1.2.6
+## 1.3.0
 
 ### Popover
 
@@ -19,6 +19,7 @@ Release-Job ab.
 - Der Token-Verbrauch zeigt die Kosten der letzten Stunde und, falls eingestellt, das Tagesbudget.
 - Ein ruhiger Hinweis, wenn status.claude.com eine Störung meldet.
 - Ein Knopf für die Statistik in der Fußleiste; ⌘R aktualisiert, ⌘, öffnet die Einstellungen.
+- Von der Menüleiste weggezogen, bleibt das Popover als kleines Fenster über den anderen offen.
 
 ### Statistik
 
@@ -33,7 +34,7 @@ Release-Job ab.
 
 - „Claude Code ist fertig“ mit Projekt, Arbeitszeit und den Kosten der Antwort; nicht, solange ihr
   Terminal vorn ist. Bei eingeschalteten Mitteilungen standardmäßig an.
-- „Kontext fast voll“, wenn eine Sitzung 90 % ihres Kontextfensters belegt.
+- „Kontext fast voll“, kurz bevor Claude Code die Unterhaltung einer Sitzung komprimiert.
 - Auf Wunsch: Vorwarnung vor dem Sitzungs- und dem Wochenlimit, ein Tagesbudget, ein Wochenrückblick
   sowie Störungen bei Claude und ihr Ende.
 - Rechtsklick ▸ Mitteilungen pausieren: für 1 Stunde, 4 Stunden oder bis morgen früh.

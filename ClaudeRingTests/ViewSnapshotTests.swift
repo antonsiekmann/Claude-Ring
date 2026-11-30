@@ -112,7 +112,7 @@ struct ViewSnapshotTests {
         settings.dailyBudget = nil
         let askingLogin = LaunchAtLogin(
             readStatus: { .notRegistered }, register: {}, unregister: {}, isAvailable: true,
-            defaults: TestDefaults().defaults, build: "1.2.6 (31)", previousVersion: AppVersion("1.2.5"),
+            defaults: TestDefaults().defaults, build: "1.3.0 (31)", previousVersion: AppVersion("1.2.5"),
             notificationCenter: NotificationCenter()
         )
         try Self.write(UsagePopoverView(monitor: monitor, settings: settings, sessions: sessions, updater: updater, openSettings: {}, launchAtLogin: askingLogin), name: "popover-login-tip")
@@ -415,7 +415,7 @@ struct ViewSnapshotTests {
         let folder = TemporaryFolder("hotkey-settings")
         let launchAtLogin = LaunchAtLogin(
             readStatus: { .notRegistered }, register: {}, unregister: {}, isAvailable: true, defaults: nil,
-            build: "1.2.6 (31)", notificationCenter: NotificationCenter()
+            build: "1.3.0 (31)", notificationCenter: NotificationCenter()
         )
         let uninstaller = AppUninstaller(
             footprint: AppFootprint(home: folder.url, bundleIdentifier: "test", executableName: "test"),
@@ -423,7 +423,7 @@ struct ViewSnapshotTests {
             launchAtLogin: launchAtLogin,
             notifier: UsageNotifier(settings: settings, defaults: defaults)
         )
-        let updater = AppUpdater(settings: settings, defaults: defaults, currentVersion: AppVersion("1.2.6"))
+        let updater = AppUpdater(settings: settings, defaults: defaults, currentVersion: AppVersion("1.3.0"))
         updater.showPreview(release: nil, lastChecked: .now.addingTimeInterval(-600))
         settings.opensWithHotKey = true
 
@@ -471,7 +471,7 @@ struct ViewSnapshotTests {
         for (name, from, to) in [
             ("whats-new", "1.2.3", "1.2.4"),
             ("whats-new-skipped", "1.1.0", "1.2.4"),
-            ("whats-new-1.2.6", "1.2.5", "1.2.6"),
+            ("whats-new-1.3.0", "1.2.5", "1.3.0"),
         ] {
             let releases = changelog.releases(after: AppVersion(from), upTo: AppVersion(to)!)
             try Self.write(WhatsNewView(

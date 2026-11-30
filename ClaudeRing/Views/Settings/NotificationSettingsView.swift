@@ -28,7 +28,7 @@ struct NotificationSettingsView: View {
             Section {
                 Toggle("Mitteilungen senden", isOn: $settings.notificationsEnabled)
                 if let until = settings.notificationsPausedUntil, until > .now {
-                    LabeledContent("Pausiert bis \(until.formatted(date: .omitted, time: .shortened))") {
+                    LabeledContent("Pausiert bis \(StatusItemController.pauseEndText(until))") {
                         Button("Fortsetzen") { settings.notificationsPausedUntil = nil }
                     }
                 }
@@ -120,7 +120,7 @@ struct NotificationSettingsView: View {
             Section {
                 Toggle("Melden, wenn der Kontext einer Sitzung fast voll ist", isOn: $settings.notifiesWhenContextFull)
             } footer: {
-                Text("Kommt einmal, wenn eine Sitzung 90 % ihres Kontextfensters belegt, bevor Claude Code die Unterhaltung von selbst komprimiert. Braucht den Token-Verbrauch unter Einstellungen ▸ Popover.")
+                Text("Kommt einmal, kurz bevor Claude Code die Unterhaltung einer Sitzung von selbst komprimiert: bei einem Kontextfenster von 1 Mio. Tokens ab 90 %, bei 200.000 ab 72 %. Braucht den Token-Verbrauch unter Einstellungen ▸ Popover.")
                     .foregroundStyle(.secondary)
             }
             .disabled(!settings.notificationsEnabled)
@@ -143,7 +143,7 @@ struct NotificationSettingsView: View {
             } header: {
                 Text("Kosten")
             } footer: {
-                Text("Beträge zu API-Listenpreisen, nur Claude Code auf diesem Mac. Das Tagesbudget meldet sich höchstens einmal am Tag. Der Rückblick kommt nach dem Reset des Wochenlimits, mit seinem Höchststand, den Tokens und den Kosten der Woche.")
+                Text("Beträge zu API-Listenpreisen, nur Claude Code auf diesem Mac; dafür liest die App die Protokolle von Claude Code, nur die Zähler. Das Tagesbudget meldet sich höchstens einmal am Tag. Der Rückblick kommt nach dem Reset des Wochenlimits, mit seinem Höchststand, den Tokens und den Kosten der Woche.")
                     .foregroundStyle(.secondary)
             }
             .disabled(!settings.notificationsEnabled)

@@ -58,6 +58,7 @@ struct SessionUsageTests {
         #expect(usage["a"]?.context?.window == 200_000)
         #expect(usage["a"]?.context?.percent == 85)
         #expect(usage["a"]?.context?.isNearlyFull == true)
+        #expect(usage["a"]?.context?.compactionPercent == 77)
     }
 
     /// The transcripts name the model without the 1M-token option, so a
@@ -69,12 +70,26 @@ struct SessionUsageTests {
         #expect(usage["a"]?.context?.percent == 45)
     }
 
-    @Test(arguments: [(795_000, 80, true), (794_999, 79, false), (1_000_000, 100, true), (1_300_000, 100, true)])
-    func `Counts a context as nearly full from 80 percent as shown`(tokens: Int, percent: Int, isNearlyFull: Bool) {
-        let context = SessionUsage.Context(tokens: tokens, window: 1_000_000, model: "claude-opus-5-5", date: now)
+    /// A million compacts at about 95 %, 200,000 tokens at about 77 %.
+    @Test(arguments: [
+        (1_000_000, 845_000, 85, true), (1_000_000, 844_999, 84, false), (1_000_000, 1_000_000, 100, true),
+        (1_000_000, 1_300_000, 100, true), (200_000, 134_000, 67, true), (200_000, 132_000, 66, false),
+    ])
+    func `Counts a context as nearly full ten points before the compaction`(window: Int, tokens: Int, percent: Int, isNearlyFull: Bool) {
+        let context = SessionUsage.Context(tokens: tokens, window: window, model: "claude-opus-5-5", date: now)
 
         #expect(context.percent == percent)
         #expect(context.isNearlyFull == isNearlyFull)
+    }
+
+    @Test func `Warns five points before the compaction`() {
+        let big = { (tokens: Int) in SessionUsage.Context(tokens: tokens, window: 1_000_000, model: "claude-opus-5-5", date: now) }
+        let small = { (tokens: Int) in SessionUsage.Context(tokens: tokens, window: 200_000, model: "claude-sonnet-4-5", date: now) }
+
+        #expect(big(900_000).isAboutToCompact)
+        #expect(!big(890_000).isAboutToCompact)
+        #expect(small(144_000).isAboutToCompact)
+        #expect(!small(142_000).isAboutToCompact)
     }
 
     @Test func `Has no context without a prompt of the main conversation`() {

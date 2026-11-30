@@ -68,9 +68,9 @@ Applications. Open it again any time via **right-click ▸ Setup…** or **Setti
 - **Notification when Claude Code is done:** when a session is done after working at least a minute
   (adjustable from 30 seconds to 5 minutes), a notification names its project folder and how long it
   worked, e.g. “claude-ring · after 12 min”. See [Claude Code status](#claude-code-status).
-- **Context nearly full:** when a session fills 90% of its context window, a notification comes once,
-  before Claude Code compacts the conversation on its own; after a compaction it can come again. Can
-  be turned off under Notifications ▸ Claude Code.
+- **Context nearly full:** shortly before Claude Code compacts a session's conversation on its own, a
+  notification comes once: from 90% with a context window of 1 million tokens, from 72% with 200,000.
+  After a compaction it can come again. Can be turned off under Notifications ▸ Claude Code.
 - **Daily budget and weekly summary:** optionally, Claude Ring tells you once a day when Claude Code
   used more than an amount you set at API prices, and after the weekly limit resets it sums up the
   week: the weekly limit's peak, the week's tokens and cost. Under Notifications ▸ Cost, off by default.
@@ -80,9 +80,12 @@ Applications. Open it again any time via **right-click ▸ Setup…** or **Setti
 - **Popover (click):** a large ring for the session with a reset countdown, cards for the weekly limits,
   weekly usage by area, Claude Code's token usage with its value at API prices, and the running Claude
   Code sessions. Next to each session stands what it would have cost at API prices so far and how full
-  its context is, in orange from 80%. Clicking a session brings its terminal or editor to the front.
+  its context is, in orange when it will be compacted soon. Clicking a session brings its terminal or
+  editor to the front.
   In the popover, ⌘R refreshes, ⌘, opens the settings and Esc closes it; the buttons' tooltips name the
-  shortcuts. The first button in the footer opens the statistics.
+  shortcuts. The first button in the footer opens the statistics. Dragged away from the menu bar, the
+  popover stays open as a small window above the others; it closes with its close button, a click on
+  the icon or the shortcut.
 - **Forecast:** below the session ring, when the limit will likely be reached at the pace so far
   (“Limit expected at 4:40 PM”) or that it lasts until the reset; the weekly card does the same for the
   week (“Expected to run out Wed 2:00 PM”). Optionally, a notification comes about 30 minutes ahead.
@@ -140,8 +143,9 @@ budget (Notifications ▸ Cost), a bar shows how much of it today used, orange f
 **Per session:** the “Claude Code” card shows what each running session would have cost so far,
 subagents included, and below it how full its context is: the tokens of the latest request of its main
 conversation against the model's context window (200,000 or 1 million tokens). Subagents don't count
-here, as they have a context of their own. From 80% the value turns orange, as Claude Code will
-compact the conversation soon. The tooltip lists tokens, context and model. Sessions and transcripts
+here, as they have a context of their own. Claude Code keeps about 45,000 tokens free for the answer
+and a buffer, so it compacts at about 95% of 1 million and 77% of 200,000 tokens; 10 points before
+that the value turns orange. The tooltip lists tokens, context and model. Sessions and transcripts
 are matched by the session ID that the status dot's hook records. Until anything of a session has been
 read, such as right after it started, it shows without these values.
 

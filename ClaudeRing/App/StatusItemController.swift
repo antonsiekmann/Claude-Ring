@@ -91,10 +91,12 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
             sessions: sessions,
             updater: updater,
             openSettings: { [weak self] in self?.openSettingsFromPopover() },
-            // A session row brought its terminal forward, which keeps the focus.
+            // A session row brought its terminal forward, which keeps the
+            // focus. Torn off as a window, the popover stays.
             closePopover: { [weak self] in
-                self?.previousApp = nil
-                self?.popover.performClose(nil)
+                guard let self, !self.popover.isDetached else { return }
+                self.previousApp = nil
+                self.popover.performClose(nil)
             },
             installer: installer,
             tokenUsage: tokenUsage,
@@ -102,11 +104,18 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
             anthropicStatus: anthropicStatus,
             layout: popoverLayout,
             openStatistics: { [weak self] in
-                self?.popover.performClose(nil)
-                self?.openStatistics()
+                guard let self else { return }
+                // Its window takes the focus, also when it was open already.
+                self.previousApp = nil
+                if !self.popover.isDetached {
+                    self.popover.performClose(nil)
+                }
+                self.openStatistics()
             }
         ))
         hostingController.sizingOptions = .preferredContentSize
+        // The title of the window the popover becomes when torn off.
+        hostingController.title = String(localized: "Claude-Nutzung")
         popover.contentViewController = hostingController
 
         observeDisplay()
@@ -246,6 +255,9 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     /// back when the popover closes by keyboard.
     private var previousApp: NSRunningApplication?
     private var closesByKeyboard = false
+    /// The app's windows that were open when the popover opened; another
+    /// one afterwards was opened from it and keeps the focus.
+    private var windowsBeforePopover: Set<ObjectIdentifier> = []
 
     /// For a click on the icon and for the global shortcut.
     func togglePopover(fromKeyboard: Bool = false) {
@@ -271,6 +283,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         }
         let frontmost = NSWorkspace.shared.frontmostApplication
         previousApp = frontmost == .current ? nil : frontmost
+        windowsBeforePopover = Set(Self.visibleWindows().map(ObjectIdentifier.init))
         // An accessory app must be active, or clicks outside won't close the popover.
         NSApp.activate()
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
@@ -284,6 +297,26 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         guard statusItem.isVisible, let window = statusItem.button?.window else { return false }
         return window.occlusionState.contains(.visible)
             && NSScreen.screens.contains { $0.frame.contains(window.frame) }
+    }
+
+    // MARK: Tearing off
+
+    /// Dragged away from the menu bar, the popover stays open as a small
+    /// window, to keep an eye on a long session.
+    func popoverShouldDetach(_ popover: NSPopover) -> Bool {
+        true
+    }
+
+    func popoverDidDetach(_ popover: NSPopover) {
+        statusItem.button?.highlight(false)
+        // Now a window of its own: closing it leaves the focus where it is.
+        previousApp = nil
+        // Over the terminal also while another app is in front; it closes
+        // with its close button, a click on the icon or the shortcut.
+        if let window = popover.contentViewController?.view.window {
+            window.hidesOnDeactivate = false
+            window.level = .floating
+        }
     }
 
     func popoverWillClose(_ notification: Notification) {
@@ -304,12 +337,18 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         // goes back to where it was, unless the popover opened a window,
         // which shows by the next turn of the run loop.
         guard byKeyboard, let previous else { return }
+        let before = windowsBeforePopover
         DispatchQueue.main.async {
             guard NSApp.isActive, !previous.isTerminated,
-                  !NSApp.windows.contains(where: { $0.isVisible && $0.styleMask.contains(.titled) })
+                  !Self.visibleWindows().contains(where: { !before.contains(ObjectIdentifier($0)) })
             else { return }
             HostApp.activate(previous)
         }
+    }
+
+    /// Settings, statistics and the like; not the popover's own window.
+    private static func visibleWindows() -> [NSWindow] {
+        NSApp.windows.filter { $0.isVisible && $0.styleMask.contains(.titled) }
     }
 
     /// Opens the statistics window; set by the app delegate.
@@ -358,7 +397,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         guard settings.notificationsEnabled else { return nil }
         if let until = settings.notificationsPausedUntil, until > .now {
             let resume = NSMenuItem(
-                title: String(localized: "Mitteilungen fortsetzen (pausiert bis \(until.formatted(date: .omitted, time: .shortened)))"),
+                title: String(localized: "Mitteilungen fortsetzen (pausiert bis \(Self.pauseEndText(until)))"),
                 action: #selector(resumeNotifications), keyEquivalent: ""
             )
             resume.target = self
@@ -376,7 +415,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         return item
     }
 
-    /// The tag is the number of hours; 0 pauses until 8 o'clock tomorrow.
+    /// The tag is the number of hours; 0 pauses until 8 o'clock in the morning.
     @objc private func pauseNotifications(_ sender: NSMenuItem) {
         settings.notificationsPausedUntil = Self.pauseEnd(hours: sender.tag, now: .now, calendar: .current)
     }
@@ -385,12 +424,23 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         settings.notificationsPausedUntil = nil
     }
 
+    /// Until 8 o'clock: the coming morning while it is still night, else
+    /// the next day's. Set on the clock, so a change to summer or winter
+    /// time doesn't shift it.
     nonisolated static func pauseEnd(hours: Int, now: Date, calendar: Calendar) -> Date {
         if hours > 0 {
             return now.addingTimeInterval(Double(hours) * 3_600)
         }
-        let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) ?? now
-        return calendar.date(byAdding: .hour, value: 8, to: tomorrow) ?? tomorrow
+        let isNight = calendar.component(.hour, from: now) < 5
+        let day = isNight ? now : (calendar.date(byAdding: .day, value: 1, to: now) ?? now)
+        return calendar.date(bySettingHour: 8, minute: 0, second: 0, of: day) ?? day
+    }
+
+    /// "08:00" for today, "Di., 08:00" for another day.
+    nonisolated static func pauseEndText(_ end: Date, now: Date = .now, calendar: Calendar = .current) -> String {
+        calendar.isDate(end, inSameDayAs: now)
+            ? end.formatted(date: .omitted, time: .shortened)
+            : end.formatted(.dateTime.weekday(.abbreviated).hour().minute())
     }
 
     @objc private func showSettings() {
@@ -410,7 +460,10 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     }
 
     private func openSettingsFromPopover() {
-        popover.performClose(nil)
+        previousApp = nil
+        if !popover.isDetached {
+            popover.performClose(nil)
+        }
         openSettings()
     }
 }

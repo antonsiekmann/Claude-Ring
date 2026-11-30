@@ -17,7 +17,7 @@ struct LoginItemUpdateTests {
     }
 
     private func make(
-        _ service: FakeService, build: String = "1.2.6 (31)", previousVersion: AppVersion? = nil
+        _ service: FakeService, build: String = "1.3.0 (31)", previousVersion: AppVersion? = nil
     ) -> LaunchAtLogin {
         LaunchAtLogin(
             readStatus: { service.status },
@@ -44,7 +44,7 @@ struct LoginItemUpdateTests {
 
         #expect(launchAtLogin.isEnabled)
         #expect(service.registrations == 1)
-        #expect(store.defaults.string(forKey: "launchAtLoginBuild") == "1.2.6 (31)")
+        #expect(store.defaults.string(forKey: "launchAtLoginBuild") == "1.3.0 (31)")
     }
 
     @Test func `Leaves the item off when it was switched off`() {
@@ -58,7 +58,7 @@ struct LoginItemUpdateTests {
     }
 
     @Test func `Takes an item switched off in System Settings as switched off`() {
-        remember(wanted: true, build: "1.2.6 (31)")
+        remember(wanted: true, build: "1.3.0 (31)")
         let service = FakeService(.notRegistered)
 
         let launchAtLogin = make(service)
@@ -75,7 +75,7 @@ struct LoginItemUpdateTests {
 
     @Test func `Remembers the switch flipped in the app`() {
         let service = FakeService(.notRegistered)
-        remember(wanted: false, build: "1.2.6 (31)")
+        remember(wanted: false, build: "1.3.0 (31)")
         let launchAtLogin = make(service)
 
         launchAtLogin.setEnabled(true)
@@ -115,7 +115,7 @@ struct LoginItemUpdateTests {
     @Test func `Doesn't ask a fresh install or a copy that is still on`() {
         #expect(!make(FakeService(.notRegistered)).asksAfterUpdate)
         #expect(!make(FakeService(.enabled), previousVersion: AppVersion("1.2.5")).asksAfterUpdate)
-        #expect(!make(FakeService(.notRegistered), previousVersion: AppVersion("1.2.6")).asksAfterUpdate)
+        #expect(!make(FakeService(.notRegistered), previousVersion: AppVersion("1.3.0")).asksAfterUpdate)
     }
 
     @Test func `Keeps nothing for a copy outside Applications`() {

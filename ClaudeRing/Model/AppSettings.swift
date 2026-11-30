@@ -131,10 +131,10 @@ final class AppSettings {
     var showsTokenUsage: Bool {
         didSet { defaults.set(showsTokenUsage, forKey: Key.showsTokenUsage) }
     }
-    /// Whether the transcripts are read at all: for the popover's card, or
-    /// for today's cost in the menu bar.
+    /// Whether the transcripts are read at all: for the popover's card, for
+    /// today's cost in the menu bar, the daily budget or the weekly summary.
     var readsTokenUsage: Bool {
-        showsTokenUsage || menuBarValue == .costToday
+        showsTokenUsage || menuBarValue == .costToday || dailyBudget != nil || notifiesWeeklyDigest
     }
 
     // MARK: Notifications

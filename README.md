@@ -74,9 +74,9 @@ Willkommensfenster benutzt hat, bekommt es nach dem Update nicht zu sehen.
 - **Mitteilung, wenn Claude Code fertig ist:** Ist eine Sitzung fertig, nachdem sie mindestens eine
   Minute gearbeitet hat (einstellbar von 30 Sekunden bis 5 Minuten), kommt eine Mitteilung mit
   Projektordner und Arbeitszeit, etwa „claude-ring · nach 12 Min.“. Siehe [Claude-Code-Status](#claude-code-status).
-- **Kontext fast voll:** Belegt eine Sitzung 90 % ihres Kontextfensters, kommt einmal eine Mitteilung,
-  bevor Claude Code die Unterhaltung von selbst komprimiert; nach dem Komprimieren kann sie wieder
-  kommen. Abschaltbar unter Mitteilungen ▸ Claude Code.
+- **Kontext fast voll:** Kurz bevor Claude Code die Unterhaltung einer Sitzung von selbst komprimiert,
+  kommt einmal eine Mitteilung: bei einem Kontextfenster von 1 Mio. Tokens ab 90 %, bei 200.000 ab 72 %.
+  Nach dem Komprimieren kann sie wieder kommen. Abschaltbar unter Mitteilungen ▸ Claude Code.
 - **Tagesbudget und Wochenrückblick:** Auf Wunsch meldet sich Claude Ring einmal am Tag, wenn Claude
   Code mehr als einen eingestellten Betrag zu API-Preisen verbraucht hat, und nach dem Reset des
   Wochenlimits mit einem Rückblick: Höchststand des Wochenlimits, Tokens und Kosten der Woche. Unter
@@ -89,10 +89,12 @@ Willkommensfenster benutzt hat, bekommt es nach dem Update nicht zu sehen.
   von Claude Code mit seinem Wert zu API-Preisen und die laufenden Claude-Code-Sitzungen mit
   Projektordner und Zustand. Sitzungen, die Claude Code im Hintergrund ausführt (Agentenübersicht,
   `claude --bg`), tragen den Hinweis „Hintergrund“. Neben jeder Sitzung steht, was sie bisher zu
-  API-Preisen gekostet hätte und wie voll ihr Kontext ist, ab 80 % in Orange. Ein Klick auf eine
+  API-Preisen gekostet hätte und wie voll ihr Kontext ist, in Orange, wenn er bald komprimiert wird. Ein Klick auf eine
   Sitzung holt ihr Terminal oder ihren Editor nach vorn. Im Popover aktualisiert ⌘R, ⌘, öffnet die
   Einstellungen und Esc schließt es; die Tooltips der Knöpfe nennen die Kürzel. Der erste Knopf der
-  Fußleiste öffnet die Statistik.
+  Fußleiste öffnet die Statistik. Von der Menüleiste weggezogen, bleibt das Popover als kleines Fenster
+  über den anderen offen; es schließt mit seinem Schließknopf, einem Klick aufs Symbol oder dem
+  Tastenkürzel.
 - **Vorhersage:** Unter dem Sitzungsring steht, wann das Limit beim bisherigen Tempo voraussichtlich
   erreicht ist („Limit voraussichtlich um 16:40“) oder dass es bis zum Reset reicht; die Wochenkarte
   zeigt dasselbe für die Woche („Aufgebraucht voraussichtlich Mi., 14:00“). Auf Wunsch kommt etwa
@@ -163,8 +165,9 @@ Balken, wie viel davon heute verbraucht ist, ab 80 % orange und ab 100 % rot.
 **Pro Sitzung:** Die Karte „Claude Code“ zeigt bei jeder laufenden Sitzung, was sie bisher gekostet
 hätte, Subagenten eingeschlossen, und darunter, wie voll ihr Kontext ist: die Tokens der letzten
 Anfrage ihrer Hauptunterhaltung im Verhältnis zum Kontextfenster des Modells (200.000 oder 1 Million
-Tokens). Subagenten zählen dabei nicht mit, sie haben einen eigenen Kontext. Ab 80 % steht der Wert
-in Orange, dann komprimiert Claude Code die Unterhaltung bald. Der Tooltip nennt Tokens, Kontext und
+Tokens). Subagenten zählen dabei nicht mit, sie haben einen eigenen Kontext. Claude Code hält etwa
+45.000 Tokens für Antwort und Puffer frei und komprimiert deshalb bei etwa 95 % von 1 Mio. und 77 % von
+200.000 Tokens; 10 Punkte davor steht der Wert in Orange. Der Tooltip nennt Tokens, Kontext und
 Modell. Sitzung und Protokolle gehören über die Sitzungs-ID zusammen, die der Hook des Statuspunkts
 mitschreibt. Solange von einer Sitzung noch nichts gelesen ist, etwa kurz nach ihrem Start, steht sie
 ohne diese Angaben da.

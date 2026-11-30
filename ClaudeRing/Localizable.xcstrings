@@ -4051,16 +4051,6 @@
         }
       }
     },
-    "Kommt einmal, wenn eine Sitzung 90 % ihres Kontextfensters belegt, bevor Claude Code die Unterhaltung von selbst komprimiert. Braucht den Token-Verbrauch unter Einstellungen ▸ Popover." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Comes once when a session fills 90% of its context window, before Claude Code compacts the conversation on its own. Needs token usage under Settings ▸ Popover."
-          }
-        }
-      }
-    },
     "Tagesbudget überwachen" : {
       "localizations" : {
         "en" : {
@@ -4087,16 +4077,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Weekly summary after the reset"
-          }
-        }
-      }
-    },
-    "Beträge zu API-Listenpreisen, nur Claude Code auf diesem Mac. Das Tagesbudget meldet sich höchstens einmal am Tag. Der Rückblick kommt nach dem Reset des Wochenlimits, mit seinem Höchststand, den Tokens und den Kosten der Woche." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Amounts at API list prices, Claude Code on this Mac only. The daily budget notifies at most once a day. The summary comes after the weekly limit resets, with its peak, the week’s tokens and cost."
           }
         }
       }
@@ -4697,6 +4677,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Series"
+          }
+        }
+      }
+    },
+    "Kommt einmal, kurz bevor Claude Code die Unterhaltung einer Sitzung von selbst komprimiert: bei einem Kontextfenster von 1 Mio. Tokens ab 90 %, bei 200.000 ab 72 %. Braucht den Token-Verbrauch unter Einstellungen ▸ Popover." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrives once, shortly before Claude Code compacts a session's conversation on its own: from 90% with a context window of 1 million tokens, from 72% with 200,000. Needs the token usage under Settings ▸ Popover."
+          }
+        }
+      }
+    },
+    "Beträge zu API-Listenpreisen, nur Claude Code auf diesem Mac; dafür liest die App die Protokolle von Claude Code, nur die Zähler. Das Tagesbudget meldet sich höchstens einmal am Tag. Der Rückblick kommt nach dem Reset des Wochenlimits, mit seinem Höchststand, den Tokens und den Kosten der Woche." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amounts at API list prices, Claude Code on this Mac only; for this the app reads Claude Code's transcripts, only the counters. The daily budget notifies at most once a day. The summary comes after the weekly limit resets, with its peak, the week’s tokens and cost."
           }
         }
       }

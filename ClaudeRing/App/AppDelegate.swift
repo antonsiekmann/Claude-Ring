@@ -249,9 +249,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let monitor = monitor
         let notifier = notifier
         let tokenUsage = tokenUsage
+        let settings = settings
         weeklyDigestTask = Task {
             for await reset in Observations({ monitor.snapshot?.weekly?.resetsAt }) {
                 guard let end = WeeklyDigest.endedWeek(newReset: reset, defaults: .standard) else { continue }
+                // Right after launch the first reading of the transcripts may
+                // still run; this waits for it or reads what is new.
+                if settings.notifiesWeeklyDigest {
+                    await tokenUsage.scan()
+                }
                 notifier.announceWeeklyDigest(
                     WeeklyDigest.summary(end: end, samples: monitor.history?.samples ?? [], records: tokenUsage.records)
                 )

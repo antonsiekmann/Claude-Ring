@@ -5,10 +5,9 @@ import Foundation
 /// context shrank well below again, because it was compacted, can be told
 /// once more later.
 struct ContextAlert {
-    /// From here on the notification comes.
-    static let percent = 90
-    /// Below this after a notification, the session counts as compacted.
-    static let rearmPercent = 60
+    /// This far below the compaction point after a notification, the
+    /// session counts as compacted.
+    static let rearmMargin = 30
 
     struct Due: Equatable {
         let sessionID: String
@@ -24,11 +23,11 @@ struct ContextAlert {
     mutating func due(_ contexts: [String: SessionUsage.Context]) -> [Due] {
         var due: [Due] = []
         for (id, context) in contexts {
-            if context.percent >= Self.percent {
+            if context.isAboutToCompact {
                 if announced.insert(id).inserted, isPrimed {
                     due.append(Due(sessionID: id, percent: context.percent))
                 }
-            } else if context.percent < Self.rearmPercent {
+            } else if context.percent < context.compactionPercent - Self.rearmMargin {
                 announced.remove(id)
             }
         }

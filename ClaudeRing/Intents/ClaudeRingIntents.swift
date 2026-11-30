@@ -82,7 +82,7 @@ struct PauseNotificationsIntent: AppIntent {
             return .result(dialog: "Mitteilungen von Claude Ring laufen wieder.")
         }
         settings.notificationsPausedUntil = until
-        return .result(dialog: "Mitteilungen von Claude Ring pausiert bis \(until.formatted(date: .omitted, time: .shortened)).")
+        return .result(dialog: "Mitteilungen von Claude Ring pausiert bis \(StatusItemController.pauseEndText(until)).")
     }
 }
 

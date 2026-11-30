@@ -22,15 +22,28 @@ struct SessionUsage: Equatable, Sendable {
         var model: String
         var date: Date
 
-        /// From here on, Claude Code will compact the conversation soon.
-        static let nearlyFullPercent = 80
+        /// What Claude Code keeps free for the answer and a buffer before it
+        /// compacts the conversation on its own. An estimate from how it
+        /// behaves; Claude Code doesn't publish it.
+        static let reservedTokens = 45_000
 
         /// Rounded as shown, so the color changes together with the number.
         var percent: Int {
             min(100, Int((Double(tokens) / Double(max(window, 1)) * 100).rounded()))
         }
 
-        var isNearlyFull: Bool { percent >= Self.nearlyFullPercent }
+        /// Where Claude Code compacts, in percent of the window: about 77 for
+        /// 200,000 tokens, 95 for a million.
+        var compactionPercent: Int {
+            let window = max(self.window, 1)
+            return max(50, Int((Double(window - Self.reservedTokens) / Double(window) * 100).rounded(.down)))
+        }
+
+        /// Orange in the popover: Claude Code will compact soon.
+        var isNearlyFull: Bool { percent >= compactionPercent - 10 }
+
+        /// For the notification, shortly before the compaction.
+        var isAboutToCompact: Bool { percent >= compactionPercent - 5 }
     }
 
     /// Adds one answer of the session.
