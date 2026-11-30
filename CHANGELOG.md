@@ -16,7 +16,8 @@ Release-Job ab.
 - Tempo-Marke an Ring und Wochenbalken: wie viel bei gleichmäßigem Verbrauch noch übrig wäre.
 - Die Claude-Code-Sitzungen zeigen ihre Kosten und wie voll ihr Kontext ist; ein Klick holt ihr
   Terminal oder ihren Editor nach vorn.
-- Der Token-Verbrauch zeigt die Kosten der letzten Stunde und, falls eingestellt, das Tagesbudget.
+- Der Token-Verbrauch zeigt auch den laufenden Monat mit dem Abo-Vergleich im Tooltip, die Kosten der
+  letzten Stunde und, falls eingestellt, das Tagesbudget.
 - Ein ruhiger Hinweis, wenn status.claude.com eine Störung meldet.
 - Ein Knopf für die Statistik in der Fußleiste; ⌘R aktualisiert, ⌘, öffnet die Einstellungen.
 - Von der Menüleiste weggezogen, bleibt das Popover als kleines Fenster über den anderen offen.

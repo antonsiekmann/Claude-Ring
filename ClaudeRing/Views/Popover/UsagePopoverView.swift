@@ -84,7 +84,8 @@ struct UsagePopoverView: View {
                 TokenUsageCard(
                     windows: tokenUsage.lastScan == nil ? nil : tokenUsage.windows(for: monitor.snapshot),
                     lastHourCost: tokenUsage.lastScan == nil ? nil : tokenUsage.totals(since: .now.addingTimeInterval(-3_600)).cost,
-                    dailyBudget: settings.dailyBudget
+                    dailyBudget: settings.dailyBudget,
+                    monthlyPrice: settings.monthlyPlanPrice ?? SubscriptionValue.suggestedMonthlyPrice(forPlan: monitor.planName)
                 )
             }
 
@@ -418,6 +419,8 @@ private struct TokenUsageCard: View {
     var lastHourCost: Double?
     /// From Settings ▸ Notifications ▸ Cost; shown against today when set.
     var dailyBudget: Double?
+    /// The subscription's price, for the month's tooltip.
+    var monthlyPrice: Double?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -436,7 +439,7 @@ private struct TokenUsageCard: View {
                             Text(window.totals.cost, format: .currency(code: "USD"))
                                 .gridColumnAlignment(.trailing)
                         }
-                        .help(Self.details(window.totals))
+                        .help(Self.details(window.totals, comparedWith: window.id == .month ? monthlyPrice : nil))
                         .accessibilityElement(children: .combine)
                     }
                 }
@@ -467,14 +470,24 @@ private struct TokenUsageCard: View {
         .card()
     }
 
-    /// The tooltip: tokens by kind and the cost per model.
-    private static func details(_ totals: TokenUsageTotals) -> String {
+    /// The tooltip: tokens by kind and the cost per model; for the month
+    /// also how it compares with the subscription.
+    private static func details(_ totals: TokenUsageTotals, comparedWith monthlyPrice: Double? = nil) -> String {
         let counts = totals.counts
         let tokens = { (value: Int) in value.formatted(.number.notation(.compactName)) }
         var lines = [String(localized: "Eingabe \(tokens(counts.input)) · Ausgabe \(tokens(counts.output)) · Cache schreiben \(tokens(counts.cacheWrite)) · Cache lesen \(tokens(counts.cacheRead))")]
         lines += totals.models.map { "\(APIPricing.displayName(for: $0.model)): \($0.cost.formatted(.currency(code: "USD")))" }
         if totals.includesEstimates {
             lines.append(String(localized: "Enthält geschätzte Preise für unbekannte Modelle."))
+        }
+        if let monthlyPrice, let multiple = SubscriptionValue.multiple(of: totals.cost, monthlyPrice: monthlyPrice) {
+            let price = monthlyPrice.formatted(.currency(code: "USD").precision(.fractionLength(0...2)))
+            if multiple >= 1 {
+                let factor = multiple.formatted(.number.precision(.fractionLength(multiple < 3 ? 1 : 0)))
+                lines.append(String(localized: "Das \(factor)-Fache deines Abos (\(price) im Monat)"))
+            } else {
+                lines.append(String(localized: "\(multiple.formatted(.percent.precision(.fractionLength(0)))) deines Abos (\(price) im Monat)"))
+            }
         }
         return lines.joined(separator: "\n")
     }

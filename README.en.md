@@ -139,7 +139,8 @@ in the menu bar only appears when you can do something, or when the data is olde
 
 The “Token usage” card shows how many tokens Claude Code used on this Mac and what they would have
 cost on the API: for the current session (the same 5-hour window as the ring), today, the current week
-(up to the weekly reset) and the last 30 days. A row's tooltip lists input, output, cache writes and
+(up to the weekly reset), the calendar month so far and the last 30 days; the month's tooltip compares
+it with the subscription. A row's tooltip lists input, output, cache writes and
 cache reads, and the cost per model. Below it stands the pace: what the last hour cost. With a daily
 budget (Notifications ▸ Cost), a bar shows how much of it today used, orange from 80% and red from 100%.
 
@@ -278,7 +279,7 @@ German (such as “Check usage with Claude Ring” or “Claude Ring cost today�
   14 minutes. Week: 36% left. …” (used instead of left when the menu bar shows “Used”), and returns
   the values one by one: session and week used and left in percent, both reset times and when the data
   was fetched.
-- **Claude Code API Cost** for today, 7 or 30 days returns the amount in US dollars, the tokens and a
+- **Claude Code API Cost** for today, 7 days, this month or 30 days returns the amount in US dollars, the tokens and a
   sentence about them.
 
 Both run in the app itself and answer with the data it has: no extra request to Anthropic, and the

@@ -34,7 +34,7 @@ struct ClaudeUsageIntent: AppIntent {
 /// What Claude Code's tokens would have cost at API list prices.
 struct ClaudeCodeCostIntent: AppIntent {
     static let title: LocalizedStringResource = "API-Kosten von Claude Code"
-    static let description: IntentDescription? = "Was die Tokens von Claude Code auf diesem Mac zu API-Listenpreisen gekostet hätten, für heute, 7 oder 30 Tage. Mit dem Abo zahlst du diesen Betrag nicht."
+    static let description: IntentDescription? = "Was die Tokens von Claude Code auf diesem Mac zu API-Listenpreisen gekostet hätten, für heute, 7 Tage, diesen Monat oder 30 Tage. Mit dem Abo zahlst du diesen Betrag nicht."
     static let supportedModes: IntentModes = .background
 
     @Parameter(title: "Zeitraum", default: .today)
@@ -135,6 +135,7 @@ extension CostPeriod: AppEnum {
     static let caseDisplayRepresentations: [CostPeriod: DisplayRepresentation] = [
         .today: "Heute",
         .sevenDays: "7 Tage",
+        .thisMonth: "Diesen Monat",
         .thirtyDays: "30 Tage",
     ]
 }

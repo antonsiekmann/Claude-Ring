@@ -159,7 +159,8 @@ noch als Rückfall.
 
 Die Karte „Token-Verbrauch“ zeigt, wie viele Tokens Claude Code auf diesem Mac verbraucht hat und was
 sie über die API gekostet hätten: für die laufende Sitzung (dasselbe 5-Stunden-Fenster wie der Ring),
-heute, die laufende Woche (bis zum Wochen-Reset) und die letzten 30 Tage. Der Tooltip einer Zeile
+heute, die laufende Woche (bis zum Wochen-Reset), den laufenden Kalendermonat und die letzten 30 Tage;
+der Tooltip des Monats vergleicht ihn mit dem Abo. Der Tooltip einer Zeile
 nennt Eingabe, Ausgabe, Cache-Schreiben und Cache-Lesen sowie die Kosten pro Modell. Darunter steht
 das Tempo: was die letzte Stunde gekostet hat. Mit einem Tagesbudget (Mitteilungen ▸ Kosten) zeigt ein
 Balken, wie viel davon heute verbraucht ist, ab 80 % orange und ab 100 % rot.
@@ -302,7 +303,7 @@ Englisch (etwa „Claude Ring Nutzung abfragen“ oder „Claude Ring Kosten heu
   2 Stunden und 14 Minuten. Woche: 36 % übrig. …“ (genutzt statt übrig, wenn die Menüleiste
   „Genutzt“ zeigt), und liefert die Werte einzeln: Sitzung und Woche genutzt und übrig in Prozent,
   beide Reset-Zeiten und den Stand.
-- **API-Kosten von Claude Code** für heute, 7 oder 30 Tage liefert den Betrag in US-Dollar, die Tokens
+- **API-Kosten von Claude Code** für heute, 7 Tage, diesen Monat oder 30 Tage liefert den Betrag in US-Dollar, die Tokens
   und einen Satz dazu.
 
 Beide laufen in der App selbst und antworten mit den Daten, die sie gerade hat: ohne zusätzliche Anfrage

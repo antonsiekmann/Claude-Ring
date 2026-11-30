@@ -192,7 +192,7 @@ actor TranscriptScanner {
 /// One row of the token usage in the popover.
 struct TokenUsageWindow: Identifiable, Equatable, Sendable {
     enum ID: Sendable {
-        case session, today, week, sevenDays, thirtyDays
+        case session, today, week, sevenDays, month, thirtyDays
     }
 
     let id: ID
@@ -204,6 +204,7 @@ struct TokenUsageWindow: Identifiable, Equatable, Sendable {
         case .today: String(localized: "Heute")
         case .week: String(localized: "Woche")
         case .sevenDays: String(localized: "7 Tage")
+        case .month: String(localized: "Monat")
         case .thirtyDays: String(localized: "30 Tage")
         }
     }
@@ -225,8 +226,9 @@ final class TokenUsageStore {
     @ObservationIgnored private var pollingTask: Task<Void, Never>?
     @ObservationIgnored private let logger = Logger(subsystem: "eu.siekmann.ClaudeRing", category: "tokens")
 
-    /// The longest window shown, plus a margin for files written meanwhile.
-    static let retention: TimeInterval = 30 * 86_400
+    /// The longest window shown: the calendar month so far, which on the
+    /// 31st reaches back 30 days and a part of one.
+    static let retention: TimeInterval = 31 * 86_400
     private static let pollInterval: Duration = .seconds(120)
     /// Opening the popover reads again when the last scan is older.
     private static let staleAfter: TimeInterval = 15
@@ -297,6 +299,9 @@ final class TokenUsageStore {
             windows.append(.init(id: .week, totals: totals(since: resetsAt.addingTimeInterval(-7 * 86_400))))
         } else {
             windows.append(.init(id: .sevenDays, totals: totals(since: now.addingTimeInterval(-7 * 86_400))))
+        }
+        if let month = calendar.dateInterval(of: .month, for: now)?.start {
+            windows.append(.init(id: .month, totals: totals(since: month)))
         }
         windows.append(.init(id: .thirtyDays, totals: totals(since: now.addingTimeInterval(-30 * 86_400))))
         return windows

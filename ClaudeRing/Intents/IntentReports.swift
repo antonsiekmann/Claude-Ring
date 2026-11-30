@@ -67,12 +67,14 @@ struct UsageReport: Equatable, Sendable {
 enum CostPeriod: String, CaseIterable, Sendable {
     case today
     case sevenDays
+    case thisMonth
     case thirtyDays
 
     func start(now: Date, calendar: Calendar = .current) -> Date {
         switch self {
         case .today: calendar.startOfDay(for: now)
         case .sevenDays: now.addingTimeInterval(-7 * 86_400)
+        case .thisMonth: calendar.dateInterval(of: .month, for: now)?.start ?? calendar.startOfDay(for: now)
         case .thirtyDays: now.addingTimeInterval(-30 * 86_400)
         }
     }
@@ -95,6 +97,8 @@ struct CostReport: Equatable, Sendable {
             String(localized: "Claude Code heute: \(amount) zu API-Listenpreisen, \(count) Tokens.")
         case .sevenDays:
             String(localized: "Claude Code in den letzten 7 Tagen: \(amount) zu API-Listenpreisen, \(count) Tokens.")
+        case .thisMonth:
+            String(localized: "Claude Code diesen Monat: \(amount) zu API-Listenpreisen, \(count) Tokens.")
         case .thirtyDays:
             String(localized: "Claude Code in den letzten 30 Tagen: \(amount) zu API-Listenpreisen, \(count) Tokens.")
         }

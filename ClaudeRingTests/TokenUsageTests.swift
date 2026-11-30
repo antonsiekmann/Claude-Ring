@@ -330,8 +330,8 @@ struct TokenUsageWindowTests {
 
         let windows = store().windows(for: data, now: now, calendar: calendar)
 
-        #expect(windows.map(\.id) == [.session, .today, .week, .thirtyDays])
-        #expect(windows.map(\.totals.cost) == [3, 1, 15, 31])
+        #expect(windows.map(\.id) == [.session, .today, .week, .month, .thirtyDays])
+        #expect(windows.map(\.totals.cost) == [3, 1, 15, 31, 31])
         #expect(windows[0].totals.models.map(\.model) == ["claude-fable-5-2", "claude-opus-5-5"])
         #expect(windows[0].totals.counts.output == 2_000)
     }
@@ -339,14 +339,26 @@ struct TokenUsageWindowTests {
     @Test func `Uses the last seven days without usage data`() {
         let windows = store().windows(for: nil, now: now)
 
-        #expect(windows.map(\.id) == [.today, .sevenDays, .thirtyDays])
+        #expect(windows.map(\.id) == [.today, .sevenDays, .month, .thirtyDays])
         #expect(windows[1].totals.cost == 15)
     }
 
     @Test func `Skips a session that already ended`() {
         let windows = store().windows(for: snapshot(sessionResetsIn: -60, weeklyResetsIn: -60), now: now)
 
-        #expect(windows.map(\.id) == [.today, .sevenDays, .thirtyDays])
+        #expect(windows.map(\.id) == [.today, .sevenDays, .month, .thirtyDays])
+    }
+
+    @Test func `Counts the calendar month so far`() {
+        // 30 Nov 2026, 00:53 UTC; on 1 Dec, the month starts over.
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+
+        let november = store().windows(for: nil, now: now, calendar: calendar).first { $0.id == .month }
+        let december = store().windows(for: nil, now: now.addingTimeInterval(86_400), calendar: calendar).first { $0.id == .month }
+
+        #expect(november?.totals.cost == 31)
+        #expect(december?.totals.cost == 0)
     }
 
     @Test func `Counts an answer at the window's start`() {

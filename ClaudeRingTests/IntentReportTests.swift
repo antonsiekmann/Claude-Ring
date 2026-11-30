@@ -120,6 +120,11 @@ struct CostReportTests {
         #expect(CostPeriod.today.start(now: now, calendar: calendar) == now.addingTimeInterval(-(53 * 60 + 20)))
         #expect(CostPeriod.sevenDays.start(now: now) == now.addingTimeInterval(-7 * 86_400))
         #expect(CostPeriod.thirtyDays.start(now: now) == now.addingTimeInterval(-30 * 86_400))
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC")!
+        let monthStart = utc.dateInterval(of: .month, for: now)?.start
+        #expect(CostPeriod.thisMonth.start(now: now, calendar: utc) == monthStart)
+        #expect(CostReport(totals: TokenUsageTotals(records: []), period: .thisMonth).summary.hasPrefix("Claude Code diesen Monat: "))
     }
 }
 

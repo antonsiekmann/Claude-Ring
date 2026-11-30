@@ -3711,16 +3711,6 @@
         }
       }
     },
-    "Was die Tokens von Claude Code auf diesem Mac zu API-Listenpreisen gekostet hätten, für heute, 7 oder 30 Tage. Mit dem Abo zahlst du diesen Betrag nicht." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "What Claude Code’s tokens on this Mac would have cost at API list prices, for today, 7 or 30 days. With a subscription, you don’t pay this amount."
-          }
-        }
-      }
-    },
     "API-Kosten von Claude Code für ${period}" : {
       "localizations" : {
         "en" : {
@@ -4807,6 +4797,66 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ of your subscription"
+          }
+        }
+      }
+    },
+    "Monat" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Month"
+          }
+        }
+      }
+    },
+    "Diesen Monat" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Month"
+          }
+        }
+      }
+    },
+    "Claude Code diesen Monat: %@ zu API-Listenpreisen, %@ Tokens." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code this month: %@ at API list prices, %@ tokens."
+          }
+        }
+      }
+    },
+    "Das %@-Fache deines Abos (%@ im Monat)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ times your subscription (%@ a month)"
+          }
+        }
+      }
+    },
+    "%@ deines Abos (%@ im Monat)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ of your subscription (%@ a month)"
+          }
+        }
+      }
+    },
+    "Was die Tokens von Claude Code auf diesem Mac zu API-Listenpreisen gekostet hätten, für heute, 7 Tage, diesen Monat oder 30 Tage. Mit dem Abo zahlst du diesen Betrag nicht." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What Claude Code’s tokens on this Mac would have cost at API list prices, for today, 7 days, this month or 30 days. With a subscription, you don’t pay this amount."
           }
         }
       }

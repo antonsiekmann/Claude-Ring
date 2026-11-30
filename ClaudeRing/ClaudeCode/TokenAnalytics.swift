@@ -7,7 +7,7 @@ import Foundation
 /// the prompt cache saved. One pass over the records, so the window can
 /// simply compute it again after every scan of the transcripts.
 struct TokenStatistics: Equatable, Sendable {
-    /// Today and the days before it. The store keeps 30 days of answers back
+    /// Today and the days before it. The store keeps 31 days of answers back
     /// from every scan, which covers today and the 29 days before.
     static let dayCount = 30
 
