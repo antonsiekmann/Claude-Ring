@@ -533,7 +533,7 @@ struct ViewSnapshotTests {
         let none = FileManager.default.temporaryDirectory.appending(path: "statistics-\(UUID())")
         let tokens = TokenUsageStore(directory: none)
         tokens.showPreview(records: Self.statisticsRecords())
-        // Five months of daily totals for the months card.
+        // Five months of daily totals for the months and weeks cards.
         // Built step by step: as one expression it took the CI's compiler too long.
         let ledger = CostLedger(fileURL: nil)
         let today: Date = Calendar.current.startOfDay(for: .now)
@@ -547,6 +547,14 @@ struct ViewSnapshotTests {
         ledger.update(from: ledgerRecords, coveredSince: today.addingTimeInterval(-151 * 86_400))
         try Self.write(StatisticsContent(tokenUsage: tokens, settings: settings, monitor: monitor, ledger: ledger).padding(20)
             .frame(width: 720), name: "statistics")
+        // The weeks alone at the window's minimum width; the oldest of them
+        // is known from its third day on.
+        let thisWeek: Date = Calendar.current.dateInterval(of: .weekOfYear, for: .now)?.start ?? today
+        let partWeek: Date = Calendar.current.date(byAdding: .day, value: -7 * 7 + 1, to: thisWeek) ?? today
+        let recent = CostLedger(fileURL: nil)
+        recent.update(from: ledgerRecords, coveredSince: partWeek)
+        try Self.write(WeeksSection(weeks: recent.weeks()).padding(20).frame(width: StatisticsView.minimumSize.width),
+                       name: "statistics-weeks-narrow")
 
         settings.monthlyPlanPrice = 200
         let twoDaysAgo = Calendar.current.date(byAdding: .day, value: -2, to: Calendar.current.startOfDay(for: .now))
