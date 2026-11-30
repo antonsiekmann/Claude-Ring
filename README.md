@@ -102,9 +102,13 @@ Willkommensfenster benutzt hat, bekommt es nach dem Update nicht zu sehen.
   der App Kurzbefehle, in Spotlight und für Siri bereit.
 - **Statistik (Rechtsklick ▸ Statistik …):** ein Fenster mit den letzten 30 Tagen von Claude Code:
   Kosten pro Tag nach Modell, Projekte und Modelle mit ihrem Anteil, was der Prompt-Cache gespart hat,
-  der Wert im Vergleich zum Abo und ein Export als CSV.
+  wann Claude Code arbeitet, der Wert im Vergleich zum Abo, eine Zusammenfassung zum Kopieren und ein
+  Export als CSV.
+- **Mitteilungen pausieren (Rechtsklick):** für 1 Stunde, 4 Stunden oder bis morgen 8 Uhr. Was in der
+  Pause anfällt, wird verworfen, nicht nachgeholt; die Test-Mitteilung kommt trotzdem. Die Einstellungen
+  zeigen die Pause mit einem Knopf zum Fortsetzen.
 - **Menü (Rechtsklick):** Einstellungen …, Statistik …, Jetzt aktualisieren, Nach Updates suchen …,
-  Einrichtung …, Beenden.
+  Einrichtung …, Mitteilungen pausieren (bei eingeschalteten Mitteilungen), Beenden.
 
 ## Einstellungen
 
@@ -219,6 +223,13 @@ Protokollen, Preisen und Grenzen wie die Karte „Token-Verbrauch“ und lässt 
 - **Prompt-Cache:** welcher Anteil der Prompt-Tokens aus dem Cache kam und was das gespart hat, also
   die gelesenen Tokens zum normalen Eingabepreis des Modells abzüglich ihres Cache-Preises. Darunter
   steht, was das Schreiben in den Cache mehr gekostet hat, und die Bilanz aus beidem.
+- **Wann Claude Code arbeitet:** eine Heatmap der Kosten nach Wochentag und Stunde in Ortszeit; je
+  kräftiger die Zelle, desto mehr.
+- **Verlauf der Limits:** das Diagramm aus dem Abschnitt „Verlauf und Vorhersage“ und darunter, wie oft
+  das Sitzungslimit in den letzten 7 Tagen aufgebraucht war.
+- **Zusammenfassung kopieren:** legt die wichtigsten Zahlen als Text in die Zwischenablage: Kosten und
+  Tokens der 30 Tage, das teuerste Projekt und Modell mit ihrem Anteil, was der Prompt-Cache gespart
+  hat, und den Plan.
 - **Als CSV exportieren …:** eine Zeile pro Tag und Modell mit Datum (ISO 8601), Modell, Eingabe,
   Ausgabe, Cache-Schreiben, Cache-Lesen und Kosten in US-Dollar, mit Punkt als Dezimalzeichen.
 

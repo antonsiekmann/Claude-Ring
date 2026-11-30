@@ -27,8 +27,21 @@ struct TokenStatistics: Equatable, Sendable {
     /// Most expensive first.
     let projects: [UsageShare]
     let cache: CacheSavings
+    /// Cost by weekday and hour of the day in local time, for the heat map:
+    /// when Claude Code works. Only cells with answers.
+    let hourly: [HourlyUsage]
 
     var isEmpty: Bool { daily.isEmpty }
+
+    struct HourlyUsage: Equatable, Sendable, Identifiable {
+        /// 1 is Sunday, as in `Calendar`.
+        let weekday: Int
+        /// 0...23.
+        let hour: Int
+        let cost: Double
+
+        var id: Int { weekday * 24 + hour }
+    }
 
     init(
         records: some Sequence<TokenUsageRecord>,
@@ -47,6 +60,7 @@ struct TokenStatistics: Equatable, Sendable {
         var pricing: [String: ModelPricing] = [:]
         var cache = CacheSavings()
         var total = Sum()
+        var byHour: [Int: Double] = [:]
 
         for record in records {
             guard let day = Self.dayIndex(of: record.date, in: days, end: end) else { continue }
@@ -68,6 +82,10 @@ struct TokenStatistics: Equatable, Sendable {
             }
             cache.add(record, pricing: modelPricing)
             total.add(record)
+            let time = calendar.dateComponents([.weekday, .hour], from: record.date)
+            if let weekday = time.weekday, let hour = time.hour {
+                byHour[weekday * 24 + hour, default: 0] += record.cost
+            }
         }
 
         let lastDay = days.count - 1
@@ -98,6 +116,28 @@ struct TokenStatistics: Equatable, Sendable {
             }
             .sorted(by: UsageShare.isMoreExpensive)
         self.cache = cache
+        hourly = byHour
+            .map { HourlyUsage(weekday: $0.key / 24, hour: $0.key % 24, cost: $0.value) }
+            .sorted { $0.id < $1.id }
+    }
+
+    /// A few lines to paste into a chat or a note.
+    func summary(planName: String?) -> String {
+        let money = { (value: Double) in value.formatted(.currency(code: "USD").precision(.fractionLength(0))) }
+        var lines = [String(localized: "Claude Code, letzte \(Self.dayCount) Tage: \(money(cost)) zu API-Listenpreisen, \(counts.total.formatted(.number.notation(.compactName))) Tokens")]
+        if let project = projects.first {
+            lines.append(String(localized: "Teuerstes Projekt: \(project.name) (\(project.share.formatted(.percent.precision(.fractionLength(0)))))"))
+        }
+        if let model = models.first {
+            lines.append(String(localized: "Teuerstes Modell: \(model.name) (\(model.share.formatted(.percent.precision(.fractionLength(0)))))"))
+        }
+        if cache.netSavings > 0 {
+            lines.append(String(localized: "Der Prompt-Cache hat \(money(cache.netSavings)) gespart"))
+        }
+        if let planName {
+            lines.append(String(localized: "Plan: \(planName)"))
+        }
+        return lines.joined(separator: "\n")
     }
 
     /// A project is named after the folder Claude Code was started in: the

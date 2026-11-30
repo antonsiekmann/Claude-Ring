@@ -4140,6 +4140,246 @@
           }
         }
       }
+    },
+    "Wann Claude Code arbeitet" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When Claude Code works"
+          }
+        }
+      }
+    },
+    "Stunde" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hour"
+          }
+        }
+      }
+    },
+    "Wochentag" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weekday"
+          }
+        }
+      }
+    },
+    "%lld Uhr" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld:00"
+          }
+        }
+      }
+    },
+    "Kosten nach Wochentag und Uhrzeit" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cost by weekday and time of day"
+          }
+        }
+      }
+    },
+    "Kosten zu API-Listenpreisen nach Wochentag und Uhrzeit der letzten 30 Tage; je kräftiger, desto mehr." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cost at API list prices by weekday and time of day over the last 30 days; the stronger, the more."
+          }
+        }
+      }
+    },
+    "Das Sitzungslimit war in den letzten 7 Tagen nie aufgebraucht." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The session limit wasn’t used up in the last 7 days."
+          }
+        }
+      }
+    },
+    "Das Sitzungslimit war in den letzten 7 Tagen %lld-mal aufgebraucht." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The session limit was used up %lld times in the last 7 days."
+          }
+        }
+      }
+    },
+    "Zusammenfassung kopieren" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy Summary"
+          }
+        }
+      }
+    },
+    "Die wichtigsten Zahlen als Text in die Zwischenablage" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy the main numbers as text to the clipboard"
+          }
+        }
+      }
+    },
+    "Claude Code, letzte %lld Tage: %@ zu API-Listenpreisen, %@ Tokens" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code, last %lld days: %@ at API list prices, %@ tokens"
+          }
+        }
+      }
+    },
+    "Der Prompt-Cache hat %@ gespart" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The prompt cache saved %@"
+          }
+        }
+      }
+    },
+    "Plan: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan: %@"
+          }
+        }
+      }
+    },
+    "Mitteilungen fortsetzen (pausiert bis %@)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resume Notifications (paused until %@)"
+          }
+        }
+      }
+    },
+    "Mitteilungen pausieren" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause Notifications"
+          }
+        }
+      }
+    },
+    "Für 1 Stunde" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For 1 Hour"
+          }
+        }
+      }
+    },
+    "Für 4 Stunden" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For 4 Hours"
+          }
+        }
+      }
+    },
+    "Bis morgen früh" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Until Tomorrow Morning"
+          }
+        }
+      }
+    },
+    "Pausiert bis %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paused until %@"
+          }
+        }
+      }
+    },
+    "Fortsetzen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resume"
+          }
+        }
+      }
+    },
+    "Teuerstes Projekt: %@ (%@)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Top project: %@ (%@)"
+          }
+        }
+      }
+    },
+    "Teuerstes Modell: %@ (%@)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Top model: %@ (%@)"
+          }
+        }
+      }
+    },
+    "Das Sitzungslimit war in den letzten 7 Tagen einmal aufgebraucht." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The session limit was used up once in the last 7 days."
+          }
+        }
+      }
+    },
+    "Kopiert" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copied"
+          }
+        }
+      }
     }
   },
   "version" : "1.3"

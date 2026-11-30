@@ -42,7 +42,13 @@ struct StatisticsContent: View {
         // Computed again after every scan; hovering the chart doesn't come back here.
         let statistics = TokenStatistics(records: tokenUsage.records, calendar: calendar)
         VStack(alignment: .leading, spacing: 16) {
-            StatisticsHeader(lastScan: tokenUsage.lastScan, canExport: !statistics.isEmpty, export: exportCSV)
+            StatisticsHeader(
+                lastScan: tokenUsage.lastScan, canExport: !statistics.isEmpty, export: exportCSV,
+                copySummary: {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(statistics.summary(planName: monitor.planName), forType: .string)
+                }
+            )
 
             if tokenUsage.lastScan == nil {
                 StatisticsCard("Kosten pro Tag") {
@@ -82,6 +88,8 @@ struct StatisticsContent: View {
                 if statistics.cache.promptTokens > 0 {
                     CacheSection(cache: statistics.cache)
                 }
+
+                ActivityHeatmapSection(hourly: statistics.hourly)
             }
 
             // The limits' history comes from the usage requests, not from the
@@ -89,6 +97,16 @@ struct StatisticsContent: View {
             if let history = monitor.history {
                 StatisticsCard("Verlauf der Limits") {
                     UsageHistoryChart(history: history)
+                    if let hits = UsageHistory.sessionLimitHits(in: history.samples) {
+                        Group {
+                            switch hits {
+                            case 0: Text("Das Sitzungslimit war in den letzten 7 Tagen nie aufgebraucht.")
+                            case 1: Text("Das Sitzungslimit war in den letzten 7 Tagen einmal aufgebraucht.")
+                            default: Text("Das Sitzungslimit war in den letzten 7 Tagen \(hits)-mal aufgebraucht.")
+                            }
+                        }
+                        .font(.callout)
+                    }
                 }
             }
         }
@@ -99,6 +117,8 @@ private struct StatisticsHeader: View {
     let lastScan: Date?
     let canExport: Bool
     let export: () -> Void
+    var copySummary: () -> Void = {}
+    @State private var copied = false
 
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
@@ -116,6 +136,23 @@ private struct StatisticsHeader: View {
                 .foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
+            Button {
+                copySummary()
+                copied = true
+            } label: {
+                if copied {
+                    Text("Kopiert")
+                } else {
+                    Text("Zusammenfassung kopieren")
+                }
+            }
+            .disabled(!canExport)
+            .help("Die wichtigsten Zahlen als Text in die Zwischenablage")
+            .task(id: copied) {
+                guard copied else { return }
+                try? await Task.sleep(for: .seconds(2))
+                copied = false
+            }
             Button("Als CSV exportieren …", action: export)
                 .disabled(!canExport)
                 .help("Tokens und Kosten pro Tag und Modell als Tabelle sichern")

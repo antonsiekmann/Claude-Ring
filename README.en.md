@@ -91,9 +91,13 @@ Applications. Open it again any time via **right-click ▸ Setup…** or **Setti
 - **Shortcuts:** the actions “Get Claude Usage” and “Claude Code API Cost” are available in the
   Shortcuts app, in Spotlight and for Siri.
 - **Statistics (right-click ▸ Statistics…):** a window with Claude Code's last 30 days: cost per day by
-  model, projects and models with their share, what the prompt cache saved, the value compared with
-  your subscription, and a CSV export.
-- **Menu (right-click):** Settings…, Statistics…, Refresh Now, Check for Updates…, Setup…, Quit.
+  model, projects and models with their share, what the prompt cache saved, when Claude Code works, the
+  value compared with your subscription, a summary to copy, and a CSV export.
+- **Pause notifications (right-click):** for 1 hour, 4 hours or until 8 o'clock tomorrow. What comes
+  up during the pause is dropped, not delivered later; the test notification still comes. The settings
+  show the pause with a button to resume.
+- **Menu (right-click):** Settings…, Statistics…, Refresh Now, Check for Updates…, Setup…, Pause
+  Notifications (with notifications on), Quit.
 
 ## Where the data comes from
 
@@ -197,6 +201,12 @@ as the “Token usage” card, and it can be resized.
 - **Prompt cache:** the share of prompt tokens read from the cache and what that saved: the cache reads
   at the model's normal input price minus their cache price. Below, what writing to the cache cost
   extra, and the balance of both.
+- **When Claude Code works:** a heat map of the cost by weekday and hour in local time; the stronger
+  the cell, the more.
+- **Limits' history:** the chart from the section “History and forecast”, and below it how often the
+  session limit was used up in the last 7 days.
+- **Copy Summary:** puts the main numbers on the clipboard as text: the 30 days' cost and tokens, the
+  top project and model with their share, what the prompt cache saved, and the plan.
 - **Export as CSV…:** one line per day and model with the date (ISO 8601), model, input, output, cache
   writes, cache reads and the cost in US dollars, with a dot as the decimal separator.
 

@@ -289,6 +289,10 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         welcome.target = self
         menu.addItem(welcome)
         menu.addItem(.separator())
+        if let pause = pauseItem() {
+            menu.addItem(pause)
+            menu.addItem(.separator())
+        }
         menu.addItem(NSMenuItem(title: String(localized: "Claude Ring beenden"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
 
         statusItem.menu = menu
@@ -298,6 +302,49 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
 
     @objc private func refreshNow() {
         monitor.refreshNow()
+    }
+
+    // MARK: Pausing notifications
+
+    /// "Mitteilungen pausieren" with a submenu, or, while paused, the way
+    /// back. Nothing while notifications are off.
+    private func pauseItem() -> NSMenuItem? {
+        guard settings.notificationsEnabled else { return nil }
+        if let until = settings.notificationsPausedUntil, until > .now {
+            let resume = NSMenuItem(
+                title: String(localized: "Mitteilungen fortsetzen (pausiert bis \(until.formatted(date: .omitted, time: .shortened)))"),
+                action: #selector(resumeNotifications), keyEquivalent: ""
+            )
+            resume.target = self
+            return resume
+        }
+        let item = NSMenuItem(title: String(localized: "Mitteilungen pausieren"), action: nil, keyEquivalent: "")
+        let submenu = NSMenu()
+        for (title, tag) in [(String(localized: "Für 1 Stunde"), 1), (String(localized: "Für 4 Stunden"), 4), (String(localized: "Bis morgen früh"), 0)] {
+            let choice = NSMenuItem(title: title, action: #selector(pauseNotifications(_:)), keyEquivalent: "")
+            choice.target = self
+            choice.tag = tag
+            submenu.addItem(choice)
+        }
+        item.submenu = submenu
+        return item
+    }
+
+    /// The tag is the number of hours; 0 pauses until 8 o'clock tomorrow.
+    @objc private func pauseNotifications(_ sender: NSMenuItem) {
+        settings.notificationsPausedUntil = Self.pauseEnd(hours: sender.tag, now: .now, calendar: .current)
+    }
+
+    @objc private func resumeNotifications() {
+        settings.notificationsPausedUntil = nil
+    }
+
+    nonisolated static func pauseEnd(hours: Int, now: Date, calendar: Calendar) -> Date {
+        if hours > 0 {
+            return now.addingTimeInterval(Double(hours) * 3_600)
+        }
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) ?? now
+        return calendar.date(byAdding: .hour, value: 8, to: tomorrow) ?? tomorrow
     }
 
     @objc private func showSettings() {

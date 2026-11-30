@@ -42,6 +42,10 @@ Release-Job ab.
   Betrag zu API-Preisen verbraucht hat, und ein Wochenrückblick nach dem Reset des Wochenlimits mit
   Höchststand, Tokens und Kosten (Einstellungen ▸ Mitteilungen ▸ Kosten).
 - Die Karte „Token-Verbrauch“ zeigt das Tempo: was die letzte Stunde gekostet hat.
+- Statistik: eine Heatmap „Wann Claude Code arbeitet“ nach Wochentag und Stunde, ein Knopf
+  „Zusammenfassung kopieren“ und unter dem Verlauf der Limits, wie oft das Sitzungslimit in den letzten
+  7 Tagen aufgebraucht war.
+- Rechtsklick ▸ Mitteilungen pausieren: für 1 Stunde, 4 Stunden oder bis morgen früh.
 
 ### Geändert
 

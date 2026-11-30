@@ -27,6 +27,11 @@ struct NotificationSettingsView: View {
         Form {
             Section {
                 Toggle("Mitteilungen senden", isOn: $settings.notificationsEnabled)
+                if let until = settings.notificationsPausedUntil, until > .now {
+                    LabeledContent("Pausiert bis \(until.formatted(date: .omitted, time: .shortened))") {
+                        Button("Fortsetzen") { settings.notificationsPausedUntil = nil }
+                    }
+                }
                 if settings.notificationsEnabled && notifier.authorization == .denied {
                     LabeledContent {
                         Button("Systemeinstellungen") { notifier.openSystemSettings() }

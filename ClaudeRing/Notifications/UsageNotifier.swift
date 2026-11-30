@@ -114,7 +114,7 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
 
     func sendTest() {
         post(id: "test", title: String(localized: "Mitteilungen sind aktiv"),
-             body: String(localized: "So sieht eine Warnung von Claude Ring aus."))
+             body: String(localized: "So sieht eine Warnung von Claude Ring aus."), ignoresPause: true)
     }
 
     /// Call with every new snapshot.
@@ -403,8 +403,11 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
 
     private func post(
         id: String, title: String, body: String,
-        userInfo: [String: Any] = [:], threadIdentifier: String = ""
+        userInfo: [String: Any] = [:], threadIdentifier: String = "", ignoresPause: Bool = false
     ) {
+        // Paused from the status item's menu: dropped, not queued for later.
+        // The test notification was asked for and comes anyway.
+        guard ignoresPause || !settings.notificationsArePaused() else { return }
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body

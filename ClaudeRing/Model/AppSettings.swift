@@ -226,6 +226,15 @@ final class AppSettings {
     var notifiesWeeklyDigest: Bool {
         didSet { defaults.set(notifiesWeeklyDigest, forKey: Key.notifiesWeeklyDigest) }
     }
+    /// No notifications until then, from the status item's menu.
+    var notificationsPausedUntil: Date? {
+        didSet { defaults.set(notificationsPausedUntil, forKey: Key.notificationsPausedUntil) }
+    }
+
+    /// Whether notifications are paused right now.
+    func notificationsArePaused(at now: Date = .now) -> Bool {
+        notificationsPausedUntil.map { $0 > now } ?? false
+    }
 
     @ObservationIgnored private let defaults: UserDefaults
 
@@ -268,6 +277,7 @@ final class AppSettings {
         notifiesWhenContextFull = defaults.bool(forKey: Key.notifiesWhenContextFull, default: true)
         dailyBudget = defaults.object(forKey: Key.dailyBudget) == nil ? nil : defaults.double(forKey: Key.dailyBudget)
         notifiesWeeklyDigest = defaults.bool(forKey: Key.notifiesWeeklyDigest, default: false)
+        notificationsPausedUntil = defaults.object(forKey: Key.notificationsPausedUntil) as? Date
     }
 
     private enum Key {
@@ -299,6 +309,7 @@ final class AppSettings {
         static let notifiesWhenContextFull = "notifiesWhenContextFull"
         static let dailyBudget = "dailyBudget"
         static let notifiesWeeklyDigest = "notifiesWeeklyDigest"
+        static let notificationsPausedUntil = "notificationsPausedUntil"
         static let notifiesWhenDone = "notifiesWhenDone"
         static let doneAlertMinimum = "doneAlertMinimum"
         static let checksAnthropicStatus = "checksAnthropicStatus"
