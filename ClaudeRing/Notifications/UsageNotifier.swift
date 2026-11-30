@@ -284,6 +284,50 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
         NSWorkspace.shared.open(AnthropicStatus.pageURL)
     }
 
+    // MARK: Context, budget and weekly digest
+
+    nonisolated private static let contextPrefix = "context-"
+    @ObservationIgnored private var contextAlert = ContextAlert()
+    /// Opens the statistics window, for a click on the budget or the digest.
+    @ObservationIgnored var openStatistics: () -> Void = {}
+
+    /// Call after each scan of the transcripts and with every change of the
+    /// sessions. A session whose context passes 90 % gets one notification.
+    func contextChanged(sessions: [ClaudeSession], usage: [String: SessionUsage]) {
+        var contexts: [String: SessionUsage.Context] = [:]
+        for session in sessions {
+            if let id = session.sessionID, let context = usage[id]?.context {
+                contexts[id] = context
+            }
+        }
+        // Updated also while switched off, so switching on doesn't bring old news.
+        let due = contextAlert.due(contexts)
+        guard settings.notificationsEnabled, settings.notifiesWhenContextFull, !due.isEmpty, isAuthorized else { return }
+        for item in due {
+            guard let session = sessions.first(where: { $0.sessionID == item.sessionID }) else { continue }
+            post(id: Self.contextPrefix + session.id,
+                 title: String(localized: "Kontext fast voll"),
+                 body: String(localized: "„\(session.projectName)“ hat \(item.percent) % des Kontexts belegt; Claude Code komprimiert die Unterhaltung bald."),
+                 userInfo: [Self.pidKey: Int(session.pid)],
+                 threadIdentifier: "context")
+        }
+    }
+
+    /// Call after each scan with today's cost at API prices.
+    func dailyCostChanged(_ todayCost: Double, now: Date = .now, calendar: Calendar = .current) {
+        guard settings.notificationsEnabled, isAuthorized,
+              let alert = BudgetAlert.alert(todayCost: todayCost, budget: settings.dailyBudget, now: now, calendar: calendar, defaults: defaults)
+        else { return }
+        post(id: BudgetAlert.notificationID, title: alert.title, body: alert.body)
+    }
+
+    /// Announces the summary of a week that just ended.
+    func announceWeeklyDigest(_ summary: WeeklyDigest.Summary) {
+        guard settings.notificationsEnabled, settings.notifiesWeeklyDigest, isAuthorized else { return }
+        let text = WeeklyDigest.text(for: summary)
+        post(id: WeeklyDigest.notificationID, title: text.title, body: text.body)
+    }
+
     /// Once that version or a newer one runs, its announcement goes from the
     /// Notification Center.
     func removeAnnouncement(ifInstalled currentVersion: AppVersion?) {
@@ -404,11 +448,20 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
             await showWaitingSession(pid: pid.map(pid_t.init), deliveredAt: response.notification.date)
         } else if request.identifier.hasPrefix(Self.incidentPrefix) {
             await openStatusPage()
+        } else if request.identifier.hasPrefix(Self.contextPrefix) {
+            let pid = request.content.userInfo[Self.pidKey] as? Int
+            await showWaitingSession(pid: pid.map(pid_t.init), deliveredAt: response.notification.date)
+        } else if request.identifier == BudgetAlert.notificationID || request.identifier == WeeklyDigest.notificationID {
+            await showStatistics()
         }
     }
 
     private func showUpdate() {
         openUpdate()
+    }
+
+    private func showStatistics() {
+        openStatistics()
     }
 
     /// Brings the terminal or editor of the session to the front. Internal

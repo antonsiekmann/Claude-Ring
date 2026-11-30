@@ -1,0 +1,126 @@
+import Foundation
+
+/// Tells once when a session's context window is nearly full, so people can
+/// wrap up or compact before Claude Code compacts on its own. A session whose
+/// context shrank well below again, because it was compacted, can be told
+/// once more later.
+struct ContextAlert {
+    /// From here on the notification comes.
+    static let percent = 90
+    /// Below this after a notification, the session counts as compacted.
+    static let rearmPercent = 60
+
+    struct Due: Equatable {
+        let sessionID: String
+        let percent: Int
+    }
+
+    private var announced: Set<String> = []
+    private var isPrimed = false
+
+    /// The sessions that just passed the mark, from their current contexts.
+    /// The first call only takes note: sessions that were already that full
+    /// when the app started don't get a notification at every launch.
+    mutating func due(_ contexts: [String: SessionUsage.Context]) -> [Due] {
+        var due: [Due] = []
+        for (id, context) in contexts {
+            if context.percent >= Self.percent {
+                if announced.insert(id).inserted, isPrimed {
+                    due.append(Due(sessionID: id, percent: context.percent))
+                }
+            } else if context.percent < Self.rearmPercent {
+                announced.remove(id)
+            }
+        }
+        announced.formIntersection(contexts.keys)
+        isPrimed = true
+        return due.sorted { $0.sessionID < $1.sessionID }
+    }
+}
+
+/// Tells once a day when Claude Code's cost at API list prices passes the
+/// daily budget set in the settings.
+struct BudgetAlert {
+    struct Alert: Equatable {
+        let title: String
+        let body: String
+    }
+
+    static let notificationID = "daily-budget"
+    /// The day last announced, so the notification comes once a day, also
+    /// across launches.
+    static let announcedKey = "budgetAlertDay"
+
+    static func alert(todayCost: Double, budget: Double?, now: Date, calendar: Calendar, defaults: UserDefaults) -> Alert? {
+        guard let budget, budget > 0, todayCost >= budget else { return nil }
+        let day = calendar.dateComponents([.year, .month, .day], from: now)
+        let key = "\(day.year ?? 0)-\(day.month ?? 0)-\(day.day ?? 0)"
+        guard defaults.string(forKey: announcedKey) != key else { return nil }
+        defaults.set(key, forKey: announcedKey)
+        let cost = todayCost.formatted(.currency(code: "USD"))
+        let limit = budget.formatted(.currency(code: "USD"))
+        return Alert(
+            title: String(localized: "Heute schon \(cost) zu API-Preisen"),
+            body: String(localized: "Mehr als dein Tagesbudget von \(limit). Gezählt wird Claude Code auf diesem Mac.")
+        )
+    }
+}
+
+/// After the weekly limit started over: a short look back at the week that
+/// ended, with the highest weekly usage the history saw, and Claude Code's
+/// tokens and cost at API prices in that week.
+struct WeeklyDigest {
+    struct Summary: Equatable {
+        /// The week's end: the reset of the weekly limit.
+        let end: Date
+        let peakPercent: Int?
+        let tokens: Int
+        let cost: Double
+    }
+
+    static let notificationID = "weekly-digest"
+    /// The end of the week last reported, so each week comes once.
+    static let reportedKey = "weeklyDigestEnd"
+    /// The weekly reset seen last, so a week that ended while the app wasn't
+    /// running is still reported at the next launch.
+    static let lastResetKey = "weeklyDigestLastReset"
+
+    /// Call with every new weekly reset time. Returns the end of a week that
+    /// just ended and wasn't reported yet.
+    static func endedWeek(newReset: Date?, defaults: UserDefaults) -> Date? {
+        guard let newReset else { return nil }
+        let previous = defaults.object(forKey: lastResetKey) as? Date
+        defaults.set(newReset, forKey: lastResetKey)
+        // The same window reports times a few seconds apart.
+        guard let previous, newReset.timeIntervalSince(previous) > 86_400, previous <= .now else { return nil }
+        if let reported = defaults.object(forKey: reportedKey) as? Date,
+           abs(reported.timeIntervalSince(previous)) <= UsageSample.Reading.resetTolerance {
+            return nil
+        }
+        defaults.set(previous, forKey: reportedKey)
+        return previous
+    }
+
+    /// The summary of the week that ended at `end`.
+    static func summary(end: Date, samples: [UsageSample], records: [TokenUsageRecord]) -> Summary {
+        let start = end.addingTimeInterval(-7 * 86_400)
+        let peak = samples.compactMap(\.weekly)
+            .filter { reading in
+                reading.resetsAt.map { abs($0.timeIntervalSince(end)) <= UsageSample.Reading.resetTolerance } ?? false
+            }
+            .map(\.usedPercent)
+            .max()
+        let totals = TokenUsageTotals(records: records.filter { $0.date >= start && $0.date < end })
+        return Summary(end: end, peakPercent: peak.map { Int($0.rounded()) }, tokens: totals.counts.total, cost: totals.cost)
+    }
+
+    static func text(for summary: Summary) -> (title: String, body: String) {
+        let cost = summary.cost.formatted(.currency(code: "USD"))
+        let tokens = summary.tokens.formatted(.number.notation(.compactName))
+        var parts = [String(localized: "\(cost) zu API-Preisen, \(tokens) Tokens")]
+        if let peak = summary.peakPercent {
+            parts.append(String(localized: "Wochenlimit höchstens zu \(peak) % genutzt"))
+        }
+        return (String(localized: "Deine Woche mit Claude Code"), parts.joined(separator: " · "))
+    }
+}

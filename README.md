@@ -74,6 +74,13 @@ Willkommensfenster benutzt hat, bekommt es nach dem Update nicht zu sehen.
 - **Mitteilung, wenn Claude Code fertig ist:** Ist eine Sitzung fertig, nachdem sie mindestens eine
   Minute gearbeitet hat (einstellbar von 30 Sekunden bis 5 Minuten), kommt eine Mitteilung mit
   Projektordner und Arbeitszeit, etwa „claude-ring · nach 12 Min.“. Siehe [Claude-Code-Status](#claude-code-status).
+- **Kontext fast voll:** Belegt eine Sitzung 90 % ihres Kontextfensters, kommt einmal eine Mitteilung,
+  bevor Claude Code die Unterhaltung von selbst komprimiert; nach dem Komprimieren kann sie wieder
+  kommen. Abschaltbar unter Mitteilungen ▸ Claude Code.
+- **Tagesbudget und Wochenrückblick:** Auf Wunsch meldet sich Claude Ring einmal am Tag, wenn Claude
+  Code mehr als einen eingestellten Betrag zu API-Preisen verbraucht hat, und nach dem Reset des
+  Wochenlimits mit einem Rückblick: Höchststand des Wochenlimits, Tokens und Kosten der Woche. Unter
+  Mitteilungen ▸ Kosten, standardmäßig aus.
 - **Claude-Status:** Meldet die Statusseite von Anthropic eine Störung, zeigt das Popover einen ruhigen
   Hinweis mit dem neuesten Vorfall und einem Link zur Statusseite; auf Wunsch kommt eine Mitteilung.
   Siehe [Claude-Status](#claude-status).
@@ -106,7 +113,7 @@ Willkommensfenster benutzt hat, bekommt es nach dem Update nicht zu sehen.
 | Allgemein | Bei der Anmeldung öffnen, Willkommensfenster, Tastenkürzel zum Öffnen (aus, ⌃⌥⌘C, ⌃⌥⌘U oder ⌃⌥⌘ Leertaste), Abrufintervall (1 bis 10 Min., Standard 5 Min.), Updates, vollständig entfernen |
 | Menüleiste | Stil (Ring und Zahl, zwei Balken, nur Zahlen), Limit, Wert (übrig, genutzt, Kosten heute, Reset in), Farben, Statuspunkt, Live-Vorschau |
 | Popover | Abschnitte ein- und ausblenden |
-| Mitteilungen | Warn- und kritische Schwelle (färben auch Ring und Balken), Wochenlimit, Meldung nach Sitzungs-Reset, Vorwarnung vor dem Sitzungslimit, wartendes Claude Code, fertiges Claude Code (ab 30 Sek. bis 5 Min. Arbeit), Claude-Status (Hinweis im Popover, Mitteilung bei neuer Störung), neue Version |
+| Mitteilungen | Warn- und kritische Schwelle (färben auch Ring und Balken), Wochenlimit, Meldung nach Sitzungs-Reset, Vorwarnung vor dem Sitzungslimit, wartendes Claude Code, fertiges Claude Code (ab 30 Sek. bis 5 Min. Arbeit), Kontext fast voll, Tagesbudget, Wochenrückblick, Claude-Status (Hinweis im Popover, Mitteilung bei neuer Störung), neue Version |
 | Claude Code | Statusanzeige einrichten oder entfernen, Token-Status (Einrichten geht auch direkt im Tab Menüleiste und im Popover) |
 | Statistik (eigenes Fenster) | Monatspreis deines Abos für den Vergleich mit den API-Preisen |
 
@@ -139,7 +146,8 @@ noch als Rückfall.
 Die Karte „Token-Verbrauch“ zeigt, wie viele Tokens Claude Code auf diesem Mac verbraucht hat und was
 sie über die API gekostet hätten: für die laufende Sitzung (dasselbe 5-Stunden-Fenster wie der Ring),
 heute, die laufende Woche (bis zum Wochen-Reset) und die letzten 30 Tage. Der Tooltip einer Zeile
-nennt Eingabe, Ausgabe, Cache-Schreiben und Cache-Lesen sowie die Kosten pro Modell.
+nennt Eingabe, Ausgabe, Cache-Schreiben und Cache-Lesen sowie die Kosten pro Modell. Darunter steht
+das Tempo: was die letzte Stunde gekostet hat.
 
 **Pro Sitzung:** Die Karte „Claude Code“ zeigt bei jeder laufenden Sitzung, was sie bisher gekostet
 hätte, Subagenten eingeschlossen, und darunter, wie voll ihr Kontext ist: die Tokens der letzten

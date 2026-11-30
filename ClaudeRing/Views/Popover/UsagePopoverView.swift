@@ -54,7 +54,8 @@ struct UsagePopoverView: View {
 
             if showsTokenCard, let tokenUsage {
                 TokenUsageCard(
-                    windows: tokenUsage.lastScan == nil ? nil : tokenUsage.windows(for: monitor.snapshot)
+                    windows: tokenUsage.lastScan == nil ? nil : tokenUsage.windows(for: monitor.snapshot),
+                    lastHourCost: tokenUsage.lastScan == nil ? nil : tokenUsage.totals(since: .now.addingTimeInterval(-3_600)).cost
                 )
             }
 
@@ -328,6 +329,8 @@ private struct BreakdownCard: View {
 private struct TokenUsageCard: View {
     /// Nil while the transcripts are read for the first time.
     let windows: [TokenUsageWindow]?
+    /// The pace: what the last hour cost.
+    var lastHourCost: Double?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -361,9 +364,15 @@ private struct TokenUsageCard: View {
                 .font(.callout)
                 .foregroundStyle(.secondary)
             }
-            Text("API-Listenpreise, nur Claude Code auf diesem Mac")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            Group {
+                if let lastHourCost, lastHourCost >= 0.01 {
+                    Text("Letzte Stunde \(Text(lastHourCost, format: .currency(code: "USD"))) · API-Listenpreise, nur Claude Code auf diesem Mac")
+                } else {
+                    Text("API-Listenpreise, nur Claude Code auf diesem Mac")
+                }
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
         }
         .card()
     }

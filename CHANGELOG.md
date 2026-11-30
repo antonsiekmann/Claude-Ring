@@ -36,6 +36,12 @@ Release-Job ab.
 - Kurzbefehle: „Claude-Nutzung abfragen“ und „API-Kosten von Claude Code“ stehen in der App
   Kurzbefehle, in Spotlight und für Siri bereit, auf Deutsch und Englisch.
 - Im Popover aktualisiert ⌘R, ⌘, öffnet die Einstellungen; die Tooltips der Knöpfe nennen die Kürzel.
+- Mitteilung „Kontext fast voll“, sobald eine Claude-Code-Sitzung 90 % ihres Kontextfensters belegt,
+  bevor Claude Code die Unterhaltung von selbst komprimiert.
+- Auf Wunsch ein Tagesbudget: eine Mitteilung, wenn Claude Code an einem Tag mehr als den eingestellten
+  Betrag zu API-Preisen verbraucht hat, und ein Wochenrückblick nach dem Reset des Wochenlimits mit
+  Höchststand, Tokens und Kosten (Einstellungen ▸ Mitteilungen ▸ Kosten).
+- Die Karte „Token-Verbrauch“ zeigt das Tempo: was die letzte Stunde gekostet hat.
 
 ### Geändert
 

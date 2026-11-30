@@ -68,6 +68,12 @@ Applications. Open it again any time via **right-click ▸ Setup…** or **Setti
 - **Notification when Claude Code is done:** when a session is done after working at least a minute
   (adjustable from 30 seconds to 5 minutes), a notification names its project folder and how long it
   worked, e.g. “claude-ring · after 12 min”. See [Claude Code status](#claude-code-status).
+- **Context nearly full:** when a session fills 90% of its context window, a notification comes once,
+  before Claude Code compacts the conversation on its own; after a compaction it can come again. Can
+  be turned off under Notifications ▸ Claude Code.
+- **Daily budget and weekly summary:** optionally, Claude Ring tells you once a day when Claude Code
+  used more than an amount you set at API prices, and after the weekly limit resets it sums up the
+  week: the weekly limit's peak, the week's tokens and cost. Under Notifications ▸ Cost, off by default.
 - **Claude status:** when Anthropic's status page reports a problem, the popover shows a calm note
   with the newest incident and a link to the status page; a notification is optional. See
   [Claude status](#claude-status).
@@ -119,7 +125,7 @@ in the menu bar only appears when you can do something, or when the data is olde
 The “Token usage” card shows how many tokens Claude Code used on this Mac and what they would have
 cost on the API: for the current session (the same 5-hour window as the ring), today, the current week
 (up to the weekly reset) and the last 30 days. A row's tooltip lists input, output, cache writes and
-cache reads, and the cost per model.
+cache reads, and the cost per model. Below it stands the pace: what the last hour cost.
 
 **Per session:** the “Claude Code” card shows what each running session would have cost so far,
 subagents included, and below it how full its context is: the tokens of the latest request of its main

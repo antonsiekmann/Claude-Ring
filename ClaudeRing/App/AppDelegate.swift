@@ -26,6 +26,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var updateNotificationTask: Task<Void, Never>?
     private var sessionNotificationTask: Task<Void, Never>?
     private var tokenUsageTask: Task<Void, Never>?
+    private var tokenAlertTask: Task<Void, Never>?
+    private var weeklyDigestTask: Task<Void, Never>?
     private var anthropicStatusTask: Task<Void, Never>?
 
     private lazy var hotKey = GlobalHotKey()
@@ -62,6 +64,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         monitor.start()
         observeTokenUsageSetting()
+        observeTokenUsageForNotifications()
+        observeWeeklyReset()
         observeAnthropicStatusSetting()
         updater.start()
         observeSnapshotsForNotifications()
@@ -69,6 +73,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         observeSessionsForNotifications()
         notifier.openUpdate = { [weak self] in self?.openSettings(tab: .general) }
         notifier.showSessions = { [weak self] in self?.statusItemController?.showPopover() }
+        notifier.openStatistics = { [weak self] in self?.showStatistics() }
         statusItemController?.openStatistics = { [weak self] in self?.showStatistics() }
 
         let monitor = monitor
@@ -121,6 +126,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         updateNotificationTask?.cancel()
         sessionNotificationTask?.cancel()
         tokenUsageTask?.cancel()
+        tokenAlertTask?.cancel()
+        weeklyDigestTask?.cancel()
         anthropicStatusTask?.cancel()
         anthropicStatus.stop()
         hotKeyTask?.cancel()
@@ -205,6 +212,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 } else {
                     sessions.start()
                 }
+            }
+        }
+    }
+
+    /// After each scan of the transcripts: the running sessions' contexts and
+    /// today's cost go to the notifier, for "Kontext fast voll" and the budget.
+    private func observeTokenUsageForNotifications() {
+        let tokenUsage = tokenUsage
+        let sessions = sessions
+        let notifier = notifier
+        tokenAlertTask = Task {
+            for await scan in Observations({ tokenUsage.lastScan }) {
+                guard scan != nil else { continue }
+                let running = sessions.sessions
+                let usage = SessionUsage.bySession(tokenUsage.records, sessionIDs: Set(running.compactMap(\.sessionID)))
+                notifier.contextChanged(sessions: running, usage: usage)
+                notifier.dailyCostChanged(tokenUsage.totals(since: Calendar.current.startOfDay(for: .now)).cost)
+            }
+        }
+    }
+
+    /// A new weekly reset time means a week ended: its summary goes to the
+    /// notifier, which sends it if the person wants it.
+    private func observeWeeklyReset() {
+        let monitor = monitor
+        let notifier = notifier
+        let tokenUsage = tokenUsage
+        weeklyDigestTask = Task {
+            for await reset in Observations({ monitor.snapshot?.weekly?.resetsAt }) {
+                guard let end = WeeklyDigest.endedWeek(newReset: reset, defaults: .standard) else { continue }
+                notifier.announceWeeklyDigest(
+                    WeeklyDigest.summary(end: end, samples: monitor.history?.samples ?? [], records: tokenUsage.records)
+                )
             }
         }
     }

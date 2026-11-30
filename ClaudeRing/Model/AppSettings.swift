@@ -214,6 +214,18 @@ final class AppSettings {
     var monthlyPlanPrice: Double? {
         didSet { defaults.set(monthlyPlanPrice, forKey: Key.monthlyPlanPrice) }
     }
+    /// A Claude Code session's context window is nearly full.
+    var notifiesWhenContextFull: Bool {
+        didSet { defaults.set(notifiesWhenContextFull, forKey: Key.notifiesWhenContextFull) }
+    }
+    /// US dollars at API list prices per day; nil sends nothing.
+    var dailyBudget: Double? {
+        didSet { defaults.set(dailyBudget, forKey: Key.dailyBudget) }
+    }
+    /// A look back at the week after the weekly limit started over.
+    var notifiesWeeklyDigest: Bool {
+        didSet { defaults.set(notifiesWeeklyDigest, forKey: Key.notifiesWeeklyDigest) }
+    }
 
     @ObservationIgnored private let defaults: UserDefaults
 
@@ -253,6 +265,9 @@ final class AppSettings {
         lastLaunchedVersion = defaults.string(forKey: Key.lastLaunchedVersion)
         monthlyPlanPrice = defaults.object(forKey: Key.monthlyPlanPrice) == nil
             ? nil : defaults.double(forKey: Key.monthlyPlanPrice)
+        notifiesWhenContextFull = defaults.bool(forKey: Key.notifiesWhenContextFull, default: true)
+        dailyBudget = defaults.object(forKey: Key.dailyBudget) == nil ? nil : defaults.double(forKey: Key.dailyBudget)
+        notifiesWeeklyDigest = defaults.bool(forKey: Key.notifiesWeeklyDigest, default: false)
     }
 
     private enum Key {
@@ -281,6 +296,9 @@ final class AppSettings {
         static let lastLaunchedVersion = "lastLaunchedVersion"
         static let dismissedStatusDotTip = "dismissedStatusDotTip"
         static let monthlyPlanPrice = "monthlyPlanPrice"
+        static let notifiesWhenContextFull = "notifiesWhenContextFull"
+        static let dailyBudget = "dailyBudget"
+        static let notifiesWeeklyDigest = "notifiesWeeklyDigest"
         static let notifiesWhenDone = "notifiesWhenDone"
         static let doneAlertMinimum = "doneAlertMinimum"
         static let checksAnthropicStatus = "checksAnthropicStatus"

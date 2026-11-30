@@ -4000,6 +4000,146 @@
           }
         }
       }
+    },
+    "Kontext fast voll" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Context nearly full"
+          }
+        }
+      }
+    },
+    "„%@“ hat %lld %% des Kontexts belegt; Claude Code komprimiert die Unterhaltung bald." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” has used %lld%% of its context; Claude Code will compact the conversation soon."
+          }
+        }
+      }
+    },
+    "Heute schon %@ zu API-Preisen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Already %@ at API prices today"
+          }
+        }
+      }
+    },
+    "Mehr als dein Tagesbudget von %@. Gezählt wird Claude Code auf diesem Mac." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More than your daily budget of %@. Counted for Claude Code on this Mac."
+          }
+        }
+      }
+    },
+    "%@ zu API-Preisen, %@ Tokens" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ at API prices, %@ tokens"
+          }
+        }
+      }
+    },
+    "Wochenlimit höchstens zu %lld %% genutzt" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weekly limit at most %lld%% used"
+          }
+        }
+      }
+    },
+    "Deine Woche mit Claude Code" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your week with Claude Code"
+          }
+        }
+      }
+    },
+    "Melden, wenn der Kontext einer Sitzung fast voll ist" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notify when a session’s context is nearly full"
+          }
+        }
+      }
+    },
+    "Kommt einmal, wenn eine Sitzung 90 % ihres Kontextfensters belegt, bevor Claude Code die Unterhaltung von selbst komprimiert. Braucht den Token-Verbrauch unter Einstellungen ▸ Popover." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comes once when a session fills 90% of its context window, before Claude Code compacts the conversation on its own. Needs token usage under Settings ▸ Popover."
+          }
+        }
+      }
+    },
+    "Tagesbudget überwachen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watch a daily budget"
+          }
+        }
+      }
+    },
+    "Höchstens pro Tag" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At most per day"
+          }
+        }
+      }
+    },
+    "Wochenrückblick nach dem Reset" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weekly summary after the reset"
+          }
+        }
+      }
+    },
+    "Beträge zu API-Listenpreisen, nur Claude Code auf diesem Mac. Das Tagesbudget meldet sich höchstens einmal am Tag. Der Rückblick kommt nach dem Reset des Wochenlimits, mit seinem Höchststand, den Tokens und den Kosten der Woche." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amounts at API list prices, Claude Code on this Mac only. The daily budget notifies at most once a day. The summary comes after the weekly limit resets, with its peak, the week’s tokens and cost."
+          }
+        }
+      }
+    },
+    "Letzte Stunde %@ · API-Listenpreise, nur Claude Code auf diesem Mac" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last hour %@ · API list prices, Claude Code on this Mac only"
+          }
+        }
+      }
     }
   },
   "version" : "1.3"

@@ -8,6 +8,21 @@ struct NotificationSettingsView: View {
     private static let warningOptions = [50, 60, 70, 75, 80, 85, 90]
     fileprivate static let criticalOptions = [80, 85, 90, 95, 98]
 
+    /// The budget is on while it has a value; switching it on starts at 100 dollars.
+    private var budgetEnabled: Binding<Bool> {
+        Binding(
+            get: { settings.dailyBudget != nil },
+            set: { settings.dailyBudget = $0 ? (settings.dailyBudget ?? 100) : nil }
+        )
+    }
+
+    private var budget: Binding<Double> {
+        Binding(
+            get: { settings.dailyBudget ?? 100 },
+            set: { settings.dailyBudget = max(1, $0) }
+        )
+    }
+
     var body: some View {
         Form {
             Section {
@@ -92,6 +107,37 @@ struct NotificationSettingsView: View {
                 .disabled(!settings.notifiesWhenDone)
             } footer: {
                 Text("Kommt, wenn eine Sitzung im Terminal fertig ist, nachdem sie mindestens so lange gearbeitet hat, mit Projektordner und Dauer. Nach einem Abbruch mit Esc kommt keine. Ein Klick holt das Terminal nach vorn.")
+                    .foregroundStyle(.secondary)
+            }
+            .disabled(!settings.notificationsEnabled)
+
+            Section {
+                Toggle("Melden, wenn der Kontext einer Sitzung fast voll ist", isOn: $settings.notifiesWhenContextFull)
+            } footer: {
+                Text("Kommt einmal, wenn eine Sitzung 90 % ihres Kontextfensters belegt, bevor Claude Code die Unterhaltung von selbst komprimiert. Braucht den Token-Verbrauch unter Einstellungen ▸ Popover.")
+                    .foregroundStyle(.secondary)
+            }
+            .disabled(!settings.notificationsEnabled)
+
+            Section {
+                Toggle("Tagesbudget überwachen", isOn: budgetEnabled)
+                if settings.dailyBudget != nil {
+                    HStack(spacing: 8) {
+                        Text("Höchstens pro Tag")
+                        Spacer(minLength: 12)
+                        TextField("Höchstens pro Tag", value: budget, format: .number.precision(.fractionLength(0...2)))
+                            .labelsHidden()
+                            .multilineTextAlignment(.trailing)
+                            .frame(width: 90)
+                        Text("US-Dollar")
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                Toggle("Wochenrückblick nach dem Reset", isOn: $settings.notifiesWeeklyDigest)
+            } header: {
+                Text("Kosten")
+            } footer: {
+                Text("Beträge zu API-Listenpreisen, nur Claude Code auf diesem Mac. Das Tagesbudget meldet sich höchstens einmal am Tag. Der Rückblick kommt nach dem Reset des Wochenlimits, mit seinem Höchststand, den Tokens und den Kosten der Woche.")
                     .foregroundStyle(.secondary)
             }
             .disabled(!settings.notificationsEnabled)
