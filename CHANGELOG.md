@@ -7,6 +7,19 @@ einem Update in einem Fenster; sie versteht `###`-Gruppen, `-`-Punkte und Markdo
 Die Überschrift enthält nur die Version (`## 1.2.5`), ohne Datum oder Zusatz; sonst bricht der
 Release-Job ab.
 
+## 1.3.1
+
+### Neu
+
+- Menüleiste: „Kosten der Sitzung“ zeigt, was Claude Code seit Beginn der laufenden 5-Stunden-Sitzung zu
+  API-Listenpreisen gekostet hätte; „Reset der Woche in“ zählt bis zum Reset des Wochenlimits herunter
+  (unter einem Tag als 5:03, sonst etwa „3d 4h“).
+- Statistik: Die Karte „Was wäre, wenn …“ zeigt, was dieselben Tokens mit Fable 5.2, Opus 5.5, Sonnet 5.5
+  oder Haiku 5.5 gekostet hätten, mit der Differenz zum tatsächlichen Betrag.
+- Statistik: Im Verlauf der Limits setzt eine gestrichelte Linie Sitzung und Woche als Vorhersage fort.
+- Statistik: „Monate als CSV exportieren …“ sichert Kosten und Tokens jedes Monats.
+- Der Tooltip der Zeile „Heute“ im Token-Verbrauch nennt die drei teuersten Projekte des Tages.
+
 ## 1.3.0
 
 ### Popover

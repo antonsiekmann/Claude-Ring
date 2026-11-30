@@ -141,7 +141,7 @@ in the menu bar only appears when you can do something, or when the data is olde
 The “Token usage” card shows how many tokens Claude Code used on this Mac and what they would have
 cost on the API: for the current session (the same 5-hour window as the ring), today, the current week
 (up to the weekly reset), the calendar month so far and the last 30 days; the month's tooltip compares
-it with the subscription. A row's tooltip lists input, output, cache writes and
+it with the subscription, today's names the day's three most expensive projects. A row's tooltip lists input, output, cache writes and
 cache reads, and the cost per model. Below it stands the pace: what the last hour cost. With a daily
 budget (Notifications ▸ Cost), a bar shows how much of it today used, orange from 80% and red from 100%.
 
@@ -175,7 +175,10 @@ read, such as right after it started, it shows without these values.
 - **In the menu bar:** “Cost today” under Settings ▸ Menu Bar ▸ Value shows today's amount (since
   midnight) next to the ring, in whole dollars, with cents below $10. It follows the scan every two
   minutes and starts over at $0 at midnight; while the transcripts are read for the first time, it
-  shows “…”.
+  shows “…”. “Cost this session” likewise shows the amount since the current 5-hour session began, over
+  the same span as the popover's “Session” row; without a running session it shows the share. “Week
+  resets in” counts down to the weekly limit's reset, as `5:03` under a day, else compactly in days
+  and hours (`3d 4h`).
 
 ### History and forecast
 
@@ -200,7 +203,9 @@ account switch the history starts over.
   when that is before the reset.
 - **Chart:** the history also shows as a chart, the session over the last 24 hours and the week over
   the last 7 days, with resets as dashed lines. Times without readings (Mac asleep, app not running)
-  are bridged by a straight line; only a reset breaks it. It is part of the statistics window.
+  are bridged by a straight line; only a reset breaks it. With a forecast, a sloping dashed line
+  continues the session and the week: to 100% at the expected time, or to the reset at the value
+  expected then. It is part of the statistics window.
 
 ### Statistics
 
@@ -219,10 +224,15 @@ as the “Token usage” card, and it can be resized.
 - **Months:** cost and tokens of the last up to 12 months. For this, Claude Ring keeps each day's totals
   in `~/Library/Application Support/ClaudeRing/daily-costs.json`, whether or not Claude Code has
   deleted its transcripts since. A day keeps its highest value; the current month says “so far”, one
-  known only in part “incomplete”.
+  known only in part “incomplete”. “Export Months as CSV…” saves all recorded months with cost,
+  tokens and whether the month is over and fully recorded.
 - **Projects and models:** cost, tokens and share, the most expensive first. A project is named after
   the folder Claude Code was started in (the shortest working folder in its transcripts); the tooltip
   shows the path and the tokens by kind.
+- **What if…:** what the same tokens would have cost if every answer had used Fable 5.2, Opus 5.5,
+  Sonnet 5.5 or Haiku 5.5, with the difference to the actual amount, such as “−$463.22”. It uses each
+  model's list prices, without the surcharges for fast mode and US-only inference. It compares prices,
+  not results: another model would have answered differently.
 - **Prompt cache:** the share of prompt tokens read from the cache and what that saved: the cache reads
   at the model's normal input price minus their cache price. Below, what writing to the cache cost
   extra, and the balance of both.

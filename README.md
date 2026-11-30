@@ -126,7 +126,7 @@ Willkommensfenster benutzt hat, bekommt es nach dem Update nicht zu sehen.
 | Tab | Inhalt |
 |---|---|
 | Allgemein | Bei der Anmeldung öffnen, Willkommensfenster, Tastenkürzel zum Öffnen (aus, ⌃⌥⌘C, ⌃⌥⌘U oder ⌃⌥⌘ Leertaste), Abrufintervall (1 bis 10 Min., Standard 5 Min.), Updates, vollständig entfernen |
-| Menüleiste | Stil (Ring und Zahl, zwei Balken, nur Zahlen), Limit, Wert (übrig, genutzt, Kosten heute, Reset in), Farben, Statuspunkt, Live-Vorschau |
+| Menüleiste | Stil (Ring und Zahl, zwei Balken, nur Zahlen), Limit, Wert (übrig, genutzt, Kosten heute, Kosten der Sitzung, Reset in, Reset der Woche in), Farben, Statuspunkt, Live-Vorschau |
 | Popover | Abschnitte ein- und ausblenden |
 | Mitteilungen | Warn- und kritische Schwelle (färben auch Ring und Balken), Wochenlimit, Meldung nach Sitzungs-Reset, Vorwarnung vor dem Sitzungs- und dem Wochenlimit, wartendes Claude Code, fertiges Claude Code (ab 30 Sek. bis 5 Min. Arbeit), Kontext fast voll, Tagesbudget, Wochenrückblick, Claude-Status (Hinweis im Popover, Mitteilung bei neuer Störung), neue Version |
 | Claude Code | Statusanzeige einrichten oder entfernen, Token-Status (Einrichten geht auch direkt im Tab Menüleiste und im Popover) |
@@ -161,7 +161,8 @@ noch als Rückfall.
 Die Karte „Token-Verbrauch“ zeigt, wie viele Tokens Claude Code auf diesem Mac verbraucht hat und was
 sie über die API gekostet hätten: für die laufende Sitzung (dasselbe 5-Stunden-Fenster wie der Ring),
 heute, die laufende Woche (bis zum Wochen-Reset), den laufenden Kalendermonat und die letzten 30 Tage;
-der Tooltip des Monats vergleicht ihn mit dem Abo. Der Tooltip einer Zeile
+der Tooltip des Monats vergleicht ihn mit dem Abo, der von „Heute“ nennt die drei teuersten Projekte
+des Tages. Der Tooltip einer Zeile
 nennt Eingabe, Ausgabe, Cache-Schreiben und Cache-Lesen sowie die Kosten pro Modell. Darunter steht
 das Tempo: was die letzte Stunde gekostet hat. Mit einem Tagesbudget (Mitteilungen ▸ Kosten) zeigt ein
 Balken, wie viel davon heute verbraucht ist, ab 80 % orange und ab 100 % rot.
@@ -197,7 +198,10 @@ ohne diese Angaben da.
 - **In der Menüleiste:** „Kosten heute“ unter Einstellungen ▸ Menüleiste ▸ Wert zeigt den Betrag von
   heute (ab Mitternacht) neben dem Ring, kompakt in ganzen Dollar, unter 10 $ mit Cent. Er folgt dem
   Einlesen alle zwei Minuten und beginnt um Mitternacht bei 0 $; solange die Protokolle zum ersten
-  Mal gelesen werden, steht dort „…“.
+  Mal gelesen werden, steht dort „…“. „Kosten der Sitzung“ zeigt ebenso den Betrag seit Beginn der
+  laufenden 5-Stunden-Sitzung, über dieselbe Spanne wie die Zeile „Sitzung“ im Popover; ohne laufende
+  Sitzung steht dort der Anteil. „Reset der Woche in“ zählt bis zum Reset des Wochenlimits herunter,
+  unter einem Tag als `5:03`, sonst kompakt in Tagen und Stunden (`3d 4h`).
 
 ### Verlauf und Vorhersage
 
@@ -222,8 +226,9 @@ Anfragen kostet das nicht. Nach einem Kontowechsel beginnt der Verlauf neu.
   vorher, einmal pro Woche und ebenfalls nur, wenn das vor dem Reset liegt.
 - **Diagramm:** Der Verlauf erscheint auch als Diagramm, die Sitzung der letzten 24 Stunden und die
   Woche der letzten 7 Tage, Resets als gestrichelte Linien. Zeiten ohne Abruf (Mac im Ruhezustand,
-  App beendet) überbrückt das Diagramm mit einer geraden Linie; nur ein Reset unterbricht sie. Es steht
-  im Statistikfenster.
+  App beendet) überbrückt das Diagramm mit einer geraden Linie; nur ein Reset unterbricht sie. Gibt es
+  eine Vorhersage, setzt eine schräge gestrichelte Linie Sitzung und Woche fort: bis 100 % zum
+  erwarteten Zeitpunkt oder bis zum Reset mit dem dann erwarteten Stand. Es steht im Statistikfenster.
 
 ### Statistik
 
@@ -241,10 +246,16 @@ Protokollen, Preisen und Grenzen wie die Karte „Token-Verbrauch“ und lässt 
 - **Monate:** Kosten und Tokens der letzten bis zu 12 Monate. Dafür sammelt Claude Ring die Summen
   jedes Tages dauerhaft in `~/Library/Application Support/ClaudeRing/daily-costs.json`, unabhängig
   davon, dass Claude Code seine Protokolle nach einiger Zeit löscht. Ein Tag behält seinen höchsten
-  Wert; der laufende Monat heißt „bisher“, ein erst teilweise erfasster „unvollständig“.
+  Wert; der laufende Monat heißt „bisher“, ein erst teilweise erfasster „unvollständig“. „Monate als
+  CSV exportieren …“ sichert alle erfassten Monate mit Kosten, Tokens und ob der Monat abgeschlossen
+  und vollständig erfasst ist.
 - **Projekte und Modelle:** Kosten, Tokens und Anteil, die teuersten zuerst. Ein Projekt heißt nach dem
   Ordner, in dem Claude Code gestartet wurde (der kürzeste Arbeitsordner in seinen Protokollen); der
   Tooltip nennt den Pfad und die Tokens nach Art.
+- **Was wäre, wenn …:** was dieselben Tokens gekostet hätten, wenn jede Antwort Fable 5.2, Opus 5.5,
+  Sonnet 5.5 oder Haiku 5.5 genutzt hätte, mit der Differenz zum tatsächlichen Betrag, etwa
+  „−463,22 $“. Gerechnet wird zu den Listenpreisen des Modells, ohne die Aufpreise für Fast-Modus und
+  US-Inferenz. Die Karte vergleicht Preise, keine Ergebnisse: Ein anderes Modell hätte anders geantwortet.
 - **Prompt-Cache:** welcher Anteil der Prompt-Tokens aus dem Cache kam und was das gespart hat, also
   die gelesenen Tokens zum normalen Eingabepreis des Modells abzüglich ihres Cache-Preises. Darunter
   steht, was das Schreiben in den Cache mehr gekostet hat, und die Bilanz aus beidem.
