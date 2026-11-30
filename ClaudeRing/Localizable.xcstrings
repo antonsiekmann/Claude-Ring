@@ -3161,6 +3161,86 @@
         }
       }
     },
+    "Was wäre, wenn …" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What if…"
+          }
+        }
+      }
+    },
+    "Tatsächlich" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actual"
+          }
+        }
+      }
+    },
+    "Mit den Modellen, die Claude Code tatsächlich genutzt hat" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "With the models Claude Code actually used"
+          }
+        }
+      }
+    },
+    "Was dieselben Tokens zu API-Listenpreisen gekostet hätten, wenn jede Antwort das jeweilige Modell genutzt hätte, ohne die Aufpreise für Fast-Modus und US-Inferenz. Mit einem anderen Modell wären die Antworten natürlich andere gewesen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What the same tokens would have cost at API list prices if every answer had used that model, without the surcharges for fast mode and US-only inference. With another model, the answers would of course have been different."
+          }
+        }
+      }
+    },
+    "Genauso viel wie tatsächlich" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The same as the actual cost"
+          }
+        }
+      }
+    },
+    "%@ weniger als tatsächlich" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ less than the actual cost"
+          }
+        }
+      }
+    },
+    "%@ mehr als tatsächlich" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ more than the actual cost"
+          }
+        }
+      }
+    },
+    "%@-mal so viel wie tatsächlich" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ times the actual cost"
+          }
+        }
+      }
+    },
     "geschätzt" : {
       "localizations" : {
         "en" : {

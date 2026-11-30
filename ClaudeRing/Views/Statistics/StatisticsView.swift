@@ -99,6 +99,10 @@ struct StatisticsContent: View {
                     showsColors: true
                 )
 
+                if statistics.counts.total > 0 {
+                    WhatIfSection(comparison: ModelComparison(records: tokenUsage.records, statistics: statistics))
+                }
+
                 if statistics.sessionCount > 0 {
                     SessionsSection(statistics: statistics)
                 }
