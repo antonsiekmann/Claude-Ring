@@ -91,7 +91,8 @@ Willkommensfenster benutzt hat, bekommt es nach dem Update nicht zu sehen.
   `claude --bg`), tragen den Hinweis „Hintergrund“. Neben jeder Sitzung steht, was sie bisher zu
   API-Preisen gekostet hätte und wie voll ihr Kontext ist, ab 80 % in Orange. Ein Klick auf eine
   Sitzung holt ihr Terminal oder ihren Editor nach vorn. Im Popover aktualisiert ⌘R, ⌘, öffnet die
-  Einstellungen und Esc schließt es; die Tooltips der Knöpfe nennen die Kürzel.
+  Einstellungen und Esc schließt es; die Tooltips der Knöpfe nennen die Kürzel. Der erste Knopf der
+  Fußleiste öffnet die Statistik.
 - **Vorhersage:** Unter dem Sitzungsring steht, wann das Limit beim bisherigen Tempo voraussichtlich
   erreicht ist („Limit voraussichtlich um 16:40“) oder dass es bis zum Reset reicht; die Wochenkarte
   zeigt dasselbe für die Woche („Aufgebraucht voraussichtlich Mi., 14:00“). Auf Wunsch kommt etwa
@@ -240,7 +241,8 @@ Protokollen, Preisen und Grenzen wie die Karte „Token-Verbrauch“ und lässt 
 - **Wann Claude Code arbeitet:** eine Heatmap der Kosten nach Wochentag und Stunde in Ortszeit; je
   kräftiger die Zelle, desto mehr.
 - **Verlauf der Limits:** das Diagramm aus dem Abschnitt „Verlauf und Vorhersage“ und darunter, wie oft
-  das Sitzungslimit in den letzten 7 Tagen aufgebraucht war.
+  das Sitzungslimit in den letzten 7 Tagen aufgebraucht war. „Verlauf als CSV exportieren …“ sichert
+  jeden Abruf mit Sitzung, Woche und ihren Resets, in Ortszeit nach ISO 8601.
 - **Zusammenfassung kopieren:** legt die wichtigsten Zahlen als Text in die Zwischenablage: Kosten und
   Tokens der 30 Tage, das teuerste Projekt und Modell mit ihrem Anteil, was der Prompt-Cache gespart
   hat, und den Plan.
@@ -266,7 +268,8 @@ dem Namen des neuesten Vorfalls (auf Englisch, wie Anthropic ihn schreibt), sein
 so stört ein langer Vorfall bei einem anderen Produkt nicht dauerhaft. Ist die Seite nicht erreichbar,
 zeigt die App nichts an und meldet nichts; eine Antwort, die älter als 30 Minuten ist, verschwindet.
 Unter Mitteilungen ▸ Claude-Status gibt es auf Wunsch eine Mitteilung pro neuem Vorfall (nicht für die,
-die beim Start schon laufen); dort lässt sich die Abfrage auch ganz abschalten.
+die beim Start schon laufen) und eine, sobald ein Vorfall behoben oder eine Wartung beendet ist; sie
+ersetzt die frühere in der Mitteilungszentrale. Dort lässt sich die Abfrage auch ganz abschalten.
 
 ## Tastenkürzel und Kurzbefehle
 

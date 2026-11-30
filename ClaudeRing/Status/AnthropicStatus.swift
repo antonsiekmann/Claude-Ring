@@ -223,6 +223,9 @@ final class AnthropicStatusStore {
     /// Called for every incident that appeared since the check before, not
     /// for those already there at the first check after starting.
     @ObservationIgnored var onNewIncident: ((AnthropicStatus.Incident, AnthropicStatus) -> Void)?
+    /// Called for every incident that was going on at the check before and
+    /// is over now: resolved, or a maintenance that ended.
+    @ObservationIgnored var onResolvedIncident: ((AnthropicStatus.Incident) -> Void)?
     /// How often to check; nil leaves the checks to the tests. Internal for tests.
     @ObservationIgnored var pollInterval: Duration? = AppEnvironment.isRunningTests ? nil : .seconds(600)
 
@@ -238,6 +241,9 @@ final class AnthropicStatusStore {
     @ObservationIgnored private var lastSuccess: Date?
     /// Nil until the first answer after starting.
     @ObservationIgnored private var knownIncidents: Set<String>?
+    /// The incidents of the last answer, to notice those that ended. Failed
+    /// checks in between leave them as they were.
+    @ObservationIgnored private var ongoingIncidents: [AnthropicStatus.Incident] = []
     @ObservationIgnored private let logger = Logger(subsystem: "eu.siekmann.ClaudeRing", category: "status")
 
     /// Opening the popover checks again when the last check is older.
@@ -285,6 +291,7 @@ final class AnthropicStatusStore {
         lastAttempt = nil
         lastSuccess = nil
         knownIncidents = nil
+        ongoingIncidents = []
     }
 
     /// For the popover: checks again unless that happened within the last minute.
@@ -306,6 +313,7 @@ final class AnthropicStatusStore {
             guard generation == self.generation else { return }
             lastSuccess = now()
             announceNewIncidents(in: fetched)
+            announceResolvedIncidents(in: fetched)
             if status != fetched {
                 status = fetched
             }
@@ -326,6 +334,16 @@ final class AnthropicStatusStore {
         for incident in fetched.incidents.reversed() where !knownIncidents.contains(incident.id) {
             onNewIncident?(incident, fetched)
         }
+    }
+
+    /// The page lists only what is still going on, so what it left out
+    /// since the last answer is over.
+    private func announceResolvedIncidents(in fetched: AnthropicStatus) {
+        let current = Set(fetched.incidents.map(\.id))
+        for incident in ongoingIncidents where !current.contains(incident.id) {
+            onResolvedIncident?(incident)
+        }
+        ongoingIncidents = fetched.incidents
     }
 
     private func startPolling(after delay: Duration) {

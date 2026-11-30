@@ -19,6 +19,8 @@ struct UsagePopoverView: View {
     var anthropicStatus: AnthropicStatusStore?
     /// How tall the popover may get; nil leaves it at its content.
     var layout: PopoverLayout?
+    /// Opens the statistics window; nil leaves its button out.
+    var openStatistics: (() -> Void)?
 
     /// Cards inside derive their corner radius from this shape, so they stay
     /// concentric with the popover.
@@ -45,7 +47,8 @@ struct UsagePopoverView: View {
                 lastUpdated: monitor.lastUpdated,
                 isRefreshing: monitor.isRefreshing,
                 refresh: { monitor.refreshNow() },
-                openSettings: openSettings
+                openSettings: openSettings,
+                openStatistics: openStatistics
             )
         }
         .padding(Self.padding)
@@ -958,6 +961,7 @@ private struct PopoverFooter: View {
     let isRefreshing: Bool
     let refresh: () -> Void
     let openSettings: () -> Void
+    var openStatistics: (() -> Void)?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let usageURL = URL(string: "https://claude.ai/settings/usage")
@@ -972,6 +976,10 @@ private struct PopoverFooter: View {
             Spacer()
             // The popover is key while open, so these shortcuts reach it
             // before the main menu; Esc closes it on its own.
+            if let openStatistics {
+                Button("Statistik", systemImage: "chart.bar.xaxis", action: openStatistics)
+                    .help("Statistik der letzten 30 Tage")
+            }
             Button("Einstellungen", systemImage: "gearshape", action: openSettings)
                 .keyboardShortcut(",", modifiers: .command)
                 .help("Einstellungen (⌘,)")

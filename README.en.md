@@ -82,7 +82,7 @@ Applications. Open it again any time via **right-click ▸ Setup…** or **Setti
   Code sessions. Next to each session stands what it would have cost at API prices so far and how full
   its context is, in orange from 80%. Clicking a session brings its terminal or editor to the front.
   In the popover, ⌘R refreshes, ⌘, opens the settings and Esc closes it; the buttons' tooltips name the
-  shortcuts.
+  shortcuts. The first button in the footer opens the statistics.
 - **Forecast:** below the session ring, when the limit will likely be reached at the pace so far
   (“Limit expected at 4:40 PM”) or that it lasts until the reset; the weekly card does the same for the
   week (“Expected to run out Wed 2:00 PM”). Optionally, a notification comes about 30 minutes ahead.
@@ -217,7 +217,8 @@ as the “Token usage” card, and it can be resized.
 - **When Claude Code works:** a heat map of the cost by weekday and hour in local time; the stronger
   the cell, the more.
 - **Limits' history:** the chart from the section “History and forecast”, and below it how often the
-  session limit was used up in the last 7 days.
+  session limit was used up in the last 7 days. “Export History as CSV…” saves every reading with the
+  session, the week and their resets, in local time as ISO 8601.
 - **Copy Summary:** puts the main numbers on the clipboard as text: the 30 days' cost and tokens, the
   top project and model with their share, what the prompt cache saved, and the plan.
 - **Export as CSV…:** one line per day and model with the date (ISO 8601), model, input, output, cache
@@ -241,8 +242,9 @@ degraded” with the newest incident's name (in English, as Anthropic writes it)
 Status Page”. “Hide” puts the note away until a new incident comes up or things get worse, so a long
 incident about another product doesn't stay in the way. When the page can't be reached, the app shows
 and sends nothing, and an answer older than 30 minutes goes away. Under Notifications ▸ Claude status
-you can get a notification per new incident (not for those already going on at launch) or turn the
-check off entirely.
+you can get a notification per new incident (not for those already going on at launch) and one once
+an incident is resolved or a maintenance has ended, which replaces the earlier one in the Notification
+Center; you can also turn the check off entirely there.
 
 ## Keyboard shortcut and Shortcuts
 

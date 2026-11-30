@@ -274,6 +274,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let anthropicStatus = anthropicStatus
         let notifier = notifier
         anthropicStatus.onNewIncident = { notifier.announceIncident($0, in: $1) }
+        anthropicStatus.onResolvedIncident = { notifier.announceResolved($0) }
         anthropicStatusTask = Task {
             for await isOn in Observations({ settings.checksAnthropicStatus }) {
                 if isOn {

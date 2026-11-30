@@ -55,6 +55,10 @@ Release-Job ab.
 - Tempo-Marke: Ein Strich an Ring und Wochenbalken zeigt, wie viel bei gleichmäßigem Verbrauch noch
   übrig wäre (abschaltbar unter Einstellungen ▸ Popover).
 - Neue Kurzbefehle „Statistik von Claude Ring öffnen“ und „Mitteilungen von Claude Ring pausieren“.
+- Die Fußleiste des Popovers hat einen Knopf für die Statistik.
+- Claude-Status: Wer Mitteilungen zu Störungen bekommt, erfährt auch, wann eine behoben oder eine
+  Wartung beendet ist.
+- Statistik: „Verlauf als CSV exportieren …“ sichert jeden Abruf der Limits mit ihren Resets.
 
 ### Geändert
 

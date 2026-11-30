@@ -103,7 +103,7 @@ struct ViewSnapshotTests {
             .init(date: .now.addingTimeInterval(-12 * 86_400), model: "claude-opus-5-5",
                   counts: .init(input: 5_000, output: 3_100_000, cacheWrite5m: 9_000_000, cacheWrite1h: 1_000_000, cacheRead: 410_000_000), cost: 199.80),
         ])
-        try Self.write(UsagePopoverView(monitor: monitor, settings: settings, sessions: sessions, updater: updater, openSettings: {}, tokenUsage: tokens), name: "popover-full")
+        try Self.write(UsagePopoverView(monitor: monitor, settings: settings, sessions: sessions, updater: updater, openSettings: {}, tokenUsage: tokens, openStatistics: {}), name: "popover-full")
         let smallScreen = PopoverLayout()
         smallScreen.maxHeight = 560
         try Self.write(UsagePopoverView(monitor: monitor, settings: settings, sessions: sessions, updater: updater, openSettings: {}, tokenUsage: tokens, layout: smallScreen), name: "popover-small-screen")

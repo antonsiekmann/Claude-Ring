@@ -155,7 +155,7 @@ struct NotificationSettingsView: View {
             } header: {
                 Text("Claude-Status")
             } footer: {
-                Text("Fragt alle 10 Minuten und beim Öffnen des Popovers die öffentliche Statusseite status.claude.com ab, ohne Daten über dich. Bei einer Störung zeigt das Popover einen Hinweis, die Mitteilung kommt einmal pro Störung.")
+                Text("Fragt alle 10 Minuten und beim Öffnen des Popovers die öffentliche Statusseite status.claude.com ab, ohne Daten über dich. Bei einer Störung zeigt das Popover einen Hinweis; die Mitteilung kommt einmal pro Störung und noch einmal, wenn sie behoben ist.")
                     .foregroundStyle(.secondary)
             }
 

@@ -292,3 +292,25 @@ struct PauseDurationTests {
         #expect(PauseDuration.resume.end(now: now, calendar: calendar) == nil)
     }
 }
+
+struct UsageHistoryCSVTests {
+    @Test func `Writes one line per reading with both limits`() {
+        let utc = TimeZone(identifier: "UTC")!
+        let start = Date(timeIntervalSince1970: 1_796_025_600) // 08:00 UTC
+        let samples = [
+            UsageSample(date: start.addingTimeInterval(600), session: .init(usedPercent: 12.5, resetsAt: start.addingTimeInterval(4 * 3_600)),
+                        weekly: nil),
+            UsageSample(date: start, session: .init(usedPercent: 10, resetsAt: start.addingTimeInterval(4 * 3_600)),
+                        weekly: .init(usedPercent: 64, resetsAt: start.addingTimeInterval(3 * 86_400))),
+        ]
+
+        let csv = UsageHistoryCSV.make(samples, timeZone: utc)
+
+        #expect(csv == """
+            time,session_used_percent,session_resets_at,weekly_used_percent,weekly_resets_at\r
+            2026-11-30T08:00:00Z,10,2026-11-30T12:00:00Z,64,2026-12-03T08:00:00Z\r
+            2026-11-30T08:10:00Z,12.5,2026-11-30T12:00:00Z,,\r
+
+            """)
+    }
+}

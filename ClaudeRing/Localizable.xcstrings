@@ -3361,16 +3361,6 @@
         }
       }
     },
-    "Fragt alle 10 Minuten und beim Öffnen des Popovers die öffentliche Statusseite status.claude.com ab, ohne Daten über dich. Bei einer Störung zeigt das Popover einen Hinweis, die Mitteilung kommt einmal pro Störung." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Checks the public status page status.claude.com every 10 minutes and when the popover opens, without sending anything about you. During an incident the popover shows a note; the notification comes once per incident."
-          }
-        }
-      }
-    },
     "Claude: größerer Ausfall" : {
       "localizations" : {
         "en" : {
@@ -4587,6 +4577,66 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Opens the statistics window with the cost, projects, models and sessions of the last 30 days."
+          }
+        }
+      }
+    },
+    "Fragt alle 10 Minuten und beim Öffnen des Popovers die öffentliche Statusseite status.claude.com ab, ohne Daten über dich. Bei einer Störung zeigt das Popover einen Hinweis; die Mitteilung kommt einmal pro Störung und noch einmal, wenn sie behoben ist." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checks the public status page status.claude.com every 10 minutes and when the popover opens, without sending anything about you. During an incident the popover shows a note; the notification comes once per incident and once more when it is resolved."
+          }
+        }
+      }
+    },
+    "Wartung bei Claude beendet" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude maintenance completed"
+          }
+        }
+      }
+    },
+    "Störung bei Claude behoben" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude incident resolved"
+          }
+        }
+      }
+    },
+    "Statistik der letzten 30 Tage" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Statistics of the last 30 days"
+          }
+        }
+      }
+    },
+    "Verlauf als CSV exportieren …" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export History as CSV…"
+          }
+        }
+      }
+    },
+    "Jeden Abruf mit Sitzung, Woche und ihren Resets als Tabelle sichern" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save every reading with session, week and their resets as a table"
           }
         }
       }

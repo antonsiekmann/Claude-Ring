@@ -291,6 +291,20 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
              threadIdentifier: "status")
     }
 
+    /// Announces that an incident is over. Same identifier as its
+    /// announcement, which this replaces in the Notification Center.
+    func announceResolved(_ incident: AnthropicStatus.Incident) {
+        guard settings.notificationsEnabled, settings.checksAnthropicStatus, settings.notifiesAboutIncidents else { return }
+        guard isAuthorized else {
+            recheckAuthorization { [weak self] in self?.announceResolved(incident) }
+            return
+        }
+        let isMaintenance = incident.phase == .maintenance || incident.phase == .verifying
+        post(id: Self.incidentPrefix + incident.id,
+             title: isMaintenance ? String(localized: "Wartung bei Claude beendet") : String(localized: "Störung bei Claude behoben"),
+             body: incident.name, threadIdentifier: "status")
+    }
+
     private func openStatusPage() {
         NSWorkspace.shared.open(AnthropicStatus.pageURL)
     }

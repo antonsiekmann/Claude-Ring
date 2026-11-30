@@ -100,7 +100,11 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
             tokenUsage: tokenUsage,
             launchAtLogin: launchAtLogin,
             anthropicStatus: anthropicStatus,
-            layout: popoverLayout
+            layout: popoverLayout,
+            openStatistics: { [weak self] in
+                self?.popover.performClose(nil)
+                self?.openStatistics()
+            }
         ))
         hostingController.sizingOptions = .preferredContentSize
         popover.contentViewController = hostingController

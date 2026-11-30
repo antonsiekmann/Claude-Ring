@@ -327,6 +327,41 @@ struct AnthropicStatusStoreTests {
         #expect(announced == ["b", "c"])
     }
 
+    @Test func `Announces incidents that are over`() async {
+        let both = AnthropicStatus(indicator: .major, incidents: [Self.incident("b"), Self.incident("a")])
+        let onlyB = AnthropicStatus(indicator: .minor, incidents: [Self.incident("b")])
+        let calm = AnthropicStatus(indicator: .operational, incidents: [])
+        let script = ScriptedStatus([both, onlyB, onlyB, calm])
+        let store = makeStore(script)
+        var resolved: [String] = []
+        store.onResolvedIncident = { resolved.append($0.id) }
+
+        store.start()
+        await store.refresh()
+        #expect(resolved.isEmpty)
+        await store.refresh()
+        #expect(resolved == ["a"])
+        await store.refresh()
+        #expect(resolved == ["a"])
+        await store.refresh()
+        #expect(resolved == ["a", "b"])
+    }
+
+    @Test func `Forgets what was going on when switched off`() async {
+        let script = ScriptedStatus([Self.disturbed, AnthropicStatus(indicator: .operational, incidents: [])])
+        let store = makeStore(script)
+        var resolved: [String] = []
+        store.onResolvedIncident = { resolved.append($0.id) }
+
+        store.start()
+        await store.refresh()
+        store.stop()
+        store.start()
+        await store.refresh()
+
+        #expect(resolved.isEmpty)
+    }
+
     @Test func `Checks on its own until stopped`() async throws {
         let script = ScriptedStatus([Self.disturbed])
         let store = makeStore(script)
@@ -394,5 +429,26 @@ struct IncidentNotificationTests {
         #expect(request.identifier == "incident-x1")
         #expect(request.content.title == "Claude: teilweiser Ausfall")
         #expect(request.content.body == "Elevated errors on Claude Code")
+    }
+
+    @Test func `Replaces the announcement once the incident is over`() async throws {
+        let settings = AppSettings(defaults: store.defaults)
+        settings.notificationsEnabled = true
+        settings.checksAnthropicStatus = true
+        let notifier = await makeNotifier(settings)
+        let incident = try #require(Self.status.incidents.first)
+        let maintenance = AnthropicStatus.Incident(id: "m1", name: "Scheduled maintenance", phase: .maintenance, impact: .maintenance,
+                                                   startedAt: nil)
+
+        notifier.announceResolved(incident)
+        #expect(delivered.requests.isEmpty)
+
+        settings.notifiesAboutIncidents = true
+        notifier.announceResolved(incident)
+        notifier.announceResolved(maintenance)
+
+        #expect(delivered.requests.map(\.identifier) == ["incident-x1", "incident-m1"])
+        #expect(delivered.requests.map(\.content.title) == ["Störung bei Claude behoben", "Wartung bei Claude beendet"])
+        #expect(delivered.requests.first?.content.body == "Elevated errors on Claude Code")
     }
 }

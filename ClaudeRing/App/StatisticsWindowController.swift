@@ -8,12 +8,15 @@ import UniformTypeIdentifiers
 @MainActor
 final class StatisticsWindowController: NSWindowController, NSWindowDelegate {
     private let tokenUsage: TokenUsageStore
+    /// For exporting the limits' history.
+    private let monitor: UsageMonitor
     private static let frameName = "Statistics"
     /// Coming to the front reads the transcripts again when the last scan is older.
     private static let staleAfter: TimeInterval = 60
 
     init(tokenUsage: TokenUsageStore, settings: AppSettings, monitor: UsageMonitor) {
         self.tokenUsage = tokenUsage
+        self.monitor = monitor
         let host = NSHostingController(rootView: StatisticsView(tokenUsage: tokenUsage, settings: settings, monitor: monitor))
         // People size the window, not the content.
         host.sizingOptions = []
@@ -35,7 +38,8 @@ final class StatisticsWindowController: NSWindowController, NSWindowDelegate {
         window.delegate = self
         host.rootView = StatisticsView(
             tokenUsage: tokenUsage, settings: settings, monitor: monitor,
-            exportCSV: { [weak self] in self?.exportCSV() }
+            exportCSV: { [weak self] in self?.exportCSV() },
+            exportHistoryCSV: { [weak self] in self?.exportHistoryCSV() }
         )
     }
 
@@ -71,13 +75,23 @@ final class StatisticsWindowController: NSWindowController, NSWindowDelegate {
 
     /// Saves the daily rows of the window's 30 days as CSV, where people choose.
     private func exportCSV() {
-        guard let window else { return }
         let calendar = Calendar.current
         let csv = TokenUsageCSV.make(TokenStatistics(records: tokenUsage.records, calendar: calendar).daily, calendar: calendar)
+        save(csv, name: TokenUsageCSV.fileName(for: .now, calendar: calendar))
+    }
+
+    /// Saves every reading of the limits' history as CSV.
+    private func exportHistoryCSV() {
+        guard let history = monitor.history else { return }
+        save(UsageHistoryCSV.make(history.samples), name: UsageHistoryCSV.fileName(for: .now, calendar: .current))
+    }
+
+    private func save(_ csv: String, name: String) {
+        guard let window else { return }
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.commaSeparatedText]
         panel.canCreateDirectories = true
-        panel.nameFieldStringValue = TokenUsageCSV.fileName(for: .now, calendar: calendar)
+        panel.nameFieldStringValue = name
         Task {
             guard await panel.beginSheetModal(for: window) == .OK, let url = panel.url else { return }
             do {

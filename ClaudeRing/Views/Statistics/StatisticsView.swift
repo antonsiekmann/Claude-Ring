@@ -9,12 +9,14 @@ struct StatisticsView: View {
     let settings: AppSettings
     let monitor: UsageMonitor
     var exportCSV: () -> Void = {}
+    var exportHistoryCSV: () -> Void = {}
 
     static let minimumSize = CGSize(width: 560, height: 420)
 
     var body: some View {
         ScrollView {
-            StatisticsContent(tokenUsage: tokenUsage, settings: settings, monitor: monitor, exportCSV: exportCSV)
+            StatisticsContent(tokenUsage: tokenUsage, settings: settings, monitor: monitor, exportCSV: exportCSV,
+                              exportHistoryCSV: exportHistoryCSV)
                 .padding(20)
                 // Lines of numbers get hard to follow across a wide screen.
                 .frame(maxWidth: 880)
@@ -31,6 +33,7 @@ struct StatisticsContent: View {
     let settings: AppSettings
     let monitor: UsageMonitor
     var exportCSV: () -> Void = {}
+    var exportHistoryCSV: () -> Void = {}
     /// A day whose details show as if the pointer rested on it, for snapshot tests.
     var selectedDay: Date?
     @Environment(\.calendar) private var calendar
@@ -111,6 +114,9 @@ struct StatisticsContent: View {
                         }
                         .font(.callout)
                     }
+                    Button("Verlauf als CSV exportieren …", action: exportHistoryCSV)
+                        .disabled(history.samples.isEmpty)
+                        .help("Jeden Abruf mit Sitzung, Woche und ihren Resets als Tabelle sichern")
                 }
             }
         }

@@ -28,3 +28,32 @@ extension UsageHistory {
         return hasReadings ? hits : nil
     }
 }
+
+/// The limits' history as CSV: one line per reading with the session and
+/// weekly values and their reset times, in local time with its offset.
+enum UsageHistoryCSV {
+    static let header = [
+        "time", "session_used_percent", "session_resets_at", "weekly_used_percent", "weekly_resets_at",
+    ]
+
+    static func make(_ samples: [UsageSample], timeZone: TimeZone = .current) -> String {
+        let time = Date.ISO8601FormatStyle(timeZone: timeZone)
+        var lines = [header.joined(separator: ",")]
+        for sample in samples.sorted(by: { $0.date < $1.date }) {
+            let fields = [
+                sample.date.formatted(time),
+                sample.session.map { TokenUsageCSV.decimal($0.usedPercent) } ?? "",
+                sample.session?.resetsAt?.formatted(time) ?? "",
+                sample.weekly.map { TokenUsageCSV.decimal($0.usedPercent) } ?? "",
+                sample.weekly?.resetsAt?.formatted(time) ?? "",
+            ]
+            lines.append(fields.joined(separator: ","))
+        }
+        return lines.map { $0 + "\r\n" }.joined()
+    }
+
+    /// `claude-limits-2026-11-30.csv`
+    static func fileName(for date: Date, calendar: Calendar) -> String {
+        "claude-limits-\(date.formatted(Date.ISO8601FormatStyle(timeZone: calendar.timeZone).year().month().day())).csv"
+    }
+}
