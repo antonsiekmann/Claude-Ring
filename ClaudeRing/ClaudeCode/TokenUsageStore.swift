@@ -23,7 +23,8 @@ actor TranscriptScanner {
     private var isScanning = false
 
     private let directory: URL
-    private static let chunkSize = 4 << 20
+    /// Grows only for a line longer than this.
+    private static let bufferSize = 1 << 20
     private static let needles = [Array(#""usage""#.utf8), Array(#""assistant""#.utf8)]
 
     init(directory: URL) {
@@ -83,8 +84,10 @@ actor TranscriptScanner {
 
     private static func transcriptFiles(in directory: URL, modifiedSince cutoff: Date) -> [(url: URL, size: UInt64, id: UInt64?)] {
         let keys: [URLResourceKey] = [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey, .fileIdentifierKey]
+        // The enumerator lists nothing for a symbolic link, such as a
+        // projects folder moved to another disk; resolved on every scan.
         guard let enumerator = FileManager.default.enumerator(
-            at: directory, includingPropertiesForKeys: keys, options: [.skipsPackageDescendants]
+            at: directory.resolvingSymlinksInPath(), includingPropertiesForKeys: keys, options: [.skipsPackageDescendants]
         ) else { return [] }
         var result: [(url: URL, size: UInt64, id: UInt64?)] = []
         for case let url as URL in enumerator where url.pathExtension == "jsonl" {
@@ -102,25 +105,44 @@ actor TranscriptScanner {
     /// last of them and the answers found. A line Claude Code is still
     /// writing waits for the next scan.
     private static func read(_ url: URL, from offset: UInt64) -> (URL, UInt64, [TranscriptLine.Usage]) {
-        guard let handle = try? FileHandle(forReadingFrom: url) else { return (url, offset, []) }
-        defer { try? handle.close() }
-        guard (try? handle.seek(toOffset: offset)) != nil else { return (url, offset, []) }
+        let descriptor = Darwin.open(url.path, O_RDONLY)
+        guard descriptor >= 0 else { return (url, offset, []) }
+        defer { Darwin.close(descriptor) }
+        guard Darwin.lseek(descriptor, off_t(offset), SEEK_SET) >= 0 else { return (url, offset, []) }
 
         let decoder = JSONDecoder()
         var usages: [TranscriptLine.Usage] = []
         var consumed = offset
-        var pending = Data()
-        while let chunk = try? handle.read(upToCount: chunkSize), !chunk.isEmpty {
-            pending.append(chunk)
-            let lineBytes = pending.withUnsafeBytes { buffer in
-                completeLines(in: buffer) { line in
+        // One buffer per file, reused for every read. A new chunk per read
+        // left a few hundred megabytes of freed but dirty memory with the
+        // app for minutes after the first scan.
+        var buffer = [UInt8](repeating: 0, count: bufferSize)
+        var filled = 0
+        while true {
+            if filled == buffer.count {
+                // A line longer than the buffer: make room for the rest of it.
+                buffer.append(contentsOf: repeatElement(0, count: buffer.count))
+            }
+            let count = buffer.withUnsafeMutableBytes { bytes in
+                Darwin.read(descriptor, bytes.baseAddress! + filled, bytes.count - filled)
+            }
+            guard count > 0 else { break }
+            filled += count
+            let lineBytes = buffer.withUnsafeBytes { bytes in
+                completeLines(in: UnsafeRawBufferPointer(rebasing: bytes[..<filled])) { line in
                     if let usage = TranscriptLine.usage(from: Data(line), decoder: decoder) {
                         usages.append(usage)
                     }
                 }
             }
+            guard lineBytes > 0 else { continue }
             consumed += UInt64(lineBytes)
-            pending.removeSubrange(pending.startIndex..<pending.startIndex + lineBytes)
+            // Keep the unfinished last line, at the front.
+            buffer.withUnsafeMutableBytes { bytes in
+                let base = bytes.baseAddress!
+                _ = memmove(base, base + lineBytes, filled - lineBytes)
+            }
+            filled -= lineBytes
         }
         return (url, consumed, usages)
     }

@@ -439,8 +439,26 @@ final class UsageMonitor {
         if let identity = fresh?.identity, let previous = profile?.identity, identity != previous {
             logger.info("Claude Code switched accounts")
             await credentials.invalidate()
+            forgetAccountData()
         }
         profile = fresh
+    }
+
+    /// The usage shown and the failures counted belong to the previous
+    /// account; none of it may appear under the new account's plan.
+    private func forgetAccountData() {
+        show(nil)
+        lastUpdated = nil
+        tokenExpiry = nil
+        isOutdated = false
+        nextAttempt = nil
+        consecutiveFailures = 0
+        retryAfter = nil
+        isRateLimited = false
+        backoffUntil = nil
+        signInIssue = nil
+        outdatedTask?.cancel()
+        outdatedTask = nil
     }
 
     // MARK: - Waiting for a login

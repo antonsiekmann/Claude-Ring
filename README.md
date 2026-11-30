@@ -145,9 +145,10 @@ Einrichten.** Die App
 3. trägt das Skript als Hook für einige Ereignisse ein. Reihenfolge und Format der Datei sowie alle
    anderen Hooks bleiben unverändert.
 
-Das Skript schreibt pro Sitzung eine kleine Datei nach `…/ClaudeRing/Sessions/`, mit nur
-Ereignis, Sitzungs-ID, Projektordner, Werkzeugname und Sitzungsart (Terminal oder Hintergrund), ohne
-Eingaben oder Inhalte. Es gibt nichts aus
+Das Skript schreibt pro Sitzung eine kleine Datei nach `…/ClaudeRing/Sessions/`, mit Ereignis,
+Sitzungs- und Prozess-ID, Start- und aktuellem Arbeitsordner, Werkzeugname, Art der Mitteilung,
+Start- oder Endgrund, dem Fehlercode abgebrochener Antworten und der Sitzungsart (Terminal oder
+Hintergrund), ohne Eingaben oder Inhalte. Es gibt nichts aus
 und endet immer erfolgreich, kann Claude Code also nicht stören. „Entfernen“ nimmt alles wieder
 heraus.
 

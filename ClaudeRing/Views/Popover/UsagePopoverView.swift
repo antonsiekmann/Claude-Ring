@@ -19,6 +19,12 @@ struct UsagePopoverView: View {
     static let containerRadius: CGFloat = 26
     static let padding: CGFloat = 14
 
+    /// The token card shows once the first scan found something, and while it runs.
+    private var showsTokenCard: Bool {
+        guard settings.showsTokenUsage, let tokenUsage else { return false }
+        return tokenUsage.lastScan == nil || !tokenUsage.records.isEmpty
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             PopoverHeader(planName: monitor.planName)
@@ -42,7 +48,7 @@ struct UsagePopoverView: View {
                 LoadingRow()
             }
 
-            if settings.showsTokenUsage, let tokenUsage, tokenUsage.lastScan == nil || !tokenUsage.records.isEmpty {
+            if showsTokenCard, let tokenUsage {
                 TokenUsageCard(
                     windows: tokenUsage.lastScan == nil ? nil : tokenUsage.windows(for: monitor.snapshot)
                 )
@@ -53,7 +59,10 @@ struct UsagePopoverView: View {
             }
 
             if settings.showsClaudeSessions && !sessions.sessions.isEmpty {
-                ClaudeSessionsCard(sessions: sessions.sessions)
+                ClaudeSessionsCard(
+                    sessions: sessions.sessions,
+                    rowLimit: showsTokenCard ? ClaudeSessionsCard.rowsBesideTokens : ClaudeSessionsCard.maxRows
+                )
             }
 
             if let problem = monitor.problem {
@@ -346,26 +355,29 @@ struct ClaudeSessionsCard: View {
     /// sessions would push its footer off a 13-inch screen. The store lists
     /// the sessions that need attention first, so idle ones are left out first.
     static let maxRows = 5
+    /// Fewer rows while the token card is shown, which takes about as much room.
+    static let rowsBesideTokens = 3
 
     let sessions: [ClaudeSession]
+    var rowLimit = maxRows
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Claude Code")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
-            ForEach(sessions.prefix(Self.maxRows)) { session in
+            ForEach(sessions.prefix(rowLimit)) { session in
                 SessionRow(
                     projectName: session.projectName, workingFolderName: session.workingFolderName,
                     isBackground: session.isBackground, activity: session.activity, since: session.since
                 )
             }
-            if sessions.count > Self.maxRows {
+            if sessions.count > rowLimit {
                 HStack(spacing: 8) {
                     // Lines the text up with the project names.
                     ActivityDot(activity: .idle)
                         .hidden()
-                    Text("und \(sessions.count - Self.maxRows) weitere")
+                    Text("und \(sessions.count - rowLimit) weitere")
                 }
                 .font(.caption)
                 .foregroundStyle(.secondary)

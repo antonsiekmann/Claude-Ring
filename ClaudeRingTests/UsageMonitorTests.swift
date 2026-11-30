@@ -265,7 +265,7 @@ struct UsageMonitorTests {
     }
 
     @Test func `Reads the token again after Claude Code switched accounts`() async {
-        StubUsageServer.reset([.status(200, body: StubUsageServer.usageBody)])
+        StubUsageServer.reset([.status(200, body: StubUsageServer.usageBody), .status(200, body: StubUsageServer.usageBody), .status(429)])
         let keychain = ScriptedKeychain([.success(credentialsJSON(token: "t", expiresAt: .now.addingTimeInterval(3_600)))])
         let profiles = ScriptedProfiles()
         profiles.set(.success(ClaudeAccountProfile(organizationType: "claude_max", accountID: "a", organizationID: "o1")))
@@ -280,6 +280,9 @@ struct UsageMonitorTests {
 
         #expect(await keychain.reads == 2)
         #expect(monitor.planName == "Pro")
+        // The old account's numbers don't stay on screen under the new plan.
+        #expect(monitor.snapshot == nil)
+        #expect(monitor.needsAttention)
     }
 
     @Test func `Keeps the plan while Claude Code's file can't be read`() async {

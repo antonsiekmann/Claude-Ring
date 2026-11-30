@@ -87,6 +87,10 @@ The plan name in the popover, such as “Ultra” or “Max 20x”, comes from t
 fetches on every start and keeps in `~/.claude.json` (`oauthAccount`, read only). The plan fields in
 the keychain date from sign-in and miss later upgrades, so they are only a fallback.
 
+Anthropic limits `/api/oauth/usage` strictly and sometimes answers HTTP 429 for a long time. Claude
+Ring then waits 5 to 30 minutes, honors `Retry-After` and shows the last data with a calm hint. A “!”
+in the menu bar only appears when you can do something, or when the data is older than 15 minutes.
+
 ### Token usage and API cost
 
 The “Token usage” card shows how many tokens Claude Code used on this Mac and what they would have
@@ -111,10 +115,6 @@ cache reads, and the cost per model.
   second for 750 MB), then every two minutes and when the popover opens only what was added. Turned
   off under Settings ▸ Popover, it reads nothing.
 
-Anthropic limits `/api/oauth/usage` strictly and sometimes answers HTTP 429 for a long time. Claude
-Ring then waits 5 to 30 minutes, honors `Retry-After` and shows the last data with a calm hint. A “!”
-in the menu bar only appears when you can do something, or when the data is older than 15 minutes.
-
 ## Claude Code status
 
 The status dot needs a small hook. Set it up in the welcome window, in **Settings ▸ Menu Bar** or in
@@ -126,8 +126,9 @@ The status dot needs a small hook. Set it up in the welcome window, in **Setting
 3. registers the script as a hook for a few events. All other settings and hooks, their order and the
    file's format stay exactly as they were.
 
-The script writes one small file per session to `…/ClaudeRing/Sessions/` with only the event, session
-ID, project folder, tool name and session kind, never any input or content. It prints nothing and
+The script writes one small file per session to `…/ClaudeRing/Sessions/` with the event, session and
+process ID, start and current folder, tool name, notification type, start or end reason, the error
+code of an aborted answer and the session kind, never any input or content. It prints nothing and
 always exits successfully, so it can't disturb Claude Code. “Remove” takes everything out again.
 
 ## Updates

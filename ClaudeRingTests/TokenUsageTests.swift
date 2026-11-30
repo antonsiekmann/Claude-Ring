@@ -248,6 +248,30 @@ struct TranscriptScannerTests {
         #expect(records.first?.date.timeIntervalSince(now) ?? -1 > -1)
     }
 
+    @Test func `Reads lines across and longer than the read buffer`() async throws {
+        // 3,000 answers span several 1 MB reads; one answer holds 2.5 MB of text.
+        var lines = (0..<3_000).map { answerLine(id: "msg_\($0)", date: now) }
+        let long = answerLine(id: "long", date: now).replacingOccurrences(
+            of: "some answer", with: String(repeating: "x", count: 2_500_000)
+        )
+        lines.insert(long, at: 1_500)
+        try write(lines, to: "p/s.jsonl")
+
+        let records = await TranscriptScanner(directory: folder.url).scan(since: now.addingTimeInterval(-3_600))
+
+        #expect(records.count == 3_001)
+    }
+
+    @Test func `Follows a projects folder that is a symbolic link`() async throws {
+        try write([answerLine(id: "msg_1", date: now)], to: "elsewhere/p/s.jsonl")
+        let link = folder.url.appending(path: "projects")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: folder.url.appending(path: "elsewhere"))
+
+        let records = await TranscriptScanner(directory: link).scan(since: now.addingTimeInterval(-3_600))
+
+        #expect(records.count == 1)
+    }
+
     @Test func `Finds nothing without transcripts`() async {
         let records = await TranscriptScanner(directory: folder.url.appending(path: "missing")).scan(since: .distantPast)
         #expect(records.isEmpty)

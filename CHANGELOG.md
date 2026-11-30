@@ -51,7 +51,8 @@ Release-Job ab.
   während die App nach einer Drosselung länger wartet.
 - Nach einer Abmeldung in Claude Code meldet die App „Keine Claude-Code-Anmeldung gefunden“ statt
   eines Lesefehlers, schickt das alte Token nicht mehr und erkennt die neue Anmeldung innerhalb von
-  30 Sekunden, auch wenn zwischendurch ein anderer Fehler auftrat.
+  gut einer Minute (mit „Jetzt aktualisieren“ sofort), auch wenn zwischendurch ein anderer Fehler
+  auftrat.
 - Wer eine Berechtigung in Claude Code gleich genehmigt, bekommt keine falsche Mitteilung „Claude Code
   wartet auf dich“ mehr, und der Statuspunkt bleibt nicht gelb, solange das genehmigte Werkzeug läuft.
   Gelb wird er erst, wenn Claude Code die Frage nach 6 Sekunden als unbeantwortet meldet.
@@ -67,8 +68,8 @@ Release-Job ab.
 - Ist `~/.claude/settings.json` ein Verweis auf eine fehlende Datei, etwa aus noch nicht
   synchronisierten Dotfiles, ersetzt das Einrichten ihn nicht mehr durch eine neue Datei, sondern nennt
   den Grund.
-- Nach einem Update von 1.2.3 oder älter zeigt das Fenster mit den Änderungen auch die übersprungenen
-  Versionen, nicht nur die neueste.
+- Nach einem Update von 1.2.3 oder älter zeigt das Fenster mit den Änderungen auch die von 1.2.4,
+  nicht nur die neueste Version.
 - Gibst du das Anmeldeobjekt in den Systemeinstellungen frei oder schaltest es dort ab, zeigen
   Willkommensfenster und Einstellungen das, sobald du zur App zurückkehrst.
 - Das App-Menü heißt „Claude Ring“ statt „ClaudeRing“, und auf englischen Systemen ist unter
