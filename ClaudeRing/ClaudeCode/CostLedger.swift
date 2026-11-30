@@ -148,6 +148,20 @@ final class CostLedger {
         days.keys.min().flatMap { Self.date(for: $0, calendar: calendar) }
     }
 
+    /// Forgets every day and deletes the file, nothing else in its folder:
+    /// the hook script lives there too. The next scan starts over with the
+    /// days Claude Code's transcripts still cover, in the time zone of then.
+    func removeAll() {
+        days = [:]
+        timeZone = nil
+        guard let fileURL, FileManager.default.fileExists(atPath: fileURL.path) else { return }
+        do {
+            try FileManager.default.removeItem(at: fileURL)
+        } catch {
+            logger.error("Could not delete the daily costs: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
     static func key(for date: Date, calendar: Calendar) -> String {
         let day = calendar.dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", day.year ?? 0, day.month ?? 0, day.day ?? 0)
