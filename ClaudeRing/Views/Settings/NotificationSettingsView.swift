@@ -84,10 +84,11 @@ struct NotificationSettingsView: View {
 
             Section {
                 Toggle("Melden, bevor das Sitzungslimit erreicht ist", isOn: $settings.notifiesBeforeSessionLimit)
+                Toggle("Melden, bevor das Wochenlimit erreicht ist", isOn: $settings.notifiesBeforeWeeklyLimit)
             } header: {
                 Text("Vorhersage")
             } footer: {
-                Text("Kommt etwa 30 Minuten vorher, wenn die Sitzung beim bisherigen Tempo vor dem Reset aufgebraucht ist, und höchstens einmal pro Sitzung. Die Vorhersage steht auch im Popover.")
+                Text("Kommt etwa 30 Minuten vorher, wenn die Sitzung beim bisherigen Tempo vor dem Reset aufgebraucht ist, und höchstens einmal pro Sitzung; fürs Wochenlimit bis zu einen Tag vorher und einmal pro Woche. Die Vorhersage steht auch im Popover.")
                     .foregroundStyle(.secondary)
             }
             .disabled(!settings.notificationsEnabled)

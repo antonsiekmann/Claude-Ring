@@ -2781,16 +2781,6 @@
         }
       }
     },
-    "Kommt etwa 30 Minuten vorher, wenn die Sitzung beim bisherigen Tempo vor dem Reset aufgebraucht ist, und höchstens einmal pro Sitzung. Die Vorhersage steht auch im Popover." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Arrives about 30 minutes ahead when, at the pace so far, the session runs out before its reset, and at most once per session. The popover shows the forecast too."
-          }
-        }
-      }
-    },
     "Limit voraussichtlich um %@" : {
       "localizations" : {
         "en" : {
@@ -4377,6 +4367,96 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Copied"
+          }
+        }
+      }
+    },
+    "Kommt etwa 30 Minuten vorher, wenn die Sitzung beim bisherigen Tempo vor dem Reset aufgebraucht ist, und höchstens einmal pro Sitzung; fürs Wochenlimit bis zu einen Tag vorher und einmal pro Woche. Die Vorhersage steht auch im Popover." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrives about 30 minutes ahead when, at the pace so far, the session runs out before its reset, and at most once per session; for the weekly limit up to a day ahead and once a week. The popover shows the forecast too."
+          }
+        }
+      }
+    },
+    "Melden, bevor das Wochenlimit erreicht ist" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notify before the weekly limit is reached"
+          }
+        }
+      }
+    },
+    "Wochenlimit voraussichtlich heute um %@ erreicht" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weekly limit expected to be reached today at %@"
+          }
+        }
+      }
+    },
+    "Wochenlimit voraussichtlich morgen um %@ erreicht" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weekly limit expected to be reached tomorrow at %@"
+          }
+        }
+      }
+    },
+    "Sitzungen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sessions"
+          }
+        }
+      }
+    },
+    "1 Sitzung in 30 Tagen, %@ insgesamt." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 session in 30 days, %@ in total."
+          }
+        }
+      }
+    },
+    "%lld Sitzungen in 30 Tagen, im Schnitt %@ pro Sitzung." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld sessions in 30 days, %@ per session on average."
+          }
+        }
+      }
+    },
+    "Subagenten verursachten %@ der Kosten." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subagents caused %@ of the cost."
+          }
+        }
+      }
+    },
+    "Die teuersten Sitzungen, Subagenten eingerechnet." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The most expensive sessions, subagents included."
           }
         }
       }

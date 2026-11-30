@@ -56,3 +56,48 @@ struct ForecastAlert {
         return date
     }
 }
+
+/// Tells ahead of time that the weekly limit will be reached before its
+/// reset at the pace so far: up to a day before, at most once per week. Being
+/// locked out for days hurts more than a session, so it comes much earlier.
+@MainActor
+struct WeeklyForecastAlert {
+    static let leadTime: TimeInterval = 24 * 3_600
+    static let notificationID = "weekly-forecast"
+    /// The reset time of the week last announced, also across launches.
+    private static let announcedKey = "weeklyForecastAlertWindow"
+
+    /// Where the forecast comes from; nil sends nothing.
+    var history: UsageHistory?
+
+    init(history: UsageHistory? = AppEnvironment.isRunningTests ? nil : .standard) {
+        self.history = history
+    }
+
+    /// The notification due for this snapshot, if any. Within the lead time
+    /// the expected time is today or tomorrow, and the title says which.
+    func alert(
+        for snapshot: UsageSnapshot, isEnabled: Bool, defaults: UserDefaults, now: Date, calendar: Calendar = .current
+    ) -> ForecastAlert.Alert? {
+        guard isEnabled, let weekly = snapshot.weekly, let resetsAt = weekly.resetsAt,
+              case .runsOut(let limitTime)? = history?.forecast(for: weekly, now: now),
+              limitTime.timeIntervalSince(now) <= Self.leadTime
+        else { return nil }
+        if let announced = defaults.object(forKey: Self.announcedKey) as? Date,
+           abs(announced.timeIntervalSince(resetsAt)) <= UsageSample.Reading.resetTolerance {
+            return nil
+        }
+        defaults.set(resetsAt, forKey: Self.announcedKey)
+
+        let time = limitTime.formatted(date: .omitted, time: .shortened)
+        let remaining = Int(weekly.remainingPercent.rounded())
+        let resetText = String(localized: "Reset \(resetsAt.formatted(.dateTime.weekday(.abbreviated).hour().minute()))")
+        return ForecastAlert.Alert(
+            id: Self.notificationID,
+            title: calendar.isDate(limitTime, inSameDayAs: now)
+                ? String(localized: "Wochenlimit voraussichtlich heute um \(time) erreicht")
+                : String(localized: "Wochenlimit voraussichtlich morgen um \(time) erreicht"),
+            body: String(localized: "Noch \(remaining) % übrig. \(resetText)")
+        )
+    }
+}

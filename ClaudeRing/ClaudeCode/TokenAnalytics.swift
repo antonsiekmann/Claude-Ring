@@ -30,8 +30,28 @@ struct TokenStatistics: Equatable, Sendable {
     /// Cost by weekday and hour of the day in local time, for the heat map:
     /// when Claude Code works. Only cells with answers.
     let hourly: [HourlyUsage]
+    /// The most expensive sessions, at most `sessionLimit`, most expensive first.
+    let topSessions: [SessionCost]
+    /// Sessions with answers in the period.
+    let sessionCount: Int
+    /// What subagents cost; their answers count for the session that started them.
+    let subagentCost: Double
+
+    static let sessionLimit = 5
 
     var isEmpty: Bool { daily.isEmpty }
+
+    struct SessionCost: Equatable, Sendable, Identifiable {
+        let id: String
+        let project: String
+        /// The first and the last answer in the period.
+        let start: Date
+        let end: Date
+        /// The display name of the model that cost the most.
+        let model: String
+        let tokens: Int
+        let cost: Double
+    }
 
     struct HourlyUsage: Equatable, Sendable, Identifiable {
         /// 1 is Sunday, as in `Calendar`.
@@ -61,6 +81,8 @@ struct TokenStatistics: Equatable, Sendable {
         var cache = CacheSavings()
         var total = Sum()
         var byHour: [Int: Double] = [:]
+        var bySession: [String: SessionSum] = [:]
+        var subagentCost = 0.0
 
         for record in records {
             guard let day = Self.dayIndex(of: record.date, in: days, end: end) else { continue }
@@ -85,6 +107,12 @@ struct TokenStatistics: Equatable, Sendable {
             let time = calendar.dateComponents([.weekday, .hour], from: record.date)
             if let weekday = time.weekday, let hour = time.hour {
                 byHour[weekday * 24 + hour, default: 0] += record.cost
+            }
+            if let session = record.sessionID {
+                bySession[session, default: SessionSum()].add(record)
+            }
+            if record.isSidechain {
+                subagentCost += record.cost
             }
         }
 
@@ -119,6 +147,19 @@ struct TokenStatistics: Equatable, Sendable {
         hourly = byHour
             .map { HourlyUsage(weekday: $0.key / 24, hour: $0.key % 24, cost: $0.value) }
             .sorted { $0.id < $1.id }
+        sessionCount = bySession.count
+        self.subagentCost = subagentCost
+        topSessions = bySession
+            .sorted { $0.value.cost != $1.value.cost ? $0.value.cost > $1.value.cost : $0.key < $1.key }
+            .prefix(Self.sessionLimit)
+            .map { id, sum in
+                let key = sum.projectKey ?? ""
+                let model = sum.costByModel.max { $0.value != $1.value ? $0.value < $1.value : $0.key > $1.key }?.key ?? ""
+                return SessionCost(
+                    id: id, project: Self.projectName(key: key, folder: shortestFolder[key]), start: sum.start, end: sum.end,
+                    model: APIPricing.displayName(for: model), tokens: sum.tokens, cost: sum.cost
+                )
+            }
     }
 
     /// A few lines to paste into a chat or a note.
@@ -182,6 +223,27 @@ struct TokenStatistics: Equatable, Sendable {
     private struct DayModel: Hashable {
         var day: Int
         var model: String
+    }
+
+    /// A session's answers in the period.
+    private struct SessionSum {
+        var cost = 0.0
+        var tokens = 0
+        var start = Date.distantFuture
+        var end = Date.distantPast
+        var projectKey: String?
+        var costByModel: [String: Double] = [:]
+
+        mutating func add(_ record: TokenUsageRecord) {
+            cost += record.cost
+            tokens += record.counts.total
+            start = min(start, record.date)
+            end = max(end, record.date)
+            if projectKey == nil {
+                projectKey = record.projectKey
+            }
+            costByModel[record.model, default: 0] += record.cost
+        }
     }
 
     private struct Sum {

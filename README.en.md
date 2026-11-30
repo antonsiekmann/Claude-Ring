@@ -91,7 +91,8 @@ Applications. Open it again any time via **right-click ▸ Setup…** or **Setti
 - **Shortcuts:** the actions “Get Claude Usage” and “Claude Code API Cost” are available in the
   Shortcuts app, in Spotlight and for Siri.
 - **Statistics (right-click ▸ Statistics…):** a window with Claude Code's last 30 days: cost per day by
-  model, projects and models with their share, what the prompt cache saved, when Claude Code works, the
+  model, projects and models with their share, the most expensive sessions, what the prompt cache
+  saved, when Claude Code works, the
   value compared with your subscription, a summary to copy, and a CSV export.
 - **Pause notifications (right-click):** for 1 hour, 4 hours or until 8 o'clock tomorrow. What comes
   up during the pause is dropped, not delivered later; the test notification still comes. The settings
@@ -177,7 +178,9 @@ account switch the history starts over.
 - **Notification:** under **Settings ▸ Notifications ▸ Forecast** (off by default), “Session limit
   expected at 4:40 PM” comes about 30 minutes before the expected time, at most once per session and
   only when that is before the reset. The app checks with every new value, so it may come up to one
-  refresh interval later.
+  refresh interval later. The weekly limit has a switch of its own there: “Weekly limit
+  expected to be reached tomorrow at 2:00 PM” comes up to a day ahead, once a week and likewise only
+  when that is before the reset.
 - **Chart:** the history also shows as a chart, the session over the last 24 hours and the week over
   the last 7 days, with resets as dashed lines. Gaps appear while the Mac sleeps or the app isn't
   running. It is part of the statistics window.
@@ -201,6 +204,9 @@ as the “Token usage” card, and it can be resized.
 - **Prompt cache:** the share of prompt tokens read from the cache and what that saved: the cache reads
   at the model's normal input price minus their cache price. Below, what writing to the cache cost
   extra, and the balance of both.
+- **Sessions:** how many there were in the 30 days, what one cost on average, the share of the cost
+  that fell on subagents, and the five most expensive with project, period, model, tokens and cost.
+  Subagents count for the session that started them.
 - **When Claude Code works:** a heat map of the cost by weekday and hour in local time; the stronger
   the cell, the more.
 - **Limits' history:** the chart from the section “History and forecast”, and below it how often the

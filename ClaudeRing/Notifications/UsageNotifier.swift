@@ -27,6 +27,8 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
     @ObservationIgnored private var pendingWaitingAlerts: [String: Task<Void, Never>] = [:]
     /// Warns ahead of the session limit; see `ForecastAlert`. Internal for tests.
     @ObservationIgnored var forecastAlert = ForecastAlert()
+    /// Warns ahead of the weekly limit; see `WeeklyForecastAlert`. Internal for tests.
+    @ObservationIgnored var weeklyForecastAlert = WeeklyForecastAlert()
     private static let stateKey = "thresholdStates"
     private static let announcedVersionKey = "announcedUpdateVersion"
     nonisolated private static let updateNotificationID = "update"
@@ -150,6 +152,9 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
         }
         saveStates(states)
         if let alert = forecastAlert.alert(for: snapshot, isEnabled: settings.notifiesBeforeSessionLimit, defaults: defaults, now: .now) {
+            post(id: alert.id, title: alert.title, body: alert.body)
+        }
+        if let alert = weeklyForecastAlert.alert(for: snapshot, isEnabled: settings.notifiesBeforeWeeklyLimit, defaults: defaults, now: .now) {
             post(id: alert.id, title: alert.title, body: alert.body)
         }
     }

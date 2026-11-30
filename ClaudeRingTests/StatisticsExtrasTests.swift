@@ -113,3 +113,142 @@ struct NotificationPauseTests {
         #expect(collected.requests.map(\.identifier) == ["test", WeeklyDigest.notificationID])
     }
 }
+
+struct SessionStatisticsTests {
+    private var calendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Berlin")!
+        return calendar
+    }
+
+    /// 30 Nov 2026, 09:00 in Berlin.
+    private let now = Date(timeIntervalSince1970: 1_796_025_600)
+
+    @Test func `Sums up the sessions with their subagents`() {
+        let records = [
+            TokenUsageRecord(date: now.addingTimeInterval(-7_200), model: "claude-opus-5-5", counts: .init(output: 1_000), cost: 6,
+                             sessionID: "a", projectKey: "-Users-me-app", cwd: "/Users/me/app"),
+            TokenUsageRecord(date: now.addingTimeInterval(-3_600), model: "claude-haiku-5-5", counts: .init(output: 500), cost: 2,
+                             sessionID: "a", projectKey: "-Users-me-app", cwd: "/Users/me/app", isSidechain: true),
+            TokenUsageRecord(date: now.addingTimeInterval(-1_800), model: "claude-sonnet-5-5", counts: .init(output: 100), cost: 4,
+                             sessionID: "b", projectKey: "-Users-me-web", cwd: "/Users/me/web"),
+            // Without a session it counts for the period only.
+            TokenUsageRecord(date: now.addingTimeInterval(-600), model: "claude-sonnet-5-5", counts: .init(output: 100), cost: 1),
+        ]
+
+        let statistics = TokenStatistics(records: records, now: now, calendar: calendar)
+
+        #expect(statistics.sessionCount == 2)
+        #expect(statistics.subagentCost == 2)
+        #expect(statistics.topSessions == [
+            .init(id: "a", project: "app", start: now.addingTimeInterval(-7_200), end: now.addingTimeInterval(-3_600),
+                  model: "Opus 5.5", tokens: 1_500, cost: 8),
+            .init(id: "b", project: "web", start: now.addingTimeInterval(-1_800), end: now.addingTimeInterval(-1_800),
+                  model: "Sonnet 5.5", tokens: 100, cost: 4),
+        ])
+    }
+
+    @Test func `Keeps the five most expensive sessions`() {
+        let records = (0..<8).map {
+            TokenUsageRecord(date: now.addingTimeInterval(-Double($0) * 60), model: "claude-opus-5-5", counts: .init(output: 10),
+                             cost: Double($0), sessionID: "s\($0)")
+        }
+
+        let statistics = TokenStatistics(records: records, now: now, calendar: calendar)
+
+        #expect(statistics.sessionCount == 8)
+        #expect(statistics.topSessions.map(\.id) == ["s7", "s6", "s5", "s4", "s3"])
+    }
+}
+
+@MainActor
+struct WeeklyForecastAlertTests {
+    private let store = TestDefaults()
+    private var calendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Berlin")!
+        return calendar
+    }
+
+    /// 30 Nov 2026, 09:00 in Berlin.
+    private let now = Date(timeIntervalSince1970: 1_796_025_600)
+
+    private final class Collected {
+        var requests: [UNNotificationRequest] = []
+    }
+
+    private func weekly(_ used: Double, resetsAt: Date) -> UsageSnapshot {
+        UsageSnapshot(session: nil, weekly: UsageWindowInfo(id: "weekly", usedPercent: used, resetsAt: resetsAt),
+                      scopedWeekly: [], breakdown: [], planName: nil)
+    }
+
+    /// A week at 80 % that grew for twelve hours at a pace that reaches the
+    /// limit `hours` after `date`.
+    private func history(reachingLimitIn hours: Double, resetsAt: Date, at date: Date? = nil) -> UsageHistory {
+        let date = date ?? now
+        let history = UsageHistory(defaults: nil)
+        let pace = 20 / hours
+        history.record(weekly(80 - pace * 12, resetsAt: resetsAt), at: date.addingTimeInterval(-12 * 3_600))
+        history.record(weekly(80, resetsAt: resetsAt), at: date)
+        return history
+    }
+
+    @Test func `Announces the weekly limit up to a day ahead, once per week`() {
+        let reset = now.addingTimeInterval(3 * 86_400)
+        let alert = WeeklyForecastAlert(history: history(reachingLimitIn: 8, resetsAt: reset))
+        let limit = now.addingTimeInterval(8 * 3_600)
+
+        let first = alert.alert(for: weekly(80, resetsAt: reset), isEnabled: true, defaults: store.defaults, now: now, calendar: calendar)
+
+        #expect(first?.id == "weekly-forecast")
+        #expect(first?.title == "Wochenlimit voraussichtlich heute um \(limit.formatted(date: .omitted, time: .shortened)) erreicht")
+        #expect(first?.body.hasPrefix("Noch 20 % übrig. Reset ") == true)
+        #expect(alert.alert(for: weekly(81, resetsAt: reset), isEnabled: true, defaults: store.defaults,
+                            now: now.addingTimeInterval(60), calendar: calendar) == nil)
+    }
+
+    @Test func `Says tomorrow for a limit after midnight`() {
+        let reset = now.addingTimeInterval(3 * 86_400)
+        // 05:00 the next morning in Berlin.
+        let alert = WeeklyForecastAlert(history: history(reachingLimitIn: 20, resetsAt: reset))
+
+        let first = alert.alert(for: weekly(80, resetsAt: reset), isEnabled: true, defaults: store.defaults, now: now, calendar: calendar)
+
+        #expect(first?.title.hasPrefix("Wochenlimit voraussichtlich morgen um ") == true)
+    }
+
+    @Test func `Stays quiet too early, when switched off, or when the week lasts`() {
+        let reset = now.addingTimeInterval(4 * 86_400)
+        let current = weekly(80, resetsAt: reset)
+        let soon = WeeklyForecastAlert(history: history(reachingLimitIn: 8, resetsAt: reset))
+
+        let far = WeeklyForecastAlert(history: history(reachingLimitIn: 30, resetsAt: reset))
+        #expect(far.alert(for: current, isEnabled: true, defaults: store.defaults, now: now, calendar: calendar) == nil)
+        #expect(soon.alert(for: current, isEnabled: false, defaults: store.defaults, now: now, calendar: calendar) == nil)
+        #expect(WeeklyForecastAlert(history: nil).alert(for: current, isEnabled: true, defaults: store.defaults, now: now) == nil)
+        let earlyReset = now.addingTimeInterval(6 * 3_600)
+        let lasting = WeeklyForecastAlert(history: history(reachingLimitIn: 8, resetsAt: earlyReset))
+        #expect(lasting.alert(for: weekly(80, resetsAt: earlyReset), isEnabled: true, defaults: store.defaults, now: now,
+                              calendar: calendar) == nil)
+        // None of that used up the one notification of this week.
+        #expect(soon.alert(for: current, isEnabled: true, defaults: store.defaults, now: now, calendar: calendar) != nil)
+    }
+
+    @Test func `The notifier sends it when switched on`() async {
+        let settings = AppSettings(defaults: store.defaults)
+        settings.notificationsEnabled = true
+        let collected = Collected()
+        let notifier = UsageNotifier(settings: settings, defaults: store.defaults, authorizationStatus: { .authorized },
+                                     deliver: { collected.requests.append($0) })
+        await notifier.refreshAuthorization()
+        let reset = Date.now.addingTimeInterval(3 * 86_400)
+        notifier.weeklyForecastAlert = WeeklyForecastAlert(history: history(reachingLimitIn: 8, resetsAt: reset, at: .now))
+
+        notifier.evaluate(weekly(80, resetsAt: reset))
+        #expect(!collected.requests.map(\.identifier).contains(WeeklyForecastAlert.notificationID))
+
+        settings.notifiesBeforeWeeklyLimit = true
+        notifier.evaluate(weekly(80, resetsAt: reset))
+        #expect(collected.requests.map(\.identifier).contains(WeeklyForecastAlert.notificationID))
+    }
+}

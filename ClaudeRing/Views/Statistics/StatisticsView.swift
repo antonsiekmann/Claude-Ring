@@ -85,6 +85,10 @@ struct StatisticsContent: View {
                     showsColors: true
                 )
 
+                if statistics.sessionCount > 0 {
+                    SessionsSection(statistics: statistics)
+                }
+
                 if statistics.cache.promptTokens > 0 {
                     CacheSection(cache: statistics.cache)
                 }

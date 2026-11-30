@@ -155,6 +155,10 @@ final class AppSettings {
     var notifiesBeforeSessionLimit: Bool {
         didSet { defaults.set(notifiesBeforeSessionLimit, forKey: Key.notifiesBeforeSessionLimit) }
     }
+    /// Warns up to a day ahead when the weekly limit runs out before its reset.
+    var notifiesBeforeWeeklyLimit: Bool {
+        didSet { defaults.set(notifiesBeforeWeeklyLimit, forKey: Key.notifiesBeforeWeeklyLimit) }
+    }
     var notifiesAboutUpdates: Bool {
         didSet { defaults.set(notifiesAboutUpdates, forKey: Key.notifiesAboutUpdates) }
     }
@@ -259,6 +263,7 @@ final class AppSettings {
         notifiesForWeekly = defaults.bool(forKey: Key.notifiesForWeekly, default: true)
         notifiesOnSessionReset = defaults.bool(forKey: Key.notifiesOnSessionReset, default: false)
         notifiesBeforeSessionLimit = defaults.bool(forKey: Key.notifiesBeforeSessionLimit, default: false)
+        notifiesBeforeWeeklyLimit = defaults.bool(forKey: Key.notifiesBeforeWeeklyLimit, default: false)
         notifiesAboutUpdates = defaults.bool(forKey: Key.notifiesAboutUpdates, default: true)
         notifiesWhenWaiting = defaults.bool(forKey: Key.notifiesWhenWaiting, default: true)
         notifiesWhenDone = defaults.bool(forKey: Key.notifiesWhenDone, default: true)
@@ -300,6 +305,7 @@ final class AppSettings {
         static let notifiesForWeekly = "notifiesForWeekly"
         static let notifiesOnSessionReset = "notifiesOnSessionReset"
         static let notifiesBeforeSessionLimit = "notifiesBeforeSessionLimit"
+        static let notifiesBeforeWeeklyLimit = "notifiesBeforeWeeklyLimit"
         static let notifiesAboutUpdates = "notifiesAboutUpdates"
         static let notifiesWhenWaiting = "notifiesWhenWaiting"
         static let completedWelcomeVersion = "completedWelcomeVersion"

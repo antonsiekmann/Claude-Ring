@@ -46,6 +46,11 @@ Release-Job ab.
   „Zusammenfassung kopieren“ und unter dem Verlauf der Limits, wie oft das Sitzungslimit in den letzten
   7 Tagen aufgebraucht war.
 - Rechtsklick ▸ Mitteilungen pausieren: für 1 Stunde, 4 Stunden oder bis morgen früh.
+- Vorwarnung fürs Wochenlimit: bis zu einen Tag vorher „Wochenlimit voraussichtlich morgen um 14:00
+  erreicht“, wenn die Woche beim bisherigen Tempo nicht bis zum Reset reicht (Einstellungen ▸
+  Mitteilungen ▸ Vorhersage, standardmäßig aus).
+- Statistik: eine Karte „Sitzungen“ mit ihrer Anzahl, den Kosten im Schnitt, dem Anteil der Subagenten
+  und den fünf teuersten Sitzungen.
 
 ### Geändert
 

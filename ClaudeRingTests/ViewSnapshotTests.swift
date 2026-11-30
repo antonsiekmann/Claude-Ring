@@ -546,8 +546,8 @@ struct ViewSnapshotTests {
                         input: Int(cost * 900), output: Int(cost * 9_000), cacheWrite5m: Int(cost * 35_000),
                         cacheWrite1h: Int(cost * 9_000), cacheRead: Int(cost * 1_400_000)
                     ),
-                    cost: cost, isEstimate: model.id == "claude-sonnet-9",
-                    projectKey: "-Users-me-\(project)", cwd: "/Users/me/\(project)"
+                    cost: cost, isEstimate: model.id == "claude-sonnet-9", sessionID: "\(offset)-\(project)",
+                    projectKey: "-Users-me-\(project)", cwd: "/Users/me/\(project)", isSidechain: index == 3
                 ))
             }
         }

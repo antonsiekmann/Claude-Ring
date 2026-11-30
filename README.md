@@ -101,7 +101,8 @@ Willkommensfenster benutzt hat, bekommt es nach dem Update nicht zu sehen.
 - **Kurzbefehle:** Die Aktionen „Claude-Nutzung abfragen“ und „API-Kosten von Claude Code“ stehen in
   der App Kurzbefehle, in Spotlight und für Siri bereit.
 - **Statistik (Rechtsklick ▸ Statistik …):** ein Fenster mit den letzten 30 Tagen von Claude Code:
-  Kosten pro Tag nach Modell, Projekte und Modelle mit ihrem Anteil, was der Prompt-Cache gespart hat,
+  Kosten pro Tag nach Modell, Projekte und Modelle mit ihrem Anteil, die teuersten Sitzungen, was der
+  Prompt-Cache gespart hat,
   wann Claude Code arbeitet, der Wert im Vergleich zum Abo, eine Zusammenfassung zum Kopieren und ein
   Export als CSV.
 - **Mitteilungen pausieren (Rechtsklick):** für 1 Stunde, 4 Stunden oder bis morgen 8 Uhr. Was in der
@@ -117,7 +118,7 @@ Willkommensfenster benutzt hat, bekommt es nach dem Update nicht zu sehen.
 | Allgemein | Bei der Anmeldung öffnen, Willkommensfenster, Tastenkürzel zum Öffnen (aus, ⌃⌥⌘C, ⌃⌥⌘U oder ⌃⌥⌘ Leertaste), Abrufintervall (1 bis 10 Min., Standard 5 Min.), Updates, vollständig entfernen |
 | Menüleiste | Stil (Ring und Zahl, zwei Balken, nur Zahlen), Limit, Wert (übrig, genutzt, Kosten heute, Reset in), Farben, Statuspunkt, Live-Vorschau |
 | Popover | Abschnitte ein- und ausblenden |
-| Mitteilungen | Warn- und kritische Schwelle (färben auch Ring und Balken), Wochenlimit, Meldung nach Sitzungs-Reset, Vorwarnung vor dem Sitzungslimit, wartendes Claude Code, fertiges Claude Code (ab 30 Sek. bis 5 Min. Arbeit), Kontext fast voll, Tagesbudget, Wochenrückblick, Claude-Status (Hinweis im Popover, Mitteilung bei neuer Störung), neue Version |
+| Mitteilungen | Warn- und kritische Schwelle (färben auch Ring und Balken), Wochenlimit, Meldung nach Sitzungs-Reset, Vorwarnung vor dem Sitzungs- und dem Wochenlimit, wartendes Claude Code, fertiges Claude Code (ab 30 Sek. bis 5 Min. Arbeit), Kontext fast voll, Tagesbudget, Wochenrückblick, Claude-Status (Hinweis im Popover, Mitteilung bei neuer Störung), neue Version |
 | Claude Code | Statusanzeige einrichten oder entfernen, Token-Status (Einrichten geht auch direkt im Tab Menüleiste und im Popover) |
 | Statistik (eigenes Fenster) | Monatspreis deines Abos für den Vergleich mit den API-Preisen |
 
@@ -200,7 +201,9 @@ Anfragen kostet das nicht. Nach einem Kontowechsel beginnt der Verlauf neu.
 - **Mitteilung:** Unter **Einstellungen ▸ Mitteilungen ▸ Vorhersage** (standardmäßig aus) kommt etwa
   30 Minuten vor dem erwarteten Zeitpunkt „Sitzungslimit voraussichtlich um 16:40 erreicht“, höchstens
   einmal pro Sitzung und nur, wenn das vor dem Reset liegt. Die App prüft bei jedem neuen Stand, die
-  Mitteilung kann also bis zu einem Abrufintervall später kommen.
+  Mitteilung kann also bis zu einem Abrufintervall später kommen. Fürs Wochenlimit gibt es dort einen
+  eigenen Schalter: „Wochenlimit voraussichtlich morgen um 14:00 erreicht“ kommt bis zu einen Tag
+  vorher, einmal pro Woche und ebenfalls nur, wenn das vor dem Reset liegt.
 - **Diagramm:** Der Verlauf erscheint auch als Diagramm, die Sitzung der letzten 24 Stunden und die
   Woche der letzten 7 Tage, Resets als gestrichelte Linien. Lücken entstehen, solange der Mac schläft
   oder die App nicht läuft. Es steht im Statistikfenster.
@@ -223,6 +226,9 @@ Protokollen, Preisen und Grenzen wie die Karte „Token-Verbrauch“ und lässt 
 - **Prompt-Cache:** welcher Anteil der Prompt-Tokens aus dem Cache kam und was das gespart hat, also
   die gelesenen Tokens zum normalen Eingabepreis des Modells abzüglich ihres Cache-Preises. Darunter
   steht, was das Schreiben in den Cache mehr gekostet hat, und die Bilanz aus beidem.
+- **Sitzungen:** wie viele es in den 30 Tagen gab, was eine im Schnitt gekostet hat, welcher Anteil
+  der Kosten auf Subagenten fiel, und die fünf teuersten mit Projekt, Zeitraum, Modell, Tokens und
+  Kosten. Subagenten zählen zu der Sitzung, die sie gestartet hat.
 - **Wann Claude Code arbeitet:** eine Heatmap der Kosten nach Wochentag und Stunde in Ortszeit; je
   kräftiger die Zelle, desto mehr.
 - **Verlauf der Limits:** das Diagramm aus dem Abschnitt „Verlauf und Vorhersage“ und darunter, wie oft
