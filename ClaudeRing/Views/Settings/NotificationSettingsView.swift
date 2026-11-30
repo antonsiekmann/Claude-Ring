@@ -8,7 +8,7 @@ struct NotificationSettingsView: View {
     private static let warningOptions = [50, 60, 70, 75, 80, 85, 90]
     fileprivate static let criticalOptions = [80, 85, 90, 95, 98]
 
-    /// The budget is on while it has a value; switching it on starts at 100 dollars.
+    /// The daily budget is on while it has a value; switching it on starts at 100 dollars.
     private var budgetEnabled: Binding<Bool> {
         Binding(
             get: { settings.dailyBudget != nil },
@@ -20,6 +20,21 @@ struct NotificationSettingsView: View {
         Binding(
             get: { settings.dailyBudget ?? 100 },
             set: { settings.dailyBudget = max(1, $0) }
+        )
+    }
+
+    /// Like the daily budget; switching it on starts at 500 dollars.
+    private var weeklyBudgetEnabled: Binding<Bool> {
+        Binding(
+            get: { settings.weeklyBudget != nil },
+            set: { settings.weeklyBudget = $0 ? (settings.weeklyBudget ?? 500) : nil }
+        )
+    }
+
+    private var weeklyBudget: Binding<Double> {
+        Binding(
+            get: { settings.weeklyBudget ?? 500 },
+            set: { settings.weeklyBudget = max(1, $0) }
         )
     }
 
@@ -128,23 +143,18 @@ struct NotificationSettingsView: View {
             Section {
                 Toggle("Tagesbudget überwachen", isOn: budgetEnabled)
                 if settings.dailyBudget != nil {
-                    HStack(spacing: 8) {
-                        Text("Höchstens pro Tag")
-                        Spacer(minLength: 12)
-                        TextField("Höchstens pro Tag", value: budget, format: .number.precision(.fractionLength(0...2)))
-                            .labelsHidden()
-                            .multilineTextAlignment(.trailing)
-                            .frame(width: 90)
-                        Text("US-Dollar")
-                            .foregroundStyle(.secondary)
-                    }
+                    BudgetAmountField(title: "Höchstens pro Tag", amount: budget)
+                }
+                Toggle("Wochenbudget überwachen", isOn: weeklyBudgetEnabled)
+                if settings.weeklyBudget != nil {
+                    BudgetAmountField(title: "Höchstens pro Woche", amount: weeklyBudget)
                 }
                 Toggle("Wochenrückblick nach dem Reset", isOn: $settings.notifiesWeeklyDigest)
                 Toggle("Monatsrückblick am Monatsanfang", isOn: $settings.notifiesMonthlyDigest)
             } header: {
                 Text("Kosten")
             } footer: {
-                Text("Beträge zu API-Listenpreisen, nur Claude Code auf diesem Mac; dafür liest die App die Protokolle von Claude Code, nur die Zähler. Das Tagesbudget meldet sich höchstens einmal am Tag. Der Wochenrückblick kommt nach dem Reset des Wochenlimits, mit seinem Höchststand, den Tokens und den Kosten der Woche; der Monatsrückblick am Monatsersten, mit dem Vormonat im Vergleich zum Abo.")
+                Text("Beträge zu API-Listenpreisen, nur Claude Code auf diesem Mac; dafür liest die App die Protokolle von Claude Code, nur die Zähler. Das Tagesbudget meldet sich höchstens einmal am Tag, das Wochenbudget einmal pro Woche, gezählt ab dem letzten Reset des Wochenlimits. Der Wochenrückblick kommt nach dem Reset des Wochenlimits, mit seinem Höchststand, den Tokens und den Kosten der Woche; der Monatsrückblick am Monatsersten, mit dem Vormonat im Vergleich zum Abo.")
                     .foregroundStyle(.secondary)
             }
             .disabled(!settings.notificationsEnabled)
@@ -178,6 +188,25 @@ struct NotificationSettingsView: View {
         .formStyle(.grouped)
         .task { await notifier.refreshAuthorization() }
         .notificationPermissionRequest(settings: settings, notifier: notifier)
+    }
+}
+
+/// A budget's amount in US dollars, below its toggle.
+private struct BudgetAmountField: View {
+    let title: LocalizedStringKey
+    @Binding var amount: Double
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(title)
+            Spacer(minLength: 12)
+            TextField(title, value: $amount, format: .number.precision(.fractionLength(0...2)))
+                .labelsHidden()
+                .multilineTextAlignment(.trailing)
+                .frame(width: 90)
+            Text("US-Dollar")
+                .foregroundStyle(.secondary)
+        }
     }
 }
 

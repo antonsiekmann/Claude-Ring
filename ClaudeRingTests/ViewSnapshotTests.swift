@@ -108,8 +108,10 @@ struct ViewSnapshotTests {
         smallScreen.maxHeight = 560
         try Self.write(UsagePopoverView(monitor: monitor, settings: settings, sessions: sessions, updater: updater, openSettings: {}, tokenUsage: tokens, layout: smallScreen), name: "popover-small-screen")
         settings.dailyBudget = 300
+        settings.weeklyBudget = 1_000
         try Self.write(UsagePopoverView(monitor: monitor, settings: settings, sessions: sessions, updater: updater, openSettings: {}, tokenUsage: tokens), name: "popover-budget")
         settings.dailyBudget = nil
+        settings.weeklyBudget = nil
         let askingLogin = LaunchAtLogin(
             readStatus: { .notRegistered }, register: {}, unregister: {}, isAvailable: true,
             defaults: TestDefaults().defaults, build: "1.3.0 (31)", previousVersion: AppVersion("1.2.5"),
@@ -237,6 +239,19 @@ struct ViewSnapshotTests {
         await notifier.refreshAuthorization()
         try Self.write(NotificationSettingsView(settings: settings, notifier: notifier).frame(width: 520),
                        name: "settings-notifications-forecast")
+    }
+
+    /// The daily and the weekly budget switched on, each with its amount.
+    @Test(.enabled(if: directory != nil))
+    func `Render the budgets in the notification settings`() async throws {
+        let settings = AppSettings(defaults: store.defaults)
+        settings.notificationsEnabled = true
+        settings.dailyBudget = 100
+        settings.weeklyBudget = 500
+        let notifier = UsageNotifier(settings: settings, defaults: store.defaults, authorizationStatus: { .authorized })
+        await notifier.refreshAuthorization()
+        try Self.write(NotificationSettingsView(settings: settings, notifier: notifier).frame(width: 520),
+                       name: "settings-notifications-budgets")
     }
 
     /// Long names and waits, a working folder and more sessions than rows.

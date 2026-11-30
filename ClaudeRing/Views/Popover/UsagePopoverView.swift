@@ -85,6 +85,7 @@ struct UsagePopoverView: View {
                     windows: tokenUsage.lastScan == nil ? nil : tokenUsage.windows(for: monitor.snapshot),
                     lastHourCost: tokenUsage.lastScan == nil ? nil : tokenUsage.totals(since: .now.addingTimeInterval(-3_600)).cost,
                     dailyBudget: settings.dailyBudget,
+                    weeklyBudget: settings.weeklyBudget,
                     monthlyPrice: settings.monthlyPlanPrice ?? SubscriptionValue.suggestedMonthlyPrice(forPlan: monitor.planName),
                     todayProjects: tokenUsage.topProjects(since: Calendar.current.startOfDay(for: .now),
                                                           limit: TokenUsageCard.projectLimit)
@@ -360,8 +361,10 @@ private struct UsageBar: View {
     }
 }
 
-/// Today's cost against the daily budget, in the colors of the limits.
+/// A window's cost against its budget, today's or the week's, in the colors
+/// of the limits.
 private struct BudgetRow: View {
+    let title: LocalizedStringKey
     let spent: Double
     let budget: Double
 
@@ -370,7 +373,7 @@ private struct BudgetRow: View {
         let level: UsageLevel = share >= 1 ? .critical : share >= 0.8 ? .warning : .normal
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text("Tagesbudget")
+                Text(title)
                 Spacer()
                 Text("\(Text(share, format: .percent.precision(.fractionLength(0)))) von \(Text(budget, format: .currency(code: "USD").precision(.fractionLength(0...2))))")
                     .monospacedDigit()
@@ -422,6 +425,8 @@ struct TokenUsageCard: View {
     var lastHourCost: Double?
     /// From Settings ▸ Notifications ▸ Cost; shown against today when set.
     var dailyBudget: Double?
+    /// Likewise, shown against the week's row ("Woche" or "7 Tage").
+    var weeklyBudget: Double?
     /// The subscription's price, for the month's tooltip.
     var monthlyPrice: Double?
     /// Today's most expensive projects, for today's tooltip.
@@ -454,7 +459,11 @@ struct TokenUsageCard: View {
                 .font(.callout)
                 .monospacedDigit()
                 if let dailyBudget, dailyBudget > 0, let today = windows.first(where: { $0.id == .today }) {
-                    BudgetRow(spent: today.totals.cost, budget: dailyBudget)
+                    BudgetRow(title: "Tagesbudget", spent: today.totals.cost, budget: dailyBudget)
+                }
+                if let weeklyBudget, weeklyBudget > 0,
+                   let week = windows.first(where: { $0.id == .week || $0.id == .sevenDays }) {
+                    BudgetRow(title: "Wochenbudget", spent: week.totals.cost, budget: weeklyBudget)
                 }
             } else {
                 HStack(spacing: 6) {

@@ -148,10 +148,10 @@ final class AppSettings {
         didSet { defaults.set(showsTokenUsage, forKey: Key.showsTokenUsage) }
     }
     /// Whether the transcripts are read at all: for the popover's card, for
-    /// a cost in the menu bar, the daily budget or the summaries.
+    /// a cost in the menu bar, the daily or weekly budget or the summaries.
     var readsTokenUsage: Bool {
         showsTokenUsage || menuBarValue.isCost
-            || (notificationsEnabled && (dailyBudget != nil || notifiesWeeklyDigest || notifiesMonthlyDigest))
+            || (notificationsEnabled && (dailyBudget != nil || weeklyBudget != nil || notifiesWeeklyDigest || notifiesMonthlyDigest))
     }
 
     // MARK: Notifications
@@ -248,6 +248,11 @@ final class AppSettings {
     var dailyBudget: Double? {
         didSet { defaults.set(dailyBudget, forKey: Key.dailyBudget) }
     }
+    /// US dollars at API list prices per week of the weekly limit; nil
+    /// sends nothing.
+    var weeklyBudget: Double? {
+        didSet { defaults.set(weeklyBudget, forKey: Key.weeklyBudget) }
+    }
     /// A look back at the week after the weekly limit started over.
     var notifiesWeeklyDigest: Bool {
         didSet { defaults.set(notifiesWeeklyDigest, forKey: Key.notifiesWeeklyDigest) }
@@ -308,6 +313,7 @@ final class AppSettings {
             ? nil : defaults.double(forKey: Key.monthlyPlanPrice)
         notifiesWhenContextFull = defaults.bool(forKey: Key.notifiesWhenContextFull, default: true)
         dailyBudget = defaults.object(forKey: Key.dailyBudget) == nil ? nil : defaults.double(forKey: Key.dailyBudget)
+        weeklyBudget = defaults.object(forKey: Key.weeklyBudget) == nil ? nil : defaults.double(forKey: Key.weeklyBudget)
         notifiesWeeklyDigest = defaults.bool(forKey: Key.notifiesWeeklyDigest, default: false)
         notifiesMonthlyDigest = defaults.bool(forKey: Key.notifiesMonthlyDigest, default: false)
         notificationsPausedUntil = defaults.object(forKey: Key.notificationsPausedUntil) as? Date
@@ -343,6 +349,7 @@ final class AppSettings {
         static let monthlyPlanPrice = "monthlyPlanPrice"
         static let notifiesWhenContextFull = "notifiesWhenContextFull"
         static let dailyBudget = "dailyBudget"
+        static let weeklyBudget = "weeklyBudget"
         static let notifiesWeeklyDigest = "notifiesWeeklyDigest"
         static let notifiesMonthlyDigest = "notifiesMonthlyDigest"
         static let notificationsPausedUntil = "notificationsPausedUntil"

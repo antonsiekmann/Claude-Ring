@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 @preconcurrency import UserNotifications
 @testable import ClaudeRing
@@ -66,6 +67,117 @@ struct BudgetAlertTests {
         #expect(BudgetAlert.alert(todayCost: 99, budget: 100, now: now, calendar: calendar, defaults: store.defaults) == nil)
         #expect(BudgetAlert.alert(todayCost: 500, budget: nil, now: now, calendar: calendar, defaults: store.defaults) == nil)
         #expect(BudgetAlert.alert(todayCost: 500, budget: 0, now: now, calendar: calendar, defaults: store.defaults) == nil)
+    }
+}
+
+/// The weekly limit resets on Thursday, 3 December 2026, 08:00 UTC.
+private let weeklyReset = Date(timeIntervalSince1970: 1_796_284_800)
+/// Monday of that week, 30 November 2026, 08:00 UTC.
+private let monday = Date(timeIntervalSince1970: 1_796_025_600)
+
+struct WeeklyBudgetAlertTests {
+    private let store = TestDefaults()
+
+    /// Asks like the app after a scan: the week from the reset known then.
+    private func alert(cost: Double, budget: Double? = 500, reset: Date?, at now: Date) -> BudgetAlert.Alert? {
+        let week: WeeklyBudgetAlert.Week = WeeklyBudgetAlert.week(weeklyReset: reset, now: now)
+        return WeeklyBudgetAlert.alert(cost: cost, budget: budget, week: week, now: now, defaults: store.defaults)
+    }
+
+    @Test func `Counts the week like the token card`() {
+        let week: WeeklyBudgetAlert.Week = WeeklyBudgetAlert.week(weeklyReset: weeklyReset, now: monday)
+        let lastSevenDays: WeeklyBudgetAlert.Week = WeeklyBudgetAlert.week(weeklyReset: nil, now: monday)
+        // A reset in the past is an outdated reading.
+        let outdated: WeeklyBudgetAlert.Week = WeeklyBudgetAlert.week(weeklyReset: monday.addingTimeInterval(-60), now: monday)
+
+        #expect(week == .init(start: weeklyReset.addingTimeInterval(-7 * 86_400), isLimitWindow: true))
+        #expect(lastSevenDays == .init(start: monday.addingTimeInterval(-7 * 86_400), isLimitWindow: false))
+        #expect(outdated == lastSevenDays)
+    }
+
+    @Test @MainActor func `Adds up the same cost as the token card's week row`() {
+        let tokens = TokenUsageStore(directory: URL(filePath: "/nonexistent"))
+        let beforeWindow = TokenUsageRecord(date: weeklyReset.addingTimeInterval(-7.5 * 86_400), model: "claude-opus-5-5",
+                                            counts: .init(output: 1_000), cost: 40)
+        let inWindow = TokenUsageRecord(date: weeklyReset.addingTimeInterval(-6.5 * 86_400), model: "claude-opus-5-5",
+                                        counts: .init(output: 1_000), cost: 30)
+        let lastHour = TokenUsageRecord(date: monday.addingTimeInterval(-1_800), model: "claude-opus-5-5",
+                                        counts: .init(output: 1_000), cost: 20)
+        tokens.showPreview(records: [beforeWindow, inWindow, lastHour])
+        let weekly = UsageWindowInfo(id: "weekly", usedPercent: 50, resetsAt: weeklyReset)
+        let known = UsageSnapshot(session: nil, weekly: weekly, scopedWeekly: [], breakdown: [], planName: nil)
+
+        let snapshots: [UsageSnapshot?] = [known, nil]
+        for snapshot in snapshots {
+            let windows: [TokenUsageWindow] = tokens.windows(for: snapshot, now: monday)
+            let row: TokenUsageWindow? = windows.first { $0.id == .week || $0.id == .sevenDays }
+            let week: WeeklyBudgetAlert.Week = WeeklyBudgetAlert.week(weeklyReset: snapshot?.weekly?.resetsAt, now: monday)
+            let expectedID: TokenUsageWindow.ID = week.isLimitWindow ? .week : .sevenDays
+            #expect(row?.id == expectedID)
+            #expect(row?.totals.cost == tokens.totals(since: week.start).cost)
+        }
+        let limitWeek: WeeklyBudgetAlert.Week = WeeklyBudgetAlert.week(weeklyReset: weeklyReset, now: monday)
+        #expect(tokens.totals(since: limitWeek.start).cost == 50)
+    }
+
+    @Test func `Tells once a week when the budget is passed`() {
+        let first = alert(cost: 620, reset: weeklyReset, at: monday)
+
+        #expect(first?.title.hasPrefix("Diese Woche schon") == true)
+        #expect(first?.title.contains("620") == true)
+        #expect(first?.body.contains("Wochenbudget") == true)
+        #expect(first?.body.contains("500") == true)
+        // Later that week, with more spent.
+        let wednesday = monday.addingTimeInterval(2 * 86_400)
+        #expect(alert(cost: 900, reset: weeklyReset, at: wednesday) == nil)
+        #expect(alert(cost: 1_200, reset: weeklyReset, at: weeklyReset.addingTimeInterval(-60)) == nil)
+    }
+
+    @Test func `Tells again in the next week`() {
+        #expect(alert(cost: 600, reset: weeklyReset, at: monday) != nil)
+
+        // The next window, its reset a few seconds off as the API reports it.
+        let nextReset = weeklyReset.addingTimeInterval(7 * 86_400 + 2)
+        let friday = weeklyReset.addingTimeInterval(86_400)
+        #expect(alert(cost: 120, reset: nextReset, at: friday) == nil)
+        #expect(alert(cost: 510, reset: nextReset, at: friday.addingTimeInterval(3_600)) != nil)
+        #expect(alert(cost: 700, reset: nextReset, at: friday.addingTimeInterval(7_200)) == nil)
+    }
+
+    @Test func `Says nothing below the budget or without one`() {
+        #expect(alert(cost: 499, reset: weeklyReset, at: monday) == nil)
+        #expect(alert(cost: 5_000, budget: nil, reset: weeklyReset, at: monday) == nil)
+        #expect(alert(cost: 5_000, budget: 0, reset: weeklyReset, at: monday) == nil)
+    }
+
+    @Test func `Counts the last 7 days without a known weekly reset, once in 7 days`() {
+        let first = alert(cost: 700, reset: nil, at: monday)
+
+        #expect(first?.title.hasPrefix("In den letzten 7 Tagen schon") == true)
+        #expect(first?.title.contains("700") == true)
+        let sixDaysLater = monday.addingTimeInterval(6 * 86_400)
+        #expect(alert(cost: 800, reset: nil, at: sixDaysLater) == nil)
+        let eightDaysLater = monday.addingTimeInterval(8 * 86_400)
+        #expect(alert(cost: 800, reset: nil, at: eightDaysLater) != nil)
+    }
+
+    @Test func `Doesn't tell a week again when its reset becomes known`() {
+        // Right after launch, before the first reading of the limits.
+        #expect(alert(cost: 700, reset: nil, at: monday) != nil)
+
+        #expect(alert(cost: 720, reset: weeklyReset, at: monday.addingTimeInterval(120)) == nil)
+        // Just after the reset, an outdated reading counts the last 7 days,
+        // which still hold the notification.
+        #expect(alert(cost: 900, reset: weeklyReset, at: weeklyReset.addingTimeInterval(60)) == nil)
+    }
+
+    @Test func `Tells anew after an early reset`() {
+        #expect(alert(cost: 600, reset: weeklyReset, at: monday) != nil)
+
+        // Anthropic started the weekly limit over on Tuesday instead of Thursday.
+        let tuesday = monday.addingTimeInterval(86_400)
+        let earlyReset = tuesday.addingTimeInterval(7 * 86_400)
+        #expect(alert(cost: 550, reset: earlyReset, at: tuesday.addingTimeInterval(3 * 3_600)) != nil)
     }
 }
 
@@ -167,5 +279,140 @@ struct UsageAlertNotifierTests {
         notifier.announceWeeklyDigest(summary)
 
         #expect(collected.requests.map(\.identifier) == [BudgetAlert.notificationID, WeeklyDigest.notificationID])
+    }
+}
+
+/// Stands in for the answer of macOS about the permission, which can change.
+private final class Permission: @unchecked Sendable {
+    private let lock: Mutex<UNAuthorizationStatus>
+
+    init(_ status: UNAuthorizationStatus) {
+        lock = Mutex(status)
+    }
+
+    var status: UNAuthorizationStatus {
+        get { lock.withLock { $0 } }
+        set { lock.withLock { $0 = newValue } }
+    }
+}
+
+/// The weekly budget goes through the notifier once per week, and only while
+/// it can go out, so nothing uses it up before.
+@MainActor
+struct WeeklyBudgetNotifierTests {
+    private let store = TestDefaults()
+    private let collected = Collected()
+    private let week: WeeklyBudgetAlert.Week = WeeklyBudgetAlert.week(weeklyReset: weeklyReset, now: monday)
+
+    private final class Collected {
+        var requests: [UNNotificationRequest] = []
+    }
+
+    private func makeNotifier(_ settings: AppSettings, permission: Permission? = nil) async -> UsageNotifier {
+        let collected = collected
+        let notifier = UsageNotifier(settings: settings, defaults: store.defaults,
+                                     authorizationStatus: { permission?.status ?? .authorized },
+                                     deliver: { collected.requests.append($0) })
+        await notifier.refreshAuthorization()
+        return notifier
+    }
+
+    @Test func `Sends the weekly budget only when switched on`() async {
+        let settings = AppSettings(defaults: store.defaults)
+        settings.notificationsEnabled = true
+        let notifier = await makeNotifier(settings)
+
+        notifier.weeklyCostChanged(900, in: week, now: monday)
+        #expect(collected.requests.isEmpty)
+
+        settings.weeklyBudget = 500
+        notifier.weeklyCostChanged(900, in: week, now: monday.addingTimeInterval(120))
+        notifier.weeklyCostChanged(950, in: week, now: monday.addingTimeInterval(240))
+
+        #expect(collected.requests.map(\.identifier) == [WeeklyBudgetAlert.notificationID])
+        #expect(collected.requests.first?.content.title.hasPrefix("Diese Woche schon") == true)
+    }
+
+    @Test func `Opens the statistics when clicked, like the daily budget`() {
+        #expect(UsageNotifier.statisticsNotificationIDs.contains(WeeklyBudgetAlert.notificationID))
+        #expect(UsageNotifier.statisticsNotificationIDs.contains(BudgetAlert.notificationID))
+    }
+
+    @Test func `Keeps the week for after a pause`() async {
+        let settings = AppSettings(defaults: store.defaults)
+        settings.notificationsEnabled = true
+        settings.weeklyBudget = 500
+        let notifier = await makeNotifier(settings)
+
+        settings.notificationsPausedUntil = monday.addingTimeInterval(3_600)
+        notifier.weeklyCostChanged(600, in: week, now: monday)
+        #expect(collected.requests.isEmpty)
+
+        // The pause is over. (Sending checks it against the real clock, so it's lifted here.)
+        settings.notificationsPausedUntil = nil
+        notifier.weeklyCostChanged(650, in: week, now: monday.addingTimeInterval(7_200))
+        notifier.weeklyCostChanged(700, in: week, now: monday.addingTimeInterval(7_320))
+
+        #expect(collected.requests.map(\.identifier) == [WeeklyBudgetAlert.notificationID])
+    }
+
+    @Test func `Keeps the week while notifications are off or not allowed`() async {
+        let settings = AppSettings(defaults: store.defaults)
+        settings.weeklyBudget = 500
+        let permission = Permission(.denied)
+        let notifier = await makeNotifier(settings, permission: permission)
+
+        notifier.weeklyCostChanged(600, in: week, now: monday)
+        settings.notificationsEnabled = true
+        notifier.weeklyCostChanged(600, in: week, now: monday.addingTimeInterval(120))
+        #expect(collected.requests.isEmpty)
+
+        permission.status = .authorized
+        await notifier.refreshAuthorization()
+        notifier.weeklyCostChanged(600, in: week, now: monday.addingTimeInterval(240))
+
+        #expect(collected.requests.map(\.identifier) == [WeeklyBudgetAlert.notificationID])
+    }
+
+    @Test func `Doesn't send the same week again after a relaunch`() async {
+        let settings = AppSettings(defaults: store.defaults)
+        settings.notificationsEnabled = true
+        settings.weeklyBudget = 500
+        let notifier = await makeNotifier(settings)
+        notifier.weeklyCostChanged(600, in: week, now: monday)
+
+        let relaunched = await makeNotifier(AppSettings(defaults: store.defaults))
+        relaunched.weeklyCostChanged(800, in: week, now: monday.addingTimeInterval(86_400))
+
+        #expect(collected.requests.map(\.identifier) == [WeeklyBudgetAlert.notificationID])
+    }
+}
+
+@MainActor
+struct WeeklyBudgetSettingsTests {
+    private let store = TestDefaults()
+
+    @Test func `Keeps the weekly budget across launches`() {
+        let settings = AppSettings(defaults: store.defaults)
+        #expect(settings.weeklyBudget == nil)
+
+        settings.weeklyBudget = 750.5
+        #expect(AppSettings(defaults: store.defaults).weeklyBudget == 750.5)
+
+        settings.weeklyBudget = nil
+        #expect(AppSettings(defaults: store.defaults).weeklyBudget == nil)
+    }
+
+    @Test func `Reads the transcripts for the weekly budget only with notifications on`() {
+        let settings = AppSettings(defaults: store.defaults)
+        settings.showsTokenUsage = false
+        settings.weeklyBudget = 500
+        settings.notificationsEnabled = false
+        #expect(!settings.readsTokenUsage)
+
+        settings.notificationsEnabled = true
+        #expect(settings.readsTokenUsage)
+        settings.weeklyBudget = nil
+        #expect(!settings.readsTokenUsage)
     }
 }

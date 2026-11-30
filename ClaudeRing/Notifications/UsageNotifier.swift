@@ -335,6 +335,11 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
     @ObservationIgnored private var contextAlert = ContextAlert()
     /// Opens the statistics window, for a click on the budget or the digest.
     @ObservationIgnored var openStatistics: () -> Void = {}
+    /// The notifications that open the statistics when clicked: the budgets
+    /// and the digests. Internal for tests.
+    nonisolated static let statisticsNotificationIDs: Set<String> = [
+        BudgetAlert.notificationID, WeeklyBudgetAlert.notificationID, WeeklyDigest.notificationID, MonthlyDigest.notificationID,
+    ]
 
     /// Call after each scan of the transcripts and with every change of the
     /// sessions. A session whose context passes 90 % gets one notification.
@@ -364,6 +369,16 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
               let alert = BudgetAlert.alert(todayCost: todayCost, budget: settings.dailyBudget, now: now, calendar: calendar, defaults: defaults)
         else { return }
         post(id: BudgetAlert.notificationID, title: alert.title, body: alert.body)
+    }
+
+    /// Call after each scan with the cost at API prices since `week` began.
+    /// Only asked while it can go out, so a pause or missing permission
+    /// keeps the week's notification for later.
+    func weeklyCostChanged(_ cost: Double, in week: WeeklyBudgetAlert.Week, now: Date = .now) {
+        guard settings.notificationsEnabled, !settings.notificationsArePaused(at: now), isAuthorized,
+              let alert = WeeklyBudgetAlert.alert(cost: cost, budget: settings.weeklyBudget, week: week, now: now, defaults: defaults)
+        else { return }
+        post(id: WeeklyBudgetAlert.notificationID, title: alert.title, body: alert.body)
     }
 
     /// Announces the summary of a week that just ended.
@@ -515,7 +530,7 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
         } else if request.identifier.hasPrefix(Self.contextPrefix) {
             let pid = request.content.userInfo[Self.pidKey] as? Int
             await showWaitingSession(pid: pid.map(pid_t.init), deliveredAt: response.notification.date)
-        } else if [BudgetAlert.notificationID, WeeklyDigest.notificationID, MonthlyDigest.notificationID].contains(request.identifier) {
+        } else if Self.statisticsNotificationIDs.contains(request.identifier) {
             await showStatistics()
         }
     }
