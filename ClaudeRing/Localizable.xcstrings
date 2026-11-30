@@ -2941,6 +2941,36 @@
         }
       }
     },
+    "Wochenlimit pro Tag" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weekly limit per day"
+          }
+        }
+      }
+    },
+    "Wie viel vom Wochenlimit jeder Tag verbraucht hat. Claude Ring zeichnet nur auf, solange es läuft: Ein Tag ohne Abruf hat keinen Balken, sein Verbrauch zählt zum nächsten Tag mit Abruf." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How much of the weekly limit each day used. Claude Ring records only while it is running: a day without a refresh has no bar, and its usage counts toward the next day with one."
+          }
+        }
+      }
+    },
+    "Nicht aufgezeichnet" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not recorded"
+          }
+        }
+      }
+    },
     "Statistik" : {
       "localizations" : {
         "en" : {
