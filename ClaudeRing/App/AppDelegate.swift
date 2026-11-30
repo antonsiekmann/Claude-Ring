@@ -40,7 +40,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard !AppEnvironment.isRunningTests else { return }
         let windows = AppWindows()
         windows.openStatistics = { [weak self] in self?.showStatistics() }
-        IntentDependencies.register(monitor: monitor, tokenUsage: tokenUsage, settings: settings, windows: windows)
+        IntentDependencies.register(monitor: monitor, tokenUsage: tokenUsage, anthropicStatus: anthropicStatus,
+                                    settings: settings, windows: windows)
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {

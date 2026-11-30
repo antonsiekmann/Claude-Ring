@@ -26,6 +26,31 @@
         }
       }
     },
+    "${applicationName} Status abfragen" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "new",
+            "values" : [
+              "${applicationName} Status abfragen",
+              "Claude-Status mit ${applicationName} abfragen",
+              "Gibt es eine Störung laut ${applicationName}"
+            ]
+          }
+        },
+        "en" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Check status with ${applicationName}",
+              "Get the Claude status from ${applicationName}",
+              "Is Claude down according to ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
     "${applicationName} Nutzung abfragen" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {

@@ -4,6 +4,8 @@ import Foundation
 // Actions for Shortcuts, Spotlight and Siri. They run in the app's process
 // and answer from the data the running app already has: no extra request to
 // Anthropic, and the transcripts only as far as the app reads them anyway.
+// Only the status action asks the public status page itself when the app
+// has no answer from the last minute.
 
 /// The session and weekly limit, as a sentence and as separate values.
 struct ClaudeUsageIntent: AppIntent {
@@ -56,6 +58,28 @@ struct ClaudeCodeCostIntent: AppIntent {
         await tokenUsage.scan()
         let report = CostReport(totals: tokenUsage.totals(since: period.start(now: .now)), period: period)
         return .result(value: ClaudeCodeCostEntity(report), dialog: "\(report.summary)")
+    }
+}
+
+/// Whether Anthropic's status page reports a problem with Claude, like the
+/// popover's note.
+struct ClaudeStatusIntent: AppIntent {
+    static let title: LocalizedStringResource = "Claude-Status abfragen"
+    static let description: IntentDescription? = "Ob die Statusseite von Anthropic eine Störung bei Claude meldet, mit dem neuesten Vorfall. Ist die letzte Abfrage von Claude Ring älter als eine Minute, fragt die Aktion status.claude.com selbst ab, ohne Daten über dich."
+    static let supportedModes: IntentModes = .background
+
+    @Dependency private var anthropicStatus: AnthropicStatusStore
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ReturnsValue<ClaudeStatusEntity> & ProvidesDialog {
+        // The page carries nothing personal, so the action also asks it
+        // while the app's own check is switched off.
+        let report = try await ClaudeStatusReport.current(
+            stored: anthropicStatus.status, storedAt: anthropicStatus.lastSuccess, now: .now
+        ) {
+            try await AnthropicStatusClient.onDemand.fetch()
+        }
+        return .result(value: ClaudeStatusEntity(report), dialog: "\(report.summary)")
     }
 }
 
@@ -209,16 +233,55 @@ struct ClaudeCodeCostEntity: TransientAppEntity {
     }
 }
 
-enum ClaudeRingIntentError: Error, CustomLocalizedStringResourceConvertible {
+/// Claude's status in parts, for further steps in a shortcut.
+struct ClaudeStatusEntity: TransientAppEntity {
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Claude-Status"
+
+    @Property(title: "Zustand")
+    var state: String
+    @Property(title: "Überschrift")
+    var headline: String
+    @Property(title: "Vorfälle")
+    var incidentNames: [String]
+    @Property(title: "Stand")
+    var updatedAt: Date
+    @Property(title: "Zusammenfassung")
+    var summary: String
+
+    var displayRepresentation: DisplayRepresentation {
+        DisplayRepresentation(title: "\(summary)")
+    }
+
+    init() {
+        state = ""
+        headline = ""
+        incidentNames = []
+        updatedAt = .now
+        summary = ""
+    }
+
+    init(_ report: ClaudeStatusReport) {
+        state = report.state
+        headline = report.headline
+        incidentNames = report.incidentNames
+        updatedAt = report.updatedAt
+        summary = report.summary
+    }
+}
+
+enum ClaudeRingIntentError: Error, Equatable, CustomLocalizedStringResourceConvertible {
     /// Nothing fetched yet, with the reason if a request failed.
     case noUsageData(reason: String?)
     case tokenUsageOff
+    /// No answer from status.claude.com and none recent enough in the app.
+    case statusPageUnreachable
 
     var localizedStringResource: LocalizedStringResource {
         switch self {
         case .noUsageData(let reason?): "Claude Ring hat noch keine Nutzungsdaten. \(reason)"
         case .noUsageData(nil): "Claude Ring hat noch keine Nutzungsdaten."
         case .tokenUsageOff: "Claude Ring liest den Token-Verbrauch gerade nicht. Einschalten unter Einstellungen ▸ Popover."
+        case .statusPageUnreachable: "Die Statusseite von Anthropic ist gerade nicht erreichbar."
         }
     }
 }
@@ -247,6 +310,16 @@ struct ClaudeRingShortcuts: AppShortcutsProvider {
             systemImageName: "dollarsign.circle"
         )
         AppShortcut(
+            intent: ClaudeStatusIntent(),
+            phrases: [
+                "\(.applicationName) Status abfragen",
+                "Claude-Status mit \(.applicationName) abfragen",
+                "Gibt es eine Störung laut \(.applicationName)",
+            ],
+            shortTitle: "Claude-Status",
+            systemImageName: "waveform.path.ecg"
+        )
+        AppShortcut(
             intent: OpenStatisticsIntent(),
             phrases: [
                 "\(.applicationName) Statistik öffnen",
@@ -270,9 +343,11 @@ struct ClaudeRingShortcuts: AppShortcutsProvider {
 /// The running app's data for the actions above.
 enum IntentDependencies {
     @MainActor
-    static func register(monitor: UsageMonitor, tokenUsage: TokenUsageStore, settings: AppSettings, windows: AppWindows) {
+    static func register(monitor: UsageMonitor, tokenUsage: TokenUsageStore, anthropicStatus: AnthropicStatusStore,
+                         settings: AppSettings, windows: AppWindows) {
         AppDependencyManager.shared.add(dependency: monitor)
         AppDependencyManager.shared.add(dependency: tokenUsage)
+        AppDependencyManager.shared.add(dependency: anthropicStatus)
         AppDependencyManager.shared.add(dependency: settings)
         AppDependencyManager.shared.add(dependency: windows)
     }
