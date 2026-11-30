@@ -19,7 +19,7 @@ struct DoneAlertTrackerTests {
         #expect(tracker.update([session("a", .working, at: 10)], minimumWork: 60) == .init())
 
         let idle = session("a", .idle, at: 730)
-        #expect(tracker.update([idle], minimumWork: 60).finished == [.init(session: idle, worked: 720)])
+        #expect(tracker.update([idle], minimumWork: 60).finished == [.init(session: idle, worked: 720, startedAt: start.addingTimeInterval(10))])
         // The same idle state in the next update is not new.
         #expect(tracker.update([idle], minimumWork: 60) == .init())
     }
@@ -38,7 +38,7 @@ struct DoneAlertTrackerTests {
         _ = tracker.update([session("a", .working, at: 640)], minimumWork: 60)
 
         let idle = session("a", .idle, at: 670)
-        #expect(tracker.update([idle], minimumWork: 60).finished == [.init(session: idle, worked: 70)])
+        #expect(tracker.update([idle], minimumWork: 60).finished == [.init(session: idle, worked: 70, startedAt: start)])
     }
 
     @Test func `Leaves a turn that ends in a wait or with the session to others`() {
@@ -89,7 +89,7 @@ struct DoneAlertTrackerTests {
         _ = tracker.update([session("a", .working, at: 590)], minimumWork: 60)
 
         let idle = session("a", .idle, at: 640)
-        #expect(tracker.update([idle], minimumWork: 30).finished == [.init(session: idle, worked: 50)])
+        #expect(tracker.update([idle], minimumWork: 30).finished == [.init(session: idle, worked: 50, startedAt: start.addingTimeInterval(590))])
     }
 
     @Test func `Writes short and long durations`() {
@@ -198,6 +198,31 @@ struct DoneNotificationTests {
         #expect(request.content.title == "Claude Code ist fertig")
         #expect(request.content.body == "claude-ring · nach 12 Min.")
         #expect(request.content.userInfo["pid"] as? Int == 4_242)
+    }
+
+    @Test func `Names what the turn cost at API prices`() async throws {
+        let notifier = await makeNotifier(enabledSettings())
+        var asked: DateInterval?
+        notifier.turnCost = { _, interval in
+            asked = interval
+            return 4.2
+        }
+
+        runTurn(notifier, seconds: 12 * 60 + 5)
+        try await waitUntil { !log.delivered.isEmpty }
+
+        #expect(log.delivered.first?.content.body == "claude-ring · nach 12 Min. · \(4.2.formatted(.currency(code: "USD"))) zu API-Preisen")
+        #expect(abs((asked?.duration ?? 0) - (12 * 60 + 5)) < 1)
+    }
+
+    @Test func `Leaves out a cost below a cent`() async throws {
+        let notifier = await makeNotifier(enabledSettings())
+        notifier.turnCost = { _, _ in 0.004 }
+
+        runTurn(notifier, seconds: 120)
+        try await waitUntil { !log.delivered.isEmpty }
+
+        #expect(log.delivered.first?.content.body == "claude-ring · nach 2 Min.")
     }
 
     @Test func `Names the usage limit when it cut the turn short`() async throws {

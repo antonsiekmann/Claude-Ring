@@ -34,6 +34,12 @@ struct DoneAlertTracker {
         let session: ClaudeSession
         /// Time spent working in this turn, without the waits.
         let worked: TimeInterval
+        /// When the turn began; it ended at `session.since`.
+        let startedAt: Date
+
+        var interval: DateInterval {
+            DateInterval(start: startedAt, end: max(startedAt, session.since))
+        }
     }
 
     struct Changes: Equatable {
@@ -51,6 +57,7 @@ struct DoneAlertTracker {
         var workingSince: Date?
         /// Began before the app was watching, so its length is unknown.
         var isPartial: Bool
+        var startedAt: Date
     }
 
     private struct State {
@@ -85,7 +92,7 @@ struct DoneAlertTracker {
                    let start = turn.workingSince {
                     let worked = turn.worked + session.since.timeIntervalSince(start)
                     if worked >= minimumWork, !session.isBackground {
-                        changes.finished.append(Finished(session: session, worked: worked))
+                        changes.finished.append(Finished(session: session, worked: worked, startedAt: turn.startedAt))
                         state.isAnnounced = true
                     }
                 }
@@ -97,7 +104,7 @@ struct DoneAlertTracker {
                 } else {
                     // A new turn. Working since another moment means the end
                     // of the last one fell between two updates.
-                    state.turn = Turn(workingSince: session.since, isPartial: session.since < watchingSince)
+                    state.turn = Turn(workingSince: session.since, isPartial: session.since < watchingSince, startedAt: session.since)
                 }
             case .waiting:
                 if var turn = previous?.turn {
@@ -107,7 +114,7 @@ struct DoneAlertTracker {
                     turn.workingSince = nil
                     state.turn = turn
                 } else {
-                    state.turn = Turn(isPartial: session.since < watchingSince)
+                    state.turn = Turn(isPartial: session.since < watchingSince, startedAt: session.since)
                 }
             }
             if session.activity != .idle, state.isAnnounced {

@@ -134,7 +134,8 @@ in the menu bar only appears when you can do something, or when the data is olde
 The “Token usage” card shows how many tokens Claude Code used on this Mac and what they would have
 cost on the API: for the current session (the same 5-hour window as the ring), today, the current week
 (up to the weekly reset) and the last 30 days. A row's tooltip lists input, output, cache writes and
-cache reads, and the cost per model. Below it stands the pace: what the last hour cost.
+cache reads, and the cost per model. Below it stands the pace: what the last hour cost. With a daily
+budget (Notifications ▸ Cost), a bar shows how much of it today used, orange from 80% and red from 100%.
 
 **Per session:** the “Claude Code” card shows what each running session would have cost so far,
 subagents included, and below it how full its context is: the tokens of the latest request of its main
@@ -292,7 +293,9 @@ the process ID still belongs to the session, since macOS reuses them. Background
 inside tmux don't run in such an app, so their rows can't be clicked.
 
 **Done notification:** when a session goes from working back to idle after working at least the time
-set (1 minute by default), “Claude Code is done” names the project folder and how long it worked. The
+set (1 minute by default), “Claude Code is done” names the project folder and how long it worked;
+while the app reads the token usage, it also names what the answer cost at API prices, subagents
+included. The
 whole answer counts, minus the time Claude Code waited for you; an answer that ends in a question is
 left to the waiting notification. When the usage limit or an API error ended the answer, the
 notification says “Claude Code hit the usage limit” or “Claude Code was interrupted”. None comes after

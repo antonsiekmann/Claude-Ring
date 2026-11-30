@@ -314,3 +314,28 @@ struct UsageHistoryCSVTests {
             """)
     }
 }
+
+@MainActor
+struct TurnCostTests {
+    private let folder = TemporaryFolder("turn-cost")
+
+    @Test func `Adds up one session's answers within the turn`() {
+        let start = Date(timeIntervalSince1970: 1_796_025_600)
+        let store = TokenUsageStore(directory: folder.url)
+        store.showPreview(records: [
+            TokenUsageRecord(date: start.addingTimeInterval(-60), model: "claude-opus-5-5", counts: .init(output: 10), cost: 9,
+                             sessionID: "a"),
+            TokenUsageRecord(date: start.addingTimeInterval(30), model: "claude-opus-5-5", counts: .init(output: 10), cost: 1.5,
+                             sessionID: "a"),
+            TokenUsageRecord(date: start.addingTimeInterval(60), model: "claude-haiku-5-5", counts: .init(output: 10), cost: 0.5,
+                             sessionID: "a", isSidechain: true),
+            TokenUsageRecord(date: start.addingTimeInterval(90), model: "claude-opus-5-5", counts: .init(output: 10), cost: 7,
+                             sessionID: "b"),
+            TokenUsageRecord(date: start.addingTimeInterval(400), model: "claude-opus-5-5", counts: .init(output: 10), cost: 5,
+                             sessionID: "a"),
+        ])
+
+        #expect(store.cost(ofSession: "a", in: DateInterval(start: start, duration: 300)) == 2)
+        #expect(store.cost(ofSession: "c", in: DateInterval(start: start, duration: 300)) == 0)
+    }
+}

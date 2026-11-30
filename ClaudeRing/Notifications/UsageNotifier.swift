@@ -244,23 +244,30 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
             pendingDoneAlerts[id]?.cancel()
             pendingDoneAlerts[id] = Task { [weak self] in
                 try? await Task.sleep(for: delay)
+                guard !Task.isCancelled, let self else { return }
+                // The transcripts hold the turn's last answers by now.
+                let cost = await self.turnCost(finished.session, finished.interval)
                 guard !Task.isCancelled else { return }
-                self?.pendingDoneAlerts[id] = nil
-                self?.announceDone(finished, ending: ending)
+                self.pendingDoneAlerts[id] = nil
+                self.announceDone(finished, ending: ending, cost: cost)
             }
         }
     }
+
+    /// What a finished turn cost at API prices, from Claude Code's
+    /// transcripts; nil leaves it out. Set by the app delegate. Internal for tests.
+    @ObservationIgnored var turnCost: @MainActor (ClaudeSession, DateInterval) async -> Double? = { _, _ in nil }
 
     /// Whether the app a session runs in is the active one; tests decide
     /// themselves. Internal for tests.
     @ObservationIgnored var isInFront: @MainActor (ClaudeSession) -> Bool = { HostApp.of($0)?.isActive == true }
 
-    private func announceDone(_ finished: DoneAlertTracker.Finished, ending: TurnEnding) {
+    private func announceDone(_ finished: DoneAlertTracker.Finished, ending: TurnEnding, cost: Double?) {
         guard settings.notificationsEnabled, settings.notifiesWhenDone else { return }
         // Whoever looks at the terminal sees that it's done.
         guard !isInFront(finished.session) else { return }
         guard isAuthorized else {
-            recheckAuthorization { [weak self] in self?.announceDone(finished, ending: ending) }
+            recheckAuthorization { [weak self] in self?.announceDone(finished, ending: ending, cost: cost) }
             return
         }
         let session = finished.session
@@ -269,8 +276,11 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
         case .usageLimit: String(localized: "Claude Code hat das Nutzungslimit erreicht")
         case .failed: String(localized: "Claude Code wurde unterbrochen")
         }
-        post(id: Self.donePrefix + session.id, title: title,
-             body: String(localized: "\(session.projectName) · nach \(DoneAlertTracker.durationText(finished.worked))"),
+        var body = String(localized: "\(session.projectName) · nach \(DoneAlertTracker.durationText(finished.worked))")
+        if let cost, cost >= 0.01 {
+            body += " · " + String(localized: "\(cost.formatted(.currency(code: "USD"))) zu API-Preisen")
+        }
+        post(id: Self.donePrefix + session.id, title: title, body: body,
              userInfo: [Self.pidKey: Int(session.pid)],
              threadIdentifier: "done")
     }

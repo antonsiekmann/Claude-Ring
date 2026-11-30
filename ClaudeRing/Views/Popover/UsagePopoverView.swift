@@ -83,7 +83,8 @@ struct UsagePopoverView: View {
             if showsTokenCard, let tokenUsage {
                 TokenUsageCard(
                     windows: tokenUsage.lastScan == nil ? nil : tokenUsage.windows(for: monitor.snapshot),
-                    lastHourCost: tokenUsage.lastScan == nil ? nil : tokenUsage.totals(since: .now.addingTimeInterval(-3_600)).cost
+                    lastHourCost: tokenUsage.lastScan == nil ? nil : tokenUsage.totals(since: .now.addingTimeInterval(-3_600)).cost,
+                    dailyBudget: settings.dailyBudget
                 )
             }
 
@@ -355,6 +356,30 @@ private struct UsageBar: View {
     }
 }
 
+/// Today's cost against the daily budget, in the colors of the limits.
+private struct BudgetRow: View {
+    let spent: Double
+    let budget: Double
+
+    var body: some View {
+        let share = spent / budget
+        let level: UsageLevel = share >= 1 ? .critical : share >= 0.8 ? .warning : .normal
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text("Tagesbudget")
+                Spacer()
+                Text("\(Text(share, format: .percent.precision(.fractionLength(0)))) von \(Text(budget, format: .currency(code: "USD").precision(.fractionLength(0...2))))")
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+            }
+            .font(.caption)
+            UsageBar(fraction: min(share, 1), color: level.color)
+        }
+        .padding(.top, 4)
+        .accessibilityElement(children: .combine)
+    }
+}
+
 /// The mark where the ring or a bar would end at an even pace.
 private enum PaceMark {
     static func help(_ share: Double) -> String {
@@ -391,6 +416,8 @@ private struct TokenUsageCard: View {
     let windows: [TokenUsageWindow]?
     /// The pace: what the last hour cost.
     var lastHourCost: Double?
+    /// From Settings ▸ Notifications ▸ Cost; shown against today when set.
+    var dailyBudget: Double?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -415,6 +442,9 @@ private struct TokenUsageCard: View {
                 }
                 .font(.callout)
                 .monospacedDigit()
+                if let dailyBudget, dailyBudget > 0, let today = windows.first(where: { $0.id == .today }) {
+                    BudgetRow(spent: today.totals.cost, budget: dailyBudget)
+                }
             } else {
                 HStack(spacing: 6) {
                     ProgressView()

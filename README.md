@@ -157,7 +157,8 @@ Die Karte „Token-Verbrauch“ zeigt, wie viele Tokens Claude Code auf diesem M
 sie über die API gekostet hätten: für die laufende Sitzung (dasselbe 5-Stunden-Fenster wie der Ring),
 heute, die laufende Woche (bis zum Wochen-Reset) und die letzten 30 Tage. Der Tooltip einer Zeile
 nennt Eingabe, Ausgabe, Cache-Schreiben und Cache-Lesen sowie die Kosten pro Modell. Darunter steht
-das Tempo: was die letzte Stunde gekostet hat.
+das Tempo: was die letzte Stunde gekostet hat. Mit einem Tagesbudget (Mitteilungen ▸ Kosten) zeigt ein
+Balken, wie viel davon heute verbraucht ist, ab 80 % orange und ab 100 % rot.
 
 **Pro Sitzung:** Die Karte „Claude Code“ zeigt bei jeder laufenden Sitzung, was sie bisher gekostet
 hätte, Subagenten eingeschlossen, und darunter, wie voll ihr Kontext ist: die Tokens der letzten
@@ -327,7 +328,8 @@ anklicken.
 
 **Fertig-Mitteilung:** Geht eine Sitzung vom Arbeiten zurück auf frei, nachdem sie mindestens die
 eingestellte Zeit gearbeitet hat (Standard 1 Minute), kommt „Claude Code ist fertig“ mit Projektordner
-und Arbeitszeit. Gezählt wird die ganze Antwort ohne die Zeit, in der Claude Code auf dich gewartet
+und Arbeitszeit; liest die App den Token-Verbrauch, nennt sie auch, was die Antwort samt Subagenten zu
+API-Preisen gekostet hat. Gezählt wird die ganze Antwort ohne die Zeit, in der Claude Code auf dich gewartet
 hat; endet sie mit einer Frage, bleibt es bei der Warte-Mitteilung. Hat das Nutzungslimit oder ein
 API-Fehler die Antwort beendet, heißt die Mitteilung „Claude Code hat das Nutzungslimit erreicht“
 oder „Claude Code wurde unterbrochen“. Keine Mitteilung kommt nach einem Abbruch mit Esc (Claude Code

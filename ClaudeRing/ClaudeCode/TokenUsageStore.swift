@@ -302,6 +302,33 @@ final class TokenUsageStore {
         return windows
     }
 
+    /// What the answers of one session in `interval` cost, subagents included.
+    func cost(ofSession id: String, in interval: DateInterval) -> Double {
+        var cost = 0.0
+        for record in records[firstIndex(atOrAfter: interval.start)...] {
+            guard record.date <= interval.end else { break }
+            if record.sessionID == id {
+                cost += record.cost
+            }
+        }
+        return cost
+    }
+
+    /// The index of the first answer at or after `date`, by binary search.
+    private func firstIndex(atOrAfter date: Date) -> Int {
+        var low = records.startIndex
+        var high = records.endIndex
+        while low < high {
+            let middle = (low + high) / 2
+            if records[middle].date < date {
+                low = middle + 1
+            } else {
+                high = middle
+            }
+        }
+        return low
+    }
+
     /// The answers from `start` up to now.
     func totals(since start: Date) -> TokenUsageTotals {
         // Binary search for the first answer at or after `start`.

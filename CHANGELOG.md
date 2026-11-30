@@ -59,6 +59,8 @@ Release-Job ab.
 - Claude-Status: Wer Mitteilungen zu Störungen bekommt, erfährt auch, wann eine behoben oder eine
   Wartung beendet ist.
 - Statistik: „Verlauf als CSV exportieren …“ sichert jeden Abruf der Limits mit ihren Resets.
+- „Claude Code ist fertig“ nennt auch, was die Antwort samt Subagenten zu API-Preisen gekostet hat.
+- Mit einem Tagesbudget zeigt die Karte „Token-Verbrauch“, wie viel davon heute verbraucht ist.
 
 ### Geändert
 

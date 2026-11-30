@@ -76,6 +76,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         notifier.openUpdate = { [weak self] in self?.openSettings(tab: .general) }
         notifier.showSessions = { [weak self] in self?.statusItemController?.showPopover() }
         notifier.openStatistics = { [weak self] in self?.showStatistics() }
+        // The done notification names what the turn cost.
+        notifier.turnCost = { [settings, tokenUsage] session, interval in
+            guard settings.readsTokenUsage, let id = session.sessionID else { return nil }
+            await tokenUsage.scan()
+            // A little room for the clocks of the hook and the transcript.
+            return tokenUsage.cost(ofSession: id, in: DateInterval(start: interval.start.addingTimeInterval(-2),
+                                                                   end: interval.end.addingTimeInterval(10)))
+        }
         statusItemController?.openStatistics = { [weak self] in self?.showStatistics() }
 
         let monitor = monitor
