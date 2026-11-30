@@ -148,10 +148,12 @@ final class AppSettings {
         didSet { defaults.set(showsTokenUsage, forKey: Key.showsTokenUsage) }
     }
     /// Whether the transcripts are read at all: for the popover's card, for
-    /// a cost in the menu bar, the daily or weekly budget or the summaries.
+    /// a cost in the menu bar, the daily or weekly budget, expensive sessions
+    /// or the summaries.
     var readsTokenUsage: Bool {
         showsTokenUsage || menuBarValue.isCost
-            || (notificationsEnabled && (dailyBudget != nil || weeklyBudget != nil || notifiesWeeklyDigest || notifiesMonthlyDigest))
+            || (notificationsEnabled && (dailyBudget != nil || weeklyBudget != nil || expensiveSessionAmount != nil
+                || notifiesWeeklyDigest || notifiesMonthlyDigest))
     }
 
     // MARK: Notifications
@@ -253,6 +255,11 @@ final class AppSettings {
     var weeklyBudget: Double? {
         didSet { defaults.set(weeklyBudget, forKey: Key.weeklyBudget) }
     }
+    /// US dollars at API list prices from which a running Claude Code
+    /// session counts as expensive and gets a notification; nil sends nothing.
+    var expensiveSessionAmount: Double? {
+        didSet { defaults.set(expensiveSessionAmount, forKey: Key.expensiveSessionAmount) }
+    }
     /// A look back at the week after the weekly limit started over.
     var notifiesWeeklyDigest: Bool {
         didSet { defaults.set(notifiesWeeklyDigest, forKey: Key.notifiesWeeklyDigest) }
@@ -314,6 +321,8 @@ final class AppSettings {
         notifiesWhenContextFull = defaults.bool(forKey: Key.notifiesWhenContextFull, default: true)
         dailyBudget = defaults.object(forKey: Key.dailyBudget) == nil ? nil : defaults.double(forKey: Key.dailyBudget)
         weeklyBudget = defaults.object(forKey: Key.weeklyBudget) == nil ? nil : defaults.double(forKey: Key.weeklyBudget)
+        expensiveSessionAmount = defaults.object(forKey: Key.expensiveSessionAmount) == nil
+            ? nil : defaults.double(forKey: Key.expensiveSessionAmount)
         notifiesWeeklyDigest = defaults.bool(forKey: Key.notifiesWeeklyDigest, default: false)
         notifiesMonthlyDigest = defaults.bool(forKey: Key.notifiesMonthlyDigest, default: false)
         notificationsPausedUntil = defaults.object(forKey: Key.notificationsPausedUntil) as? Date
@@ -350,6 +359,7 @@ final class AppSettings {
         static let notifiesWhenContextFull = "notifiesWhenContextFull"
         static let dailyBudget = "dailyBudget"
         static let weeklyBudget = "weeklyBudget"
+        static let expensiveSessionAmount = "expensiveSessionAmount"
         static let notifiesWeeklyDigest = "notifiesWeeklyDigest"
         static let notifiesMonthlyDigest = "notifiesMonthlyDigest"
         static let notificationsPausedUntil = "notificationsPausedUntil"

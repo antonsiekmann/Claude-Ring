@@ -241,13 +241,15 @@ struct ViewSnapshotTests {
                        name: "settings-notifications-forecast")
     }
 
-    /// The daily and the weekly budget switched on, each with its amount.
+    /// The daily and the weekly budget and expensive sessions switched on,
+    /// each with its amount.
     @Test(.enabled(if: directory != nil))
     func `Render the budgets in the notification settings`() async throws {
         let settings = AppSettings(defaults: store.defaults)
         settings.notificationsEnabled = true
         settings.dailyBudget = 100
         settings.weeklyBudget = 500
+        settings.expensiveSessionAmount = 50
         let notifier = UsageNotifier(settings: settings, defaults: store.defaults, authorizationStatus: { .authorized })
         await notifier.refreshAuthorization()
         try Self.write(NotificationSettingsView(settings: settings, notifier: notifier).frame(width: 520),

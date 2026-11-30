@@ -237,8 +237,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// After each scan of the transcripts: the running sessions' contexts and
-    /// the cost of today and of the week go to the notifier, for "Kontext
-    /// fast voll" and the budgets.
+    /// costs and the cost of today and of the week go to the notifier, for
+    /// "Kontext fast voll", expensive sessions and the budgets.
     private func observeTokenUsageForNotifications() {
         let tokenUsage = tokenUsage
         let sessions = sessions
@@ -257,6 +257,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 let running = sessions.sessions
                 let usage = SessionUsage.bySession(tokenUsage.records, sessionIDs: Set(running.compactMap(\.sessionID)))
                 notifier.contextChanged(sessions: running, usage: usage)
+                notifier.sessionCostChanged(sessions: running, usage: usage)
                 notifier.dailyCostChanged(tokenUsage.totals(since: Calendar.current.startOfDay(for: .now)).cost)
                 // The same week as the token card's "Woche" row.
                 let now = Date.now
