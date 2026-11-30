@@ -119,6 +119,10 @@ final class AppSettings {
     var showsBreakdown: Bool {
         didSet { defaults.set(showsBreakdown, forKey: Key.showsBreakdown) }
     }
+    /// A mark at the ring and the bars where an even pace would stand.
+    var showsPaceMarks: Bool {
+        didSet { defaults.set(showsPaceMarks, forKey: Key.showsPaceMarks) }
+    }
     var showsClaudeSessions: Bool {
         didSet { defaults.set(showsClaudeSessions, forKey: Key.showsClaudeSessions) }
     }
@@ -255,6 +259,7 @@ final class AppSettings {
         showsStatusDot = defaults.bool(forKey: Key.showsStatusDot, default: true)
         showsModelLimits = defaults.bool(forKey: Key.showsModelLimits, default: true)
         showsBreakdown = defaults.bool(forKey: Key.showsBreakdown, default: true)
+        showsPaceMarks = defaults.bool(forKey: Key.showsPaceMarks, default: true)
         showsClaudeSessions = defaults.bool(forKey: Key.showsClaudeSessions, default: true)
         showsTokenUsage = defaults.bool(forKey: Key.showsTokenUsage, default: true)
         notificationsEnabled = defaults.bool(forKey: Key.notificationsEnabled, default: false)
@@ -297,6 +302,7 @@ final class AppSettings {
         static let showsStatusDot = "showsStatusDot"
         static let showsModelLimits = "showsModelLimits"
         static let showsBreakdown = "showsBreakdown"
+        static let showsPaceMarks = "showsPaceMarks"
         static let showsClaudeSessions = "showsClaudeSessions"
         static let showsTokenUsage = "showsTokenUsage"
         static let notificationsEnabled = "notificationsEnabled"

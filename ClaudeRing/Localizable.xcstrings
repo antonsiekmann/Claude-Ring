@@ -4460,6 +4460,136 @@
           }
         }
       }
+    },
+    "Marke für gleichmäßiges Tempo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mark for an even pace"
+          }
+        }
+      }
+    },
+    "Ein Strich an Ring und Balken zeigt, wie viel bei gleichmäßigem Verbrauch bis zum Reset noch übrig wäre. Endet der Balken davor, verbrauchst du schneller." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A mark on the ring and the bars shows how much would be left until the reset at an even pace. If the bar ends before it, you're using it faster."
+          }
+        }
+      }
+    },
+    "Bei gleichmäßigem Verbrauch wären jetzt noch %lld %% übrig." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At an even pace, %lld%% would be left now."
+          }
+        }
+      }
+    },
+    "Mitteilungen von Claude Ring pausieren" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause Claude Ring Notifications"
+          }
+        }
+      }
+    },
+    "Keine Mitteilungen von Claude Ring für die gewählte Dauer, etwa während eines Termins. Was in der Pause anfällt, wird verworfen, nicht nachgeholt." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No notifications from Claude Ring for the chosen time, for example during a meeting. What comes up during the pause is dropped, not delivered later."
+          }
+        }
+      }
+    },
+    "Dauer" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duration"
+          }
+        }
+      }
+    },
+    "Mitteilungen von Claude Ring pausieren: ${duration}" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause Claude Ring notifications: ${duration}"
+          }
+        }
+      }
+    },
+    "Mitteilungen von Claude Ring laufen wieder." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Ring notifications are back on."
+          }
+        }
+      }
+    },
+    "Mitteilungen von Claude Ring pausiert bis %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Ring notifications paused until %@."
+          }
+        }
+      }
+    },
+    "1 Stunde" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Hour"
+          }
+        }
+      }
+    },
+    "4 Stunden" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "4 Hours"
+          }
+        }
+      }
+    },
+    "Statistik von Claude Ring öffnen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Claude Ring Statistics"
+          }
+        }
+      }
+    },
+    "Öffnet das Statistikfenster mit Kosten, Projekten, Modellen und Sitzungen der letzten 30 Tage." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the statistics window with the cost, projects, models and sessions of the last 30 days."
+          }
+        }
+      }
     }
   },
   "version" : "1.3"

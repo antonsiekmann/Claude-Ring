@@ -36,7 +36,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Before an action from Shortcuts can ask for the app's data.
     func applicationWillFinishLaunching(_ notification: Notification) {
         guard !AppEnvironment.isRunningTests else { return }
-        IntentDependencies.register(monitor: monitor, tokenUsage: tokenUsage, settings: settings)
+        let windows = AppWindows()
+        windows.openStatistics = { [weak self] in self?.showStatistics() }
+        IntentDependencies.register(monitor: monitor, tokenUsage: tokenUsage, settings: settings, windows: windows)
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {

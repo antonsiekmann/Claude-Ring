@@ -58,14 +58,16 @@ struct UsagePopoverView: View {
         VStack(alignment: .leading, spacing: 12) {
             if let snapshot = monitor.snapshot {
                 if let session = snapshot.session {
-                    SessionHero(info: session, thresholds: settings.thresholds, history: monitor.history)
+                    SessionHero(info: session, thresholds: settings.thresholds, history: monitor.history,
+                                showsPaceMark: settings.showsPaceMarks)
                 }
                 if let weekly = snapshot.weekly {
-                    UsageCard(info: weekly, thresholds: settings.thresholds, history: monitor.history)
+                    UsageCard(info: weekly, thresholds: settings.thresholds, history: monitor.history,
+                              showsPaceMark: settings.showsPaceMarks)
                 }
                 if settings.showsModelLimits {
                     ForEach(snapshot.scopedWeekly) { info in
-                        UsageCard(info: info, thresholds: settings.thresholds)
+                        UsageCard(info: info, thresholds: settings.thresholds, showsPaceMark: settings.showsPaceMarks)
                     }
                 }
                 if settings.showsBreakdown && !snapshot.breakdown.isEmpty {
@@ -172,10 +174,12 @@ private struct SessionHero: View {
     let thresholds: UsageThresholds
     /// For the forecast line; without it there is none.
     var history: UsageHistory?
+    var showsPaceMark = true
 
     var body: some View {
         HStack(spacing: 16) {
-            UsageRing(remainingPercent: info.remainingPercent, level: info.level(thresholds))
+            UsageRing(remainingPercent: info.remainingPercent, level: info.level(thresholds),
+                      evenPace: showsPaceMark ? info.timeLeftShare(at: .now) : nil)
                 .frame(width: 96, height: 96)
             VStack(alignment: .leading, spacing: 4) {
                 Text("Aktuelle Sitzung")
@@ -209,6 +213,8 @@ private struct SessionHero: View {
 private struct UsageRing: View {
     let remainingPercent: Double
     let level: UsageLevel
+    /// Where the ring would end at an even pace, as a share; nil draws no mark.
+    var evenPace: Double?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -224,6 +230,18 @@ private struct UsageRing: View {
                     style: StrokeStyle(lineWidth: 10, lineCap: .round)
                 )
                 .rotationEffect(.degrees(-90))
+            if let evenPace {
+                // Across the ring at the top, then turned clockwise like the ring.
+                GeometryReader { proxy in
+                    Capsule()
+                        .fill(Color.primary.opacity(0.55))
+                        .frame(width: 2, height: 16)
+                        .position(x: proxy.size.width / 2, y: proxy.size.height / 2 - min(proxy.size.width, proxy.size.height) / 2)
+                }
+                .rotationEffect(.degrees(360 * evenPace))
+                .help(PaceMark.help(evenPace))
+                .accessibilityHidden(true)
+            }
             VStack(spacing: 0) {
                 Text("\(Int(remainingPercent.rounded())) %")
                     .font(.system(.title2, design: .rounded, weight: .semibold))
@@ -269,6 +287,7 @@ private struct UsageCard: View {
     /// For the forecast line of the weekly limit; the history keeps no
     /// limits of single models.
     var history: UsageHistory?
+    var showsPaceMark = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -280,7 +299,8 @@ private struct UsageCard: View {
                     .font(.subheadline.weight(.semibold))
                     .monospacedDigit()
             }
-            UsageBar(fraction: info.remainingPercent / 100, color: info.level(thresholds).color)
+            UsageBar(fraction: info.remainingPercent / 100, color: info.level(thresholds).color,
+                     evenPace: showsPaceMark ? info.timeLeftShare(at: .now) : nil)
             HStack {
                 Text("\(Int(info.usedPercent.rounded())) % genutzt")
                 Spacer()
@@ -306,6 +326,8 @@ private struct UsageCard: View {
 private struct UsageBar: View {
     let fraction: Double
     let color: Color
+    /// Where the bar would end at an even pace; nil draws no mark.
+    var evenPace: Double?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -315,10 +337,25 @@ private struct UsageBar: View {
                 Capsule()
                     .fill(color.gradient)
                     .frame(width: max(proxy.size.height, proxy.size.width * min(max(fraction, 0), 1)))
+                if let evenPace {
+                    Capsule()
+                        .fill(Color.primary.opacity(0.55))
+                        .frame(width: 2, height: proxy.size.height + 6)
+                        .offset(x: proxy.size.width * evenPace - 1)
+                        .accessibilityHidden(true)
+                }
             }
         }
         .frame(height: 6)
+        .help(evenPace.map(PaceMark.help) ?? "")
         .animation(reduceMotion ? nil : .smooth, value: fraction)
+    }
+}
+
+/// The mark where the ring or a bar would end at an even pace.
+private enum PaceMark {
+    static func help(_ share: Double) -> String {
+        String(localized: "Bei gleichmäßigem Verbrauch wären jetzt noch \(Int((share * 100).rounded())) % übrig.")
     }
 }
 

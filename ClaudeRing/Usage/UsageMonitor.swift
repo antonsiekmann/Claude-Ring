@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import Observation
 import OSLog
@@ -160,6 +161,10 @@ final class UsageMonitor {
     @ObservationIgnored var rejectedTokenRetry: Duration = .seconds(60 * 60)
     /// Automatic triggers leave data this young alone.
     private static let minimumAutomaticAge: TimeInterval = 60
+    /// The account the data shown and the history belong to, as a
+    /// fingerprint. Kept across launches and sign-outs, so a switch counts
+    /// whenever it happened.
+    @ObservationIgnored private var knownAccount: String?
 
     init(
         settings: AppSettings,
@@ -177,6 +182,7 @@ final class UsageMonitor {
         self.history = history
         self.loginChecker = loginChecker
         self.profileReader = profileReader
+        knownAccount = cache?.account
         if let cached = cache?.load() {
             lastUpdated = cached.fetchedAt
             show(cached.snapshot)
@@ -450,19 +456,34 @@ final class UsageMonitor {
             return
         }
         // After a switch to another account, the cached token still belongs
-        // to the old one until it expires; read the new one now.
-        if let identity = fresh?.identity, let previous = profile?.identity, identity != previous {
-            logger.info("Claude Code switched accounts")
-            await credentials.invalidate()
-            forgetAccountData()
+        // to the old one until it expires; read the new one now. The account
+        // is remembered across launches and sign-outs, so a switch while the
+        // app wasn't running, or after signing out, counts as well.
+        if let identity = fresh?.identity {
+            let account = Self.fingerprint(of: identity)
+            if let knownAccount, knownAccount != account {
+                logger.info("Claude Code switched accounts")
+                await credentials.invalidate()
+                forgetAccountData()
+            }
+            if knownAccount != account {
+                knownAccount = account
+                cache?.account = account
+            }
         }
         profile = fresh
+    }
+
+    /// Enough of a hash to tell accounts apart, without keeping their IDs.
+    nonisolated static func fingerprint(of identity: String) -> String {
+        SHA256.hash(data: Data(identity.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()
     }
 
     /// The usage shown and the failures counted belong to the previous
     /// account; none of it may appear under the new account's plan.
     private func forgetAccountData() {
         show(nil)
+        cache?.clear()
         history?.removeAll()
         lastUpdated = nil
         tokenExpiry = nil

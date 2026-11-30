@@ -10,7 +10,19 @@ struct UsageSnapshotCache {
     }
 
     private static let key = "lastUsage"
+    private static let accountKey = "lastUsageAccount"
     let defaults: UserDefaults
+
+    /// A fingerprint of the account the data and the usage history belong
+    /// to: a hash, not the account's IDs.
+    var account: String? {
+        get { defaults.string(forKey: Self.accountKey) }
+        nonmutating set { defaults.set(newValue, forKey: Self.accountKey) }
+    }
+
+    func clear() {
+        defaults.removeObject(forKey: Self.key)
+    }
 
     func load() -> Entry? {
         guard let data = defaults.data(forKey: Self.key) else { return nil }

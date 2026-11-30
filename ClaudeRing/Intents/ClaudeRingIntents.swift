@@ -59,6 +59,77 @@ struct ClaudeCodeCostIntent: AppIntent {
     }
 }
 
+/// Pauses Claude Ring's notifications like the status item's menu, for a
+/// meeting or a focus block; "Fortsetzen" ends a pause.
+struct PauseNotificationsIntent: AppIntent {
+    static let title: LocalizedStringResource = "Mitteilungen von Claude Ring pausieren"
+    static let description: IntentDescription? = "Keine Mitteilungen von Claude Ring für die gewählte Dauer, etwa während eines Termins. Was in der Pause anfällt, wird verworfen, nicht nachgeholt."
+    static let supportedModes: IntentModes = .background
+
+    @Parameter(title: "Dauer", default: .oneHour)
+    var duration: PauseDuration
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Mitteilungen von Claude Ring pausieren: \(\.$duration)")
+    }
+
+    @Dependency private var settings: AppSettings
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        guard let until = duration.end(now: .now, calendar: .current) else {
+            settings.notificationsPausedUntil = nil
+            return .result(dialog: "Mitteilungen von Claude Ring laufen wieder.")
+        }
+        settings.notificationsPausedUntil = until
+        return .result(dialog: "Mitteilungen von Claude Ring pausiert bis \(until.formatted(date: .omitted, time: .shortened)).")
+    }
+}
+
+/// How long notifications pause; the same choices as in the status item's menu.
+enum PauseDuration: String, AppEnum {
+    case oneHour, fourHours, untilTomorrow, resume
+
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Dauer"
+    static let caseDisplayRepresentations: [PauseDuration: DisplayRepresentation] = [
+        .oneHour: "1 Stunde",
+        .fourHours: "4 Stunden",
+        .untilTomorrow: "Bis morgen früh",
+        .resume: "Fortsetzen",
+    ]
+
+    /// When the pause ends; nil resumes at once.
+    func end(now: Date, calendar: Calendar) -> Date? {
+        switch self {
+        case .oneHour: StatusItemController.pauseEnd(hours: 1, now: now, calendar: calendar)
+        case .fourHours: StatusItemController.pauseEnd(hours: 4, now: now, calendar: calendar)
+        case .untilTomorrow: StatusItemController.pauseEnd(hours: 0, now: now, calendar: calendar)
+        case .resume: nil
+        }
+    }
+}
+
+/// Opens the statistics window.
+struct OpenStatisticsIntent: AppIntent {
+    static let title: LocalizedStringResource = "Statistik von Claude Ring öffnen"
+    static let description: IntentDescription? = "Öffnet das Statistikfenster mit Kosten, Projekten, Modellen und Sitzungen der letzten 30 Tage."
+    static let supportedModes: IntentModes = .foreground(.immediate)
+
+    @Dependency private var windows: AppWindows
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        windows.openStatistics()
+        return .result()
+    }
+}
+
+/// Opens the app's windows for the actions above; set by the app delegate.
+@MainActor
+final class AppWindows {
+    var openStatistics: () -> Void = {}
+}
+
 extension CostPeriod: AppEnum {
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Zeitraum"
     static let caseDisplayRepresentations: [CostPeriod: DisplayRepresentation] = [
@@ -174,15 +245,34 @@ struct ClaudeRingShortcuts: AppShortcutsProvider {
             shortTitle: "API-Kosten",
             systemImageName: "dollarsign.circle"
         )
+        AppShortcut(
+            intent: OpenStatisticsIntent(),
+            phrases: [
+                "\(.applicationName) Statistik öffnen",
+                "Statistik von \(.applicationName)",
+            ],
+            shortTitle: "Statistik",
+            systemImageName: "chart.bar.xaxis"
+        )
+        AppShortcut(
+            intent: PauseNotificationsIntent(),
+            phrases: [
+                "\(.applicationName) Mitteilungen pausieren",
+                "Mitteilungen von \(.applicationName) pausieren",
+            ],
+            shortTitle: "Mitteilungen pausieren",
+            systemImageName: "bell.slash"
+        )
     }
 }
 
 /// The running app's data for the actions above.
 enum IntentDependencies {
     @MainActor
-    static func register(monitor: UsageMonitor, tokenUsage: TokenUsageStore, settings: AppSettings) {
+    static func register(monitor: UsageMonitor, tokenUsage: TokenUsageStore, settings: AppSettings, windows: AppWindows) {
         AppDependencyManager.shared.add(dependency: monitor)
         AppDependencyManager.shared.add(dependency: tokenUsage)
         AppDependencyManager.shared.add(dependency: settings)
+        AppDependencyManager.shared.add(dependency: windows)
     }
 }

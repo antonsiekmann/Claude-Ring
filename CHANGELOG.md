@@ -52,6 +52,9 @@ Release-Job ab.
   Mitteilungen ▸ Vorhersage, standardmäßig aus).
 - Statistik: eine Karte „Sitzungen“ mit ihrer Anzahl, den Kosten im Schnitt, dem Anteil der Subagenten
   und den fünf teuersten Sitzungen.
+- Tempo-Marke: Ein Strich an Ring und Wochenbalken zeigt, wie viel bei gleichmäßigem Verbrauch noch
+  übrig wäre (abschaltbar unter Einstellungen ▸ Popover).
+- Neue Kurzbefehle „Statistik von Claude Ring öffnen“ und „Mitteilungen von Claude Ring pausieren“.
 
 ### Geändert
 
@@ -68,6 +71,9 @@ Release-Job ab.
   merkt sich Claude Ring die Einstellung selbst und meldet sich nach einem Update wieder an. Wer von
   1.2.5 oder älter kommt, wird einmal im Popover gefragt, weil diese Versionen sie sich noch nicht
   gemerkt haben.
+- Ein Kontowechsel in Claude Code fällt auch auf, wenn er geschah, während Claude Ring nicht lief,
+  oder nach Ab- und Anmelden: Dann verschwinden die zuletzt gespeicherten Werte und der Verlauf des
+  alten Kontos. Claude Ring merkt sich dafür nur einen Hash des Kontos, nicht seine Kennungen.
 
 ## 1.2.5
 

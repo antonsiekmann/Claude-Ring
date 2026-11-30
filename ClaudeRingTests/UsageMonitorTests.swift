@@ -285,6 +285,63 @@ struct UsageMonitorTests {
         #expect(monitor.needsAttention)
     }
 
+    @Test func `Forgets the old account's data after a switch it didn't see`() async {
+        StubUsageServer.reset([.status(200, body: StubUsageServer.usageBody), .status(429)])
+        let profiles = ScriptedProfiles()
+        profiles.set(.success(ClaudeAccountProfile(organizationType: "claude_max", accountID: "a", organizationID: "o1")))
+        let cache = UsageSnapshotCache(defaults: store.defaults)
+        let history = UsageHistory(defaults: nil)
+        func monitor() -> UsageMonitor {
+            let keychain = ScriptedKeychain([.success(credentialsJSON(token: "t", expiresAt: .now.addingTimeInterval(3_600)))])
+            return UsageMonitor(
+                settings: AppSettings(defaults: store.defaults),
+                credentials: CredentialProvider(keychain: keychain, fallbackFileURL: noFallbackFile, minimumReloadInterval: .zero),
+                apiClient: StubUsageServer.makeClient(), cache: cache, history: history,
+                loginChecker: SwitchableLoginChecker(), profileReader: profiles
+            )
+        }
+        _ = await monitor().refreshAndScheduleNext()
+        #expect(!history.samples.isEmpty)
+        #expect(cache.load() != nil)
+
+        // Another account signed in while Claude Ring wasn't running.
+        profiles.set(.success(ClaudeAccountProfile(organizationType: "claude_pro", accountID: "b", organizationID: "o2")))
+        let next = monitor()
+        #expect(next.snapshot != nil)
+        _ = await next.refreshAndScheduleNext()
+
+        #expect(next.snapshot == nil)
+        #expect(history.samples.isEmpty)
+        #expect(cache.load() == nil)
+        // A hash, not the account's IDs.
+        #expect(cache.account == UsageMonitor.fingerprint(of: "b/o2"))
+        #expect(cache.account?.contains("o2") == false)
+    }
+
+    @Test func `Notices a switch across a sign-out`() async {
+        StubUsageServer.reset([.status(200, body: StubUsageServer.usageBody), .status(200, body: StubUsageServer.usageBody), .status(429)])
+        let keychain = ScriptedKeychain([.success(credentialsJSON(token: "t", expiresAt: .now.addingTimeInterval(3_600)))])
+        let profiles = ScriptedProfiles()
+        profiles.set(.success(ClaudeAccountProfile(organizationType: "claude_max", accountID: "a", organizationID: "o1")))
+        let history = UsageHistory(defaults: nil)
+        let monitor = UsageMonitor(
+            settings: AppSettings(defaults: store.defaults),
+            credentials: CredentialProvider(keychain: keychain, fallbackFileURL: noFallbackFile, minimumReloadInterval: .zero),
+            apiClient: StubUsageServer.makeClient(), cache: nil, history: history,
+            loginChecker: SwitchableLoginChecker(), profileReader: profiles
+        )
+        _ = await monitor.refreshAndScheduleNext()
+
+        profiles.set(.success(nil))
+        _ = await monitor.refreshAndScheduleNext()
+        profiles.set(.success(ClaudeAccountProfile(organizationType: "claude_pro", accountID: "b", organizationID: "o2")))
+        _ = await monitor.refreshAndScheduleNext()
+
+        #expect(monitor.snapshot == nil)
+        #expect(history.samples.isEmpty)
+        #expect(await keychain.reads == 2)
+    }
+
     @Test func `Keeps the plan while Claude Code's file can't be read`() async {
         StubUsageServer.reset([.status(200, body: StubUsageServer.usageBody)])
         let keychain = ScriptedKeychain([.success(credentialsJSON(token: "t", expiresAt: .now.addingTimeInterval(3_600)))])

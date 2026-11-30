@@ -252,3 +252,43 @@ struct WeeklyForecastAlertTests {
         #expect(collected.requests.map(\.identifier).contains(WeeklyForecastAlert.notificationID))
     }
 }
+
+struct PaceMarkTests {
+    private let now = Date(timeIntervalSince1970: 1_796_025_600)
+
+    @Test func `Puts the mark where an even pace would stand`() throws {
+        let weekly = UsageWindowInfo(id: "weekly", usedPercent: 64, resetsAt: now.addingTimeInterval(3 * 86_400))
+        let opus = UsageWindowInfo(id: "weekly_scoped_opus", usedPercent: 10, resetsAt: now.addingTimeInterval(7 * 86_400))
+        let session = UsageWindowInfo(id: "session", usedPercent: 13, resetsAt: now.addingTimeInterval(2.5 * 3_600))
+
+        #expect(abs(try #require(weekly.timeLeftShare(at: now)) - 3.0 / 7) < 1e-9)
+        #expect(opus.timeLeftShare(at: now) == 1)
+        #expect(session.timeLeftShare(at: now) == 0.5)
+    }
+
+    @Test func `Leaves the mark out without a reset ahead in the window`() {
+        #expect(UsageWindowInfo(id: "weekly", usedPercent: 10, resetsAt: nil).timeLeftShare(at: now) == nil)
+        #expect(UsageWindowInfo(id: "weekly", usedPercent: 10, resetsAt: now.addingTimeInterval(-60)).timeLeftShare(at: now) == nil)
+        #expect(UsageWindowInfo(id: "session", usedPercent: 10, resetsAt: now.addingTimeInterval(6 * 3_600)).timeLeftShare(at: now) == nil)
+        #expect(UsageWindowInfo(id: "other", usedPercent: 10, resetsAt: now.addingTimeInterval(60)).timeLeftShare(at: now) == nil)
+    }
+}
+
+struct PauseDurationTests {
+    private var calendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Berlin")!
+        return calendar
+    }
+
+    /// 30 Nov 2026, 09:00 in Berlin.
+    private let now = Date(timeIntervalSince1970: 1_796_025_600)
+
+    @Test func `Offers the pauses of the menu and a way back`() {
+        #expect(PauseDuration.oneHour.end(now: now, calendar: calendar) == now.addingTimeInterval(3_600))
+        #expect(PauseDuration.fourHours.end(now: now, calendar: calendar) == now.addingTimeInterval(4 * 3_600))
+        // Tuesday 08:00 in Berlin.
+        #expect(PauseDuration.untilTomorrow.end(now: now, calendar: calendar) == Date(timeIntervalSince1970: 1_796_108_400))
+        #expect(PauseDuration.resume.end(now: now, calendar: calendar) == nil)
+    }
+}

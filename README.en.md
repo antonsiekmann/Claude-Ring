@@ -88,12 +88,16 @@ Applications. Open it again any time via **right-click ▸ Setup…** or **Setti
   week (“Expected to run out Wed 2:00 PM”). Optionally, a notification comes about 30 minutes ahead.
 - **Keyboard shortcut:** if you like, ⌃⌥⌘C (or ⌃⌥⌘U, ⌃⌥⌘ Space) opens and closes the popover from any
   app, without an Accessibility permission. Off by default; turn it on under Settings ▸ General.
-- **Shortcuts:** the actions “Get Claude Usage” and “Claude Code API Cost” are available in the
-  Shortcuts app, in Spotlight and for Siri.
+- **Shortcuts:** the actions “Get Claude Usage”, “Claude Code API Cost”, “Open Claude Ring Statistics”
+  and “Pause Claude Ring Notifications” are available in the Shortcuts app, in Spotlight and for Siri,
+  for example to pause notifications during a meeting.
 - **Statistics (right-click ▸ Statistics…):** a window with Claude Code's last 30 days: cost per day by
   model, projects and models with their share, the most expensive sessions, what the prompt cache
   saved, when Claude Code works, the
   value compared with your subscription, a summary to copy, and a CSV export.
+- **Pace mark:** a thin mark on the ring and the weekly bars shows how much would be left until the
+  reset at an even pace. If the bar ends before it, you're using it faster than evenly. Can be turned
+  off under Settings ▸ Popover.
 - **Pause notifications (right-click):** for 1 hour, 4 hours or until 8 o'clock tomorrow. What comes
   up during the pause is dropped, not delivered later; the test notification still comes. The settings
   show the pause with a button to resume.

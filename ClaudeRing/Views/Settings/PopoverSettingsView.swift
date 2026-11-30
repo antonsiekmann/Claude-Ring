@@ -16,6 +16,13 @@ struct PopoverSettingsView: View {
                 Text("Die aktuelle Sitzung und das Wochenlimit für alle Modelle sind immer zu sehen. Den Token-Verbrauch liest die App aus den Protokollen von Claude Code auf diesem Mac, nur die Zähler, nie die Inhalte.")
                     .foregroundStyle(.secondary)
             }
+
+            Section {
+                Toggle("Marke für gleichmäßiges Tempo", isOn: $settings.showsPaceMarks)
+            } footer: {
+                Text("Ein Strich an Ring und Balken zeigt, wie viel bei gleichmäßigem Verbrauch bis zum Reset noch übrig wäre. Endet der Balken davor, verbrauchst du schneller.")
+                    .foregroundStyle(.secondary)
+            }
         }
         .formStyle(.grouped)
     }

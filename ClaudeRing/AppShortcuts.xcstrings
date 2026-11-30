@@ -50,6 +50,52 @@
           }
         }
       }
+    },
+    "${applicationName} Statistik öffnen" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "new",
+            "values" : [
+              "${applicationName} Statistik öffnen",
+              "Statistik von ${applicationName}"
+            ]
+          }
+        },
+        "en" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Open ${applicationName} statistics",
+              "Show statistics from ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "${applicationName} Mitteilungen pausieren" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "new",
+            "values" : [
+              "${applicationName} Mitteilungen pausieren",
+              "Mitteilungen von ${applicationName} pausieren"
+            ]
+          }
+        },
+        "en" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Pause ${applicationName} notifications",
+              "Pause notifications from ${applicationName}"
+            ]
+          }
+        }
+      }
     }
   },
   "version" : "1.3"

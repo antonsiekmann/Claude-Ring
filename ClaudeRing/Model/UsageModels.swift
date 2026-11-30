@@ -116,6 +116,20 @@ struct UsageWindowInfo: Identifiable, Equatable, Codable {
         max(0, min(100, 100 - usedPercent))
     }
 
+    /// How long the window lasts; it starts at the reset minus this.
+    var duration: TimeInterval? {
+        if id == "session" { return 5 * 3_600 }
+        return id.hasPrefix("weekly") ? 7 * 86_400 : nil
+    }
+
+    /// The share of the window's time still to go: what would be left at an
+    /// even pace. Nil without a reset ahead within the window.
+    func timeLeftShare(at now: Date) -> Double? {
+        guard let resetsAt, let duration else { return nil }
+        let share = resetsAt.timeIntervalSince(now) / duration
+        return share > 0 && share <= 1 ? share : nil
+    }
+
     /// Made when shown rather than stored, so it follows the app's language,
     /// also for data restored from the cache.
     var title: String {

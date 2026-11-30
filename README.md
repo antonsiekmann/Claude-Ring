@@ -98,13 +98,17 @@ Willkommensfenster benutzt hat, bekommt es nach dem Update nicht zu sehen.
   30 Minuten vorher eine Mitteilung.
 - **Tastenkürzel:** Auf Wunsch öffnet und schließt ⌃⌥⌘C (oder ⌃⌥⌘U, ⌃⌥⌘ Leertaste) das Popover aus
   jeder App heraus, ohne Freigabe unter Bedienungshilfen.
-- **Kurzbefehle:** Die Aktionen „Claude-Nutzung abfragen“ und „API-Kosten von Claude Code“ stehen in
-  der App Kurzbefehle, in Spotlight und für Siri bereit.
+- **Kurzbefehle:** Die Aktionen „Claude-Nutzung abfragen“, „API-Kosten von Claude Code“, „Statistik
+  von Claude Ring öffnen“ und „Mitteilungen von Claude Ring pausieren“ stehen in der App Kurzbefehle,
+  in Spotlight und für Siri bereit, etwa um Mitteilungen während eines Termins zu pausieren.
 - **Statistik (Rechtsklick ▸ Statistik …):** ein Fenster mit den letzten 30 Tagen von Claude Code:
   Kosten pro Tag nach Modell, Projekte und Modelle mit ihrem Anteil, die teuersten Sitzungen, was der
   Prompt-Cache gespart hat,
   wann Claude Code arbeitet, der Wert im Vergleich zum Abo, eine Zusammenfassung zum Kopieren und ein
   Export als CSV.
+- **Tempo-Marke:** Ein feiner Strich an Ring und Wochenbalken zeigt, wie viel bei gleichmäßigem
+  Verbrauch bis zum Reset noch übrig wäre. Endet der Balken davor, verbrauchst du schneller als
+  gleichmäßig. Abschaltbar unter Einstellungen ▸ Popover.
 - **Mitteilungen pausieren (Rechtsklick):** für 1 Stunde, 4 Stunden oder bis morgen 8 Uhr. Was in der
   Pause anfällt, wird verworfen, nicht nachgeholt; die Test-Mitteilung kommt trotzdem. Die Einstellungen
   zeigen die Pause mit einem Knopf zum Fortsetzen.
