@@ -118,7 +118,7 @@ struct StatisticsContent: View {
             // transcripts, so it shows without token data too.
             if let history = monitor.history {
                 StatisticsCard("Verlauf der Limits") {
-                    UsageHistoryChart(history: history)
+                    UsageHistoryChart(history: history, snapshot: monitor.snapshot)
                     if let hits = UsageHistory.sessionLimitHits(in: history.samples) {
                         Group {
                             switch hits {

@@ -306,4 +306,90 @@ struct UsageTimelineTests {
         #expect(timeline.points.isEmpty)
         #expect(timeline.resets.isEmpty)
     }
+
+    // MARK: Forecast
+
+    /// Session readings of the window that resets at `reset`, minutes
+    /// relative to the end of the span.
+    private func session(_ readings: [(minutes: Double, used: Double)], resetsAt reset: Date) -> [UsageSample] {
+        readings.map {
+            UsageSample(date: start.addingTimeInterval($0.minutes * 60),
+                        session: .init(usedPercent: $0.used, resetsAt: reset), weekly: nil)
+        }
+    }
+
+    @Test func `Continues the line to the limit at the expected time`() throws {
+        let reset = start.addingTimeInterval(3 * 3_600)
+        let samples = session([(-60, 10), (-30, 25), (0, 40)], resetsAt: reset)
+        let current = UsageWindowInfo(id: "session", usedPercent: 40, resetsAt: reset)
+
+        let timeline = UsageTimeline(samples: samples, windowID: "session", from: start.addingTimeInterval(-86_400), to: start,
+                                     current: current)
+
+        // 30 points an hour reach 100 % in two hours, before the reset.
+        let forecast = try #require(timeline.forecast)
+        #expect(forecast.start == UsageForecast.Point(date: start, used: 40))
+        #expect(forecast.end.used == 100)
+        #expect(abs(forecast.end.date.timeIntervalSince(start.addingTimeInterval(2 * 3_600))) < 1)
+        #expect(UsageForecast(window: current, samples: samples, now: start) == .runsOut(at: forecast.end.date))
+        #expect(timeline.domainEnd == forecast.end.date)
+    }
+
+    @Test func `Continues the line to the usage expected at the reset when the window lasts`() throws {
+        let reset = start.addingTimeInterval(3 * 3_600)
+        let samples = session([(-60, 10), (0, 20)], resetsAt: reset)
+        let current = UsageWindowInfo(id: "session", usedPercent: 20, resetsAt: reset)
+
+        let timeline = UsageTimeline(samples: samples, windowID: "session", from: start.addingTimeInterval(-86_400), to: start,
+                                     current: current)
+
+        // 10 points an hour for the three hours to the reset.
+        let forecast = try #require(timeline.forecast)
+        #expect(forecast.start == UsageForecast.Point(date: start, used: 20))
+        #expect(forecast.end.date == reset)
+        #expect(abs(forecast.end.used - 50) < 1e-6)
+        #expect(timeline.domainEnd == reset)
+    }
+
+    @Test func `Reaches beyond the weekly span no further than the reset`() throws {
+        let reset = start.addingTimeInterval(3 * 86_400)
+        // Two days at 10 points a day.
+        var samples: [UsageSample] = []
+        for hours in stride(from: -48.0, through: 0, by: 6) {
+            let used: Double = 30 + 10 * hours / 24
+            let reading = UsageSample.Reading(usedPercent: used, resetsAt: reset)
+            samples.append(UsageSample(date: start.addingTimeInterval(hours * 3_600), session: nil, weekly: reading))
+        }
+        let current = UsageWindowInfo(id: "weekly", usedPercent: 30, resetsAt: reset)
+
+        let timeline = UsageTimeline(samples: samples, windowID: "weekly", from: start.addingTimeInterval(-7 * 86_400), to: start,
+                                     current: current)
+
+        // Three more days at that pace end at 60 %.
+        let forecast = try #require(timeline.forecast)
+        #expect(forecast.start == UsageForecast.Point(date: start, used: 30))
+        #expect(forecast.end.date == reset)
+        #expect(abs(forecast.end.used - 60) < 1e-6)
+        #expect(timeline.domainEnd == reset)
+    }
+
+    @Test func `Draws no forecast without the current window or a forecast for it`() {
+        let reset = start.addingTimeInterval(3 * 3_600)
+        let growing = session([(-60, 10), (-30, 25), (0, 40)], resetsAt: reset)
+        let flat = session([(-30, 20), (0, 20)], resetsAt: reset)
+        let from = start.addingTimeInterval(-86_400)
+        let running = UsageWindowInfo(id: "session", usedPercent: 40, resetsAt: reset)
+        let standing = UsageWindowInfo(id: "session", usedPercent: 20, resetsAt: reset)
+
+        let withoutWindow = UsageTimeline(samples: growing, windowID: "session", from: from, to: start)
+        // The session's forecast doesn't belong in the weekly chart.
+        let otherChart = UsageTimeline(samples: growing, windowID: "weekly", from: from, to: start, current: running)
+        let standingStill = UsageTimeline(samples: flat, windowID: "session", from: from, to: start, current: standing)
+
+        #expect(withoutWindow.forecast == nil)
+        #expect(withoutWindow.domainEnd == start)
+        #expect(otherChart.forecast == nil)
+        #expect(standingStill.forecast == nil)
+        #expect(standingStill.domainEnd == start)
+    }
 }
