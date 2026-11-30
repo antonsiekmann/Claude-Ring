@@ -104,6 +104,7 @@ struct UsagePopoverView: View {
                     sessions: sessions.sessions,
                     rowLimit: showsTokenCard ? ClaudeSessionsCard.rowsBesideTokens : ClaudeSessionsCard.maxRows,
                     tokenUsage: settings.showsTokenUsage ? tokenUsage : nil,
+                    projects: tokenUsage?.directory,
                     didShowSession: closePopover
                 )
             }
@@ -516,26 +517,35 @@ struct ClaudeSessionsCard: View {
 
     let sessions: [ClaudeSession]
     var rowLimit = maxRows
-    /// Adds each session's cost and context; nil while the token usage is
-    /// switched off.
+    /// Adds each session's cost, model and context; nil while the token
+    /// usage is switched off.
     var tokenUsage: TokenUsageStore?
-    /// Called after a click brought a session's terminal or editor forward.
+    /// Claude Code's projects folder, where each session's transcript is
+    /// looked for, for its row's context menu; nil leaves the menu out.
+    var projects: URL?
+    /// Called after a click brought a session's terminal or editor forward,
+    /// or Finder with its transcript.
     var didShowSession: () -> Void = {}
 
     @State private var usageCache = SessionUsageCache()
+    @State private var transcriptCache = SessionTranscriptCache()
 
     var body: some View {
         let usage = tokenUsage.map { usageCache.usage(of: Set(sessions.compactMap(\.sessionID)), in: $0) } ?? [:]
+        let shown = Array(sessions.prefix(rowLimit))
+        let transcripts = lookUpTranscripts(of: shown, usage: usage)
         VStack(alignment: .leading, spacing: 8) {
             Text("Claude Code")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
-            ForEach(sessions.prefix(rowLimit)) { session in
+            ForEach(shown) { session in
                 SessionRow(
                     session: session,
                     usage: session.sessionID.flatMap { usage[$0] },
                     host: HostApp.of(session),
-                    show: { show(session) }
+                    transcript: session.sessionID.flatMap { transcripts[$0] },
+                    show: { show(session) },
+                    didRevealTranscript: didShowSession
                 )
             }
             if sessions.count > rowLimit {
@@ -550,6 +560,17 @@ struct ClaudeSessionsCard: View {
             }
         }
         .card()
+    }
+
+    /// The transcripts of the rows shown, by session id. The project key
+    /// from the session's answers spares a search through all projects.
+    private func lookUpTranscripts(of shown: [ClaudeSession], usage: [String: SessionUsage]) -> [String: URL] {
+        guard let projects else { return [:] }
+        let sessions: [(id: String, projectKey: String?)] = shown.compactMap { session in
+            guard let id = session.sessionID else { return nil }
+            return (id: id, projectKey: usage[id]?.projectKey)
+        }
+        return transcriptCache.transcripts(of: sessions, in: projects)
     }
 
     /// Looks the app up again: it may have quit since the row was drawn.
@@ -569,7 +590,8 @@ extension ClaudeSessionsCard {
     }
 
     /// What VoiceOver reads for a row: everything it shows, with the cost
-    /// explained and the tokens from the tooltip.
+    /// explained and the tokens from the tooltip. The model too where the
+    /// row has no room for it.
     static func accessibilityLabel(for session: ClaudeSession, usage: SessionUsage?, at date: Date) -> String {
         var parts = [session.projectName]
         if session.isBackground {
@@ -583,6 +605,7 @@ extension ClaudeSessionsCard {
             parts.append(atAPIPrices(usage.cost))
             parts.append(tokens(usage.counts.total))
             if let context = usage.context {
+                parts.append(APIPricing.displayName(for: context.model))
                 parts.append(String(localized: "Kontext \(context.percent) %"))
             }
         }
@@ -618,7 +641,8 @@ extension ClaudeSessionsCard {
 
 /// The status gets a line of its own: next to the project name it would be
 /// cut off, and the duration is what matters most. Cost and context stand at
-/// the ends of the lines, where they line up from row to row.
+/// the ends of the lines, where they line up from row to row; the model
+/// stands before the cost where the name leaves room for it.
 private struct SessionRow: View {
     let session: ClaudeSession
     /// Nil without token data for the session; the row then shows the
@@ -626,23 +650,31 @@ private struct SessionRow: View {
     let usage: SessionUsage?
     /// The terminal or editor the session runs in, which a click brings forward.
     let host: NSRunningApplication?
+    /// The session's transcript, which the context menu shows in Finder.
+    var transcript: URL?
     let show: () -> Void
+    var didRevealTranscript: () -> Void = {}
 
     var body: some View {
-        if let host {
-            let name = host.localizedName ?? host.bundleURL?.deletingPathExtension().lastPathComponent ?? host.bundleIdentifier ?? ""
-            let action = String(localized: "In \(name) zeigen")
-            Button(action: show) {
+        Group {
+            if let host {
+                let name = host.localizedName ?? host.bundleURL?.deletingPathExtension().lastPathComponent ?? host.bundleIdentifier ?? ""
+                let action = String(localized: "In \(name) zeigen")
+                Button(action: show) {
+                    content
+                }
+                .buttonStyle(SessionRowButtonStyle())
+                .help(ClaudeSessionsCard.help(action: action, usage: usage) ?? action)
+                .accessibilityHint(Text(verbatim: action))
+            } else if let help = ClaudeSessionsCard.help(action: nil, usage: usage) {
+                content
+                    .help(help)
+            } else {
                 content
             }
-            .buttonStyle(SessionRowButtonStyle())
-            .help(ClaudeSessionsCard.help(action: action, usage: usage) ?? action)
-            .accessibilityHint(Text(verbatim: action))
-        } else if let help = ClaudeSessionsCard.help(action: nil, usage: usage) {
-            content
-                .help(help)
-        } else {
-            content
+        }
+        .contextMenu {
+            RevealTranscriptButton(transcript: transcript, didReveal: didRevealTranscript)
         }
     }
 
@@ -667,6 +699,22 @@ private struct SessionRow: View {
                         }
                         if let usage {
                             Spacer(minLength: 4)
+                                // Only in the room the name leaves, so it never
+                                // cuts the name short or pushes the cost; the
+                                // tooltip names the model in any case.
+                                .overlay(alignment: .trailing) {
+                                    if let context = usage.context {
+                                        ViewThatFits(in: .horizontal) {
+                                            Text(verbatim: "\(APIPricing.displayName(for: context.model)) ·")
+                                                .lineLimit(1)
+                                            Color.clear
+                                        }
+                                        .foregroundStyle(.secondary)
+                                        // Into the stack's spacing, so the dot sits about
+                                        // as close to the cost as to the model.
+                                        .offset(x: 2)
+                                    }
+                                }
                             Text(usage.cost, format: .currency(code: "USD"))
                                 .monospacedDigit()
                                 .foregroundStyle(.secondary)
@@ -721,6 +769,7 @@ private struct SessionRowButtonStyle: ButtonStyle {
     private struct SessionRowButtonBody: View {
         let configuration: Configuration
         @State private var isHovered = false
+        @Environment(\.controlActiveState) private var controlActiveState
 
         var body: some View {
             configuration.label
@@ -738,6 +787,11 @@ private struct SessionRowButtonStyle: ButtonStyle {
                 // row; it must not come back highlighted next time.
                 .onChange(of: configuration.isPressed) { _, isPressed in
                     if !isPressed { isHovered = false }
+                }
+                // The context menu's Finder item closes it without a press
+                // that ends; Finder takes the focus then.
+                .onChange(of: controlActiveState) { _, state in
+                    if state != .key { isHovered = false }
                 }
         }
     }

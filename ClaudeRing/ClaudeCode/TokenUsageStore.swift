@@ -220,6 +220,9 @@ final class TokenUsageStore {
     private(set) var records: [TokenUsageRecord] = []
     /// When the transcripts were last read; nil until the first scan is done.
     private(set) var lastScan: Date?
+    /// Claude Code's projects folder, where the transcripts are read from;
+    /// also where a session's transcript is looked for.
+    let directory: URL
 
     @ObservationIgnored private let scanner: TranscriptScanner
     @ObservationIgnored private var scanTask: Task<Void, Never>?
@@ -235,6 +238,7 @@ final class TokenUsageStore {
     private static let staleAfter: TimeInterval = 15
 
     init(directory: URL = FileManager.default.homeDirectoryForCurrentUser.appending(path: ".claude/projects")) {
+        self.directory = directory
         scanner = TranscriptScanner(directory: directory)
     }
 

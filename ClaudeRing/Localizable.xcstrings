@@ -5280,6 +5280,16 @@
           }
         }
       }
+    },
+    "Protokoll im Finder zeigen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show Transcript in Finder"
+          }
+        }
+      }
     }
   },
   "version" : "1.3"

@@ -103,6 +103,19 @@ struct SessionUsageTests {
         #expect(usage["a"]?.context == nil)
     }
 
+    /// It finds the session's transcript without a search; any answer
+    /// tells, also a subagent's, whose transcripts lie in the same folder.
+    @Test func `Keeps the folder of the session's transcripts`() {
+        var subagent = record("a", minutesAgo: 2, isSidechain: true)
+        subagent.projectKey = "-Users-me-app"
+
+        let usage = SessionUsage.bySession([record("a", minutesAgo: 3), subagent, record("b")], sessionIDs: ["a", "b"])
+
+        #expect(usage["a"]?.projectKey == "-Users-me-app")
+        #expect(usage["b"] != nil)
+        #expect(usage["b"]?.projectKey == nil)
+    }
+
     @Test func `Notes estimated prices`() {
         let usage = SessionUsage.bySession([
             record("a"), record("a", model: "claude-opus-6", isEstimate: true), record("b"),

@@ -12,6 +12,10 @@ struct SessionUsage: Equatable, Sendable {
     /// The main conversation's context at its latest answer; nil before the
     /// first one.
     var context: Context?
+    /// The folder of the session's transcripts under `~/.claude/projects`,
+    /// which finds its transcript without a search; nil when the answers
+    /// didn't tell.
+    var projectKey: String?
 
     /// How full the context window was at one answer.
     struct Context: Equatable, Sendable {
@@ -51,6 +55,9 @@ struct SessionUsage: Equatable, Sendable {
         counts += record.counts
         cost += record.cost
         includesEstimates = includesEstimates || record.isEstimate
+        if projectKey == nil {
+            projectKey = record.projectKey
+        }
         // An answer without a prompt, such as a lone web search, says nothing
         // about the context.
         guard !record.isSidechain, record.promptTokens > 0 else { return }
