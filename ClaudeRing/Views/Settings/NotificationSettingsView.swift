@@ -188,7 +188,7 @@ private struct ThresholdLabel: View {
 
     var body: some View {
         switch value {
-        case .remaining, .costToday, .sessionReset: Text("ab \(100 - usedPercent) % übrig")
+        case .remaining, .costToday, .sessionCost, .sessionReset, .weeklyReset: Text("ab \(100 - usedPercent) % übrig")
         case .used: Text("ab \(usedPercent) % genutzt")
         }
     }

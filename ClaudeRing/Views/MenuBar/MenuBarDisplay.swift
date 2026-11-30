@@ -45,13 +45,16 @@ struct MenuBarDisplay: Equatable, Sendable {
     /// - Parameters:
     ///   - costToday: What Claude Code used today at API prices, for
     ///     `MenuBarValue.costToday`; nil while the transcripts are read.
-    ///   - now: For the countdown to the session reset.
+    ///   - sessionCost: What it used since the current session began, for
+    ///     `MenuBarValue.sessionCost`; nil while the transcripts are read.
+    ///   - now: For the countdowns to the resets and whether a session runs.
     static func make(
         snapshot: UsageSnapshot?,
         hasError: Bool,
         preferences: Preferences,
         activity: ClaudeActivity?,
         costToday: Double? = nil,
+        sessionCost: Double? = nil,
         now: Date = .now,
         locale: Locale = .current
     ) -> MenuBarDisplay {
@@ -80,15 +83,26 @@ struct MenuBarDisplay: Equatable, Sendable {
         case .numbers: .none
         }
 
-        // Without a running session there is nothing to count down; the
-        // share shows instead.
-        let countdown = preferences.value == .sessionReset
-            ? session?.resetsAt.flatMap { Countdown(until: $0, from: now) } : nil
+        // A countdown follows its own window, whichever limit the ring shows.
+        // Without a reset ahead there is nothing to count down; the share
+        // shows instead.
+        let countdown = countdownWindow(for: preferences.value, in: snapshot)?.resetsAt
+            .flatMap { Countdown(until: $0, from: now) }
+        // The costs come from Claude Code's transcripts, so today's shows
+        // even without usage data. The session's needs a running session;
+        // without one the share shows, as it does for the countdowns.
+        let sessionRuns = session?.resetsAt.map { $0 > now } ?? false
+        let cost: Double? = switch preferences.value {
+        case .costToday: costToday
+        case .sessionCost: sessionRuns ? sessionCost : nil
+        case .remaining, .used, .sessionReset, .weeklyReset: nil
+        }
+        let showsCost = preferences.value == .costToday || (preferences.value == .sessionCost && sessionRuns)
         var text: String
-        if preferences.value == .costToday {
-            // From Claude Code's transcripts, so shown even without usage data.
-            text = costToday.map { compactCost($0, locale: locale) } ?? "…"
-            if hasError, costToday != nil { text += " !" }
+        if showsCost {
+            // "…" while the transcripts are read.
+            text = cost.map { compactCost($0, locale: locale) } ?? "…"
+            if hasError, cost != nil { text += " !" }
         } else if let countdown {
             text = countdown.text(locale: locale)
             if hasError { text += " !" }
@@ -105,6 +119,16 @@ struct MenuBarDisplay: Equatable, Sendable {
             text = hasError ? "–" : "…"
         }
 
+        // "In 3 Tagen" would need the dative, which the duration formats
+        // lack, so the week's countdown is spoken as what is left.
+        let spokenValue: String? = switch preferences.value {
+        case .costToday: cost.map { String(localized: "API-Kosten heute \(compactCost($0, locale: locale))") }
+        case .sessionCost: cost.map { String(localized: "API-Kosten der Sitzung \(compactCost($0, locale: locale))") }
+        case .sessionReset: countdown.map { String(localized: "Reset der Sitzung in \($0.spokenText(locale: locale))") }
+        case .weeklyReset: countdown.map { String(localized: "noch \($0.spokenText(locale: locale)) bis zum Reset der Woche") }
+        case .remaining, .used: nil
+        }
+
         return MenuBarDisplay(
             graphic: graphic,
             text: text,
@@ -112,11 +136,19 @@ struct MenuBarDisplay: Equatable, Sendable {
             activity: dot,
             accessibilityLabel: accessibilityLabel(
                 session: session, weekly: weekly, showsUsed: showsUsed, hasError: hasError, activity: dot,
-                extra: preferences.value == .costToday
-                    ? costToday.map { String(localized: "API-Kosten heute \(compactCost($0, locale: locale))") }
-                    : countdown.map { String(localized: "Reset der Sitzung in \($0.spokenText(locale: locale))") }
+                extra: spokenValue
             )
         )
+    }
+
+    /// The window a countdown counts down to, whichever limit the ring
+    /// follows; nil for the other values.
+    private static func countdownWindow(for value: MenuBarValue, in snapshot: UsageSnapshot?) -> UsageWindowInfo? {
+        switch value {
+        case .sessionReset: snapshot?.session
+        case .weeklyReset: snapshot?.weekly
+        case .remaining, .used, .costToday, .sessionCost: nil
+        }
     }
 
     private static func accessibilityLabel(
@@ -162,7 +194,8 @@ struct MenuBarDisplay: Equatable, Sendable {
         return cost.formatted(.currency(code: "USD").precision(.fractionLength(digits)).locale(locale))
     }
 
-    /// The time left until the session resets, to the minute.
+    /// The time left until a reset: to the minute under a day, to the hour
+    /// from a day on.
     struct Countdown: Equatable, Sendable {
         let duration: Duration
 
@@ -173,32 +206,60 @@ struct MenuBarDisplay: Equatable, Sendable {
             duration = .seconds(seconds)
         }
 
-        /// "1:23". Rounded to the minute like the popover's "Reset in"
-        /// countdown, so both show the same time.
-        func text(locale: Locale) -> String {
-            duration.formatted(.time(pattern: .hourMinute).locale(locale))
+        /// Days and hours from a full day on, counted after rounding to the
+        /// minute like the shorter text, so it never reads "24:00".
+        var showsDays: Bool {
+            (duration / .seconds(60)).rounded(.toNearestOrEven) >= 24 * 60
         }
 
-        /// "1 Stunde, 23 Minuten", for VoiceOver.
+        /// "1:23", or "3d 4h" from a day on. Rounded to the minute like the
+        /// popover's "Reset in" countdown, so both show the same time; days
+        /// and hours round to the hour.
+        func text(locale: Locale) -> String {
+            showsDays
+                ? duration.formatted(.units(allowed: [.days, .hours], width: .narrow, maximumUnitCount: 2).locale(locale))
+                : duration.formatted(.time(pattern: .hourMinute).locale(locale))
+        }
+
+        /// "1 Stunde und 23 Minuten" or "3 Tage und 4 Stunden", for VoiceOver.
         func spokenText(locale: Locale) -> String {
-            duration.formatted(
-                .units(allowed: [.hours, .minutes], width: .wide, maximumUnitCount: 2).locale(locale)
-            )
+            let units: Set<Duration.UnitsFormatStyle.Unit> = showsDays ? [.days, .hours] : [.hours, .minutes]
+            return duration.formatted(.units(allowed: units, width: .wide, maximumUnitCount: 2).locale(locale))
+        }
+
+        /// From a day on, the time left in seconds below which the text
+        /// changes next: half an hour before each whole hour, as it rounds,
+        /// and half a minute before a day, where it switches to hours and
+        /// minutes. Nil under a day, where it changes every minute.
+        var changesBelow: TimeInterval? {
+            guard showsDays else { return nil }
+            let hours = (duration / .seconds(3_600)).rounded(.toNearestOrEven)
+            return max((hours - 0.5) * 3_600, 24 * 3_600 - 30)
         }
     }
 
-    /// When time alone changes what the menu bar shows: the countdown at
-    /// every minute, today's cost at midnight. Nil when nothing depends on it.
+    /// When time alone changes what the menu bar shows: a countdown at every
+    /// minute, or from a day on when its rounded hours drop; today's cost at
+    /// midnight. Nil when nothing depends on it.
     static func nextChange(value: MenuBarValue, snapshot: UsageSnapshot?, after now: Date, calendar: Calendar = .current) -> Date? {
         switch value {
         case .remaining, .used:
             return nil
+        case .sessionCost:
+            // Changes with the transcripts; the session's end comes with the snapshot.
+            return nil
         case .costToday:
             return calendar.dateInterval(of: .day, for: now)?.end
-        case .sessionReset:
+        case .sessionReset, .weeklyReset:
             // At the reset itself the usage monitor updates the snapshot.
-            guard let resetsAt = snapshot?.session?.resetsAt, resetsAt > now else { return nil }
-            return calendar.dateInterval(of: .minute, for: now)?.end
+            guard let resetsAt = countdownWindow(for: value, in: snapshot)?.resetsAt,
+                  let countdown = Countdown(until: resetsAt, from: now)
+            else { return nil }
+            // The menu bar computes from the start of each minute, so wake at
+            // the first minute with less left than where the text changes;
+            // under a day, that is the next minute.
+            let change = countdown.changesBelow.map { resetsAt.addingTimeInterval(-$0) } ?? now
+            return calendar.dateInterval(of: .minute, for: change)?.end
         }
     }
 }
@@ -239,6 +300,8 @@ extension MenuBarDisplay {
             // Read only while shown; otherwise every scan of the transcripts
             // would make the menu bar check for changes.
             costToday: settings.menuBarValue == .costToday ? costToday(in: tokenUsage, now: now, calendar: calendar) : nil,
+            sessionCost: settings.menuBarValue == .sessionCost
+                ? sessionCost(in: tokenUsage, snapshot: monitor.snapshot, now: now) : nil,
             now: now
         )
     }
@@ -249,6 +312,18 @@ extension MenuBarDisplay {
     static func costToday(in store: TokenUsageStore?, now: Date, calendar: Calendar = .current) -> Double? {
         guard let store, store.lastScan != nil else { return nil }
         return store.totals(since: calendar.startOfDay(for: now)).cost
+    }
+
+    /// What Claude Code used since the current session began, at API list
+    /// prices, over the same span as the token card's "Sitzung" row; nil
+    /// until the transcripts have been read and while no session runs.
+    @MainActor
+    static func sessionCost(in store: TokenUsageStore?, snapshot: UsageSnapshot?, now: Date) -> Double? {
+        guard let store, store.lastScan != nil,
+              let session = snapshot?.session, let resetsAt = session.resetsAt, resetsAt > now,
+              let duration = session.duration
+        else { return nil }
+        return store.totals(since: resetsAt.addingTimeInterval(-duration)).cost
     }
 }
 

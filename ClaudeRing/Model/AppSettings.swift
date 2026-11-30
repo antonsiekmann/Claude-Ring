@@ -59,8 +59,13 @@ enum MenuBarValue: String, CaseIterable, Identifiable, Sendable {
     /// What Claude Code used today, at API list prices. The ring stays on
     /// the remaining share.
     case costToday
+    /// What Claude Code used since the current 5-hour session began, at API
+    /// list prices, like the token card's "Sitzung" row.
+    case sessionCost
     /// The time until the session resets, like the popover's countdown.
     case sessionReset
+    /// The time until the weekly limit resets; days and hours from a day on.
+    case weeklyReset
 
     var id: String { rawValue }
 
@@ -69,7 +74,18 @@ enum MenuBarValue: String, CaseIterable, Identifiable, Sendable {
         case .remaining: "Übrig"
         case .used: "Genutzt"
         case .costToday: "Kosten heute"
+        case .sessionCost: "Kosten der Sitzung"
         case .sessionReset: "Reset in"
+        case .weeklyReset: "Reset der Woche in"
+        }
+    }
+
+    /// An amount from Claude Code's transcripts, which the app then reads
+    /// also without the popover's token card.
+    var isCost: Bool {
+        switch self {
+        case .costToday, .sessionCost: true
+        case .remaining, .used, .sessionReset, .weeklyReset: false
         }
     }
 }
@@ -132,9 +148,9 @@ final class AppSettings {
         didSet { defaults.set(showsTokenUsage, forKey: Key.showsTokenUsage) }
     }
     /// Whether the transcripts are read at all: for the popover's card, for
-    /// today's cost in the menu bar, the daily budget or the summaries.
+    /// a cost in the menu bar, the daily budget or the summaries.
     var readsTokenUsage: Bool {
-        showsTokenUsage || menuBarValue == .costToday
+        showsTokenUsage || menuBarValue.isCost
             || (notificationsEnabled && (dailyBudget != nil || notifiesWeeklyDigest || notifiesMonthlyDigest))
     }
 

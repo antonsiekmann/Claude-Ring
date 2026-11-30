@@ -381,7 +381,7 @@ struct ViewSnapshotTests {
             .frame(width: 520), name: "settings-general-update")
     }
 
-    /// Today's cost and the countdown, with the live preview and the note
+    /// The costs and the countdowns, with the live preview and the note
     /// under the options.
     @Test(.enabled(if: directory != nil))
     func `Render cost and countdown in the menu bar settings`() throws {
@@ -400,7 +400,11 @@ struct ViewSnapshotTests {
         let sessions = ClaudeSessionStore(directory: folder.url.appending(path: "Sessions"))
         let installer = HookInstaller(paths: .init(home: folder.url))
 
-        for (name, value) in [("settings-menubar-cost", MenuBarValue.costToday), ("settings-menubar-reset", .sessionReset)] {
+        let values: [(String, MenuBarValue)] = [
+            ("settings-menubar-cost", .costToday), ("settings-menubar-reset", .sessionReset),
+            ("settings-menubar-session-cost", .sessionCost), ("settings-menubar-weekly-reset", .weeklyReset),
+        ]
+        for (name, value) in values {
             settings.menuBarValue = value
             try Self.write(MenuBarSettingsView(settings: settings, monitor: monitor, sessions: sessions, installer: installer, tokenUsage: tokens)
                 .frame(width: 520), name: name)

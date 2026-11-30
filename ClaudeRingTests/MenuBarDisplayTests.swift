@@ -38,6 +38,21 @@ private func snapshot(sessionUsed: Double, sessionResetsIn: TimeInterval?, weekl
     )
 }
 
+/// A session with 20 % used that resets in an hour, and the week as given.
+private func snapshot(weeklyUsed: Double, weeklyResetsIn: TimeInterval?) -> UsageSnapshot {
+    let sessionResetsAt: Date = now.addingTimeInterval(3_600)
+    let weeklyResetsAt: Date? = weeklyResetsIn.map { now.addingTimeInterval($0) }
+    let session = UsageWindowInfo(id: "session", usedPercent: 20, resetsAt: sessionResetsAt)
+    let weekly = UsageWindowInfo(id: "weekly", usedPercent: weeklyUsed, resetsAt: weeklyResetsAt)
+    return UsageSnapshot(session: session, weekly: weekly, scopedWeekly: [], breakdown: [], planName: nil)
+}
+
+/// Days and hours as the menu bar writes them. German narrow units differ
+/// between ICU versions ("3d", "3 T"), so tests in German compare with this.
+private func daysAndHours(_ seconds: TimeInterval, locale: Locale = german) -> String {
+    Duration.seconds(seconds).formatted(.units(allowed: [.days, .hours], width: .narrow, maximumUnitCount: 2).locale(locale))
+}
+
 struct MenuBarDisplayTests {
     @Test func `Shows the remaining session share next to the ring`() throws {
         let display = MenuBarDisplay.make(
@@ -236,6 +251,168 @@ struct MenuBarDisplayTests {
             value: .sessionReset, snapshot: snapshot(sessionUsed: 0, sessionResetsIn: nil), after: now, calendar: calendar
         ) == nil)
     }
+
+    // MARK: Weekly reset
+
+    @Test func `Counts down to the weekly reset in hours and minutes under a day`() {
+        let weeklyReset: MenuBarDisplay.Preferences = preferences(value: .weeklyReset)
+        let soon: UsageSnapshot = snapshot(weeklyUsed: 85, weeklyResetsIn: 5 * 3_600 + 2 * 60 + 40)
+        let lastMinutes: UsageSnapshot = snapshot(weeklyUsed: 85, weeklyResetsIn: 86_340)
+        let display = MenuBarDisplay.make(
+            snapshot: soon, hasError: false, preferences: weeklyReset, activity: nil, now: now, locale: german
+        )
+        let stale = MenuBarDisplay.make(
+            snapshot: soon, hasError: true, preferences: weeklyReset, activity: nil, now: now, locale: german
+        )
+        let almostADay = MenuBarDisplay.make(
+            snapshot: lastMinutes, hasError: false, preferences: weeklyReset, activity: nil, now: now, locale: german
+        )
+
+        #expect(display.text == "5:03")
+        #expect(stale.text == "5:03 !")
+        #expect(almostADay.text == "23:59")
+        #expect(display.accessibilityLabel.contains("noch 5 Stunden und 3 Minuten bis zum Reset der Woche"))
+    }
+
+    @Test func `Follows the week's reset also when the ring shows the session`() {
+        let display = MenuBarDisplay.make(
+            snapshot: snapshot(weeklyUsed: 85, weeklyResetsIn: 42 * 60), hasError: false,
+            preferences: preferences(value: .weeklyReset), activity: nil, now: now, locale: german
+        )
+
+        #expect(display.text == "0:42")
+        #expect(display.graphic == .ring(.init(fraction: 0.8, level: .normal)))
+    }
+
+    @Test func `Counts down to the weekly reset in days and hours from a day on`() {
+        let weeklyReset: MenuBarDisplay.Preferences = preferences(value: .weeklyReset)
+        // 3 days, 4 hours and 10 minutes.
+        let data: UsageSnapshot = snapshot(weeklyUsed: 40, weeklyResetsIn: 274_200)
+        let display = MenuBarDisplay.make(
+            snapshot: data, hasError: false, preferences: weeklyReset, activity: nil, now: now, locale: german
+        )
+        let english = MenuBarDisplay.make(
+            snapshot: data, hasError: false, preferences: weeklyReset, activity: nil, now: now, locale: Locale(identifier: "en_US")
+        )
+
+        #expect(display.text == daysAndHours(3 * 86_400 + 4 * 3_600))
+        #expect(!display.text.contains(":"))
+        #expect(english.text == "3d 4h")
+        #expect(display.accessibilityLabel.contains("noch 3 Tage und 4 Stunden bis zum Reset der Woche"))
+    }
+
+    @Test(arguments: [
+        (276_000.0, 277_200.0), // 3 d 4 h 40 min shows 3 d 5 h
+        (258_000, 259_200), // 2 d 23 h 40 min shows 3 d
+        (88_140, 86_400), // 1 d 0 h 29 min shows 1 d
+        (86_390, 86_400), // 23:59:50 shows 1 d rather than 24:00
+    ])
+    func `Rounds the weekly countdown to the hour from a day on`(left: TimeInterval, shown: TimeInterval) {
+        let display = MenuBarDisplay.make(
+            snapshot: snapshot(weeklyUsed: 40, weeklyResetsIn: left), hasError: false,
+            preferences: preferences(value: .weeklyReset), activity: nil, now: now, locale: german
+        )
+
+        #expect(display.text == daysAndHours(shown))
+    }
+
+    @Test func `Shows what is left without a weekly reset ahead`() {
+        let unknown = MenuBarDisplay.make(
+            snapshot: snapshot(weeklyUsed: 0, weeklyResetsIn: nil), hasError: false,
+            preferences: preferences(limit: .weekly, value: .weeklyReset), activity: nil, now: now, locale: german
+        )
+        let passed = MenuBarDisplay.make(
+            snapshot: snapshot(weeklyUsed: 30, weeklyResetsIn: -5), hasError: false,
+            preferences: preferences(value: .weeklyReset), activity: nil, now: now, locale: german
+        )
+
+        #expect(unknown.text == "100\u{00A0}%")
+        #expect(passed.text == "80\u{00A0}%")
+        #expect(!unknown.accessibilityLabel.contains("Reset der Woche"))
+    }
+
+    @Test func `Wakes up each minute for the weekly reset under a day and not for the session's cost`() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        let soon: UsageSnapshot = snapshot(weeklyUsed: 40, weeklyResetsIn: 5 * 3_600)
+        let unknown: UsageSnapshot = snapshot(weeklyUsed: 0, weeklyResetsIn: nil)
+
+        // 00:53:20 UTC: the next minute starts at 00:54.
+        #expect(MenuBarDisplay.nextChange(value: .weeklyReset, snapshot: soon, after: now, calendar: calendar)
+            == now.addingTimeInterval(40))
+        #expect(MenuBarDisplay.nextChange(value: .weeklyReset, snapshot: unknown, after: now, calendar: calendar) == nil)
+        #expect(MenuBarDisplay.nextChange(value: .sessionCost, snapshot: soon, after: now, calendar: calendar) == nil)
+    }
+
+    /// From a day on the text shows whole hours, rounded, so it changes half
+    /// an hour before each whole hour to the reset, and where it switches to
+    /// hours and minutes.
+    @Test(arguments: [
+        (300_000.0, 3_040.0), // 83 h 20 min: 82.5 h are left at 01:43:20, shown from 01:44
+        (87_000, 640), // 24 h 10 min: under 23:59:30 after 01:03:50, shown from 01:04
+    ])
+    func `Wakes up when the weekly countdown changes from a day on`(left: TimeInterval, wake: TimeInterval) {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        let data: UsageSnapshot = snapshot(weeklyUsed: 40, weeklyResetsIn: left)
+        let weeklyReset: MenuBarDisplay.Preferences = preferences(value: .weeklyReset)
+
+        #expect(MenuBarDisplay.nextChange(value: .weeklyReset, snapshot: data, after: now, calendar: calendar)
+            == now.addingTimeInterval(wake))
+
+        // The menu bar computes from the start of each minute: the minute
+        // before still shows the same, the woken one no longer does.
+        let shown = MenuBarDisplay.make(
+            snapshot: data, hasError: false, preferences: weeklyReset, activity: nil, now: now, locale: german
+        )
+        let minuteBefore = MenuBarDisplay.make(
+            snapshot: data, hasError: false, preferences: weeklyReset, activity: nil,
+            now: now.addingTimeInterval(wake - 60), locale: german
+        )
+        let woken = MenuBarDisplay.make(
+            snapshot: data, hasError: false, preferences: weeklyReset, activity: nil,
+            now: now.addingTimeInterval(wake), locale: german
+        )
+        #expect(minuteBefore.text == shown.text)
+        #expect(woken.text != shown.text)
+    }
+
+    // MARK: Session cost
+
+    @Test func `Shows the session's cost next to the ring, which keeps showing what is left`() {
+        let display = MenuBarDisplay.make(
+            snapshot: snapshot(sessionUsed: 13, sessionResetsIn: 3_600), hasError: false,
+            preferences: preferences(value: .sessionCost), activity: nil, sessionCost: 4.2, now: now, locale: german
+        )
+
+        #expect(display.text == "4,20\u{00A0}$")
+        #expect(display.graphic == .ring(.init(fraction: 0.87, level: .normal)))
+        #expect(display.accessibilityLabel.contains("API-Kosten der Sitzung 4,20\u{00A0}$"))
+    }
+
+    @Test func `Waits for the transcripts during a session and shows what is left without one`() {
+        let showsCost: MenuBarDisplay.Preferences = preferences(value: .sessionCost)
+        let running: UsageSnapshot = snapshot(sessionUsed: 13, sessionResetsIn: 3_600)
+        let idle: UsageSnapshot = snapshot(sessionUsed: 0, sessionResetsIn: nil)
+        let reading = MenuBarDisplay.make(
+            snapshot: running, hasError: false, preferences: showsCost, activity: nil, sessionCost: nil, now: now, locale: german
+        )
+        let stale = MenuBarDisplay.make(
+            snapshot: running, hasError: true, preferences: showsCost, activity: nil, sessionCost: 52.6, now: now, locale: german
+        )
+        let noSession = MenuBarDisplay.make(
+            snapshot: idle, hasError: false, preferences: showsCost, activity: nil, sessionCost: nil, now: now, locale: german
+        )
+        let loading = MenuBarDisplay.make(
+            snapshot: nil, hasError: false, preferences: showsCost, activity: nil, now: now, locale: german
+        )
+
+        #expect(reading.text == "…")
+        #expect(stale.text == "53\u{00A0}$ !")
+        #expect(noSession.text == "100\u{00A0}%")
+        #expect(!noSession.accessibilityLabel.contains("API-Kosten"))
+        #expect(loading.text == "…")
+    }
 }
 
 @MainActor
@@ -283,6 +460,46 @@ struct MenuBarAppStateTests {
         #expect(!settings.readsTokenUsage)
         settings.menuBarValue = .costToday
         #expect(settings.readsTokenUsage)
+    }
+
+    @Test func `Reads the transcripts for the session's cost but not for the week's countdown`() {
+        let settings = AppSettings(defaults: store.defaults)
+        settings.showsTokenUsage = false
+        settings.menuBarValue = .sessionCost
+        #expect(settings.readsTokenUsage)
+        settings.menuBarValue = .weeklyReset
+        #expect(!settings.readsTokenUsage)
+        #expect(AppSettings(defaults: store.defaults).menuBarValue == .weeklyReset)
+    }
+
+    @Test func `Adds up the session's cost since it began, like the token card`() {
+        let tokens = TokenUsageStore(directory: URL(filePath: "/nonexistent"))
+        // Resets in an hour, so the session began four hours ago.
+        let running: UsageSnapshot = snapshot(sessionUsed: 40, sessionResetsIn: 3_600)
+        let idle: UsageSnapshot = snapshot(sessionUsed: 0, sessionResetsIn: nil)
+        #expect(MenuBarDisplay.sessionCost(in: tokens, snapshot: running, now: now) == nil)
+
+        tokens.showPreview(records: [record(hoursAgo: 0.5, cost: 2.5), record(hoursAgo: 3.9, cost: 1), record(hoursAgo: 4.1, cost: 40)])
+        let card: [TokenUsageWindow] = tokens.windows(for: running, now: now)
+
+        #expect(MenuBarDisplay.sessionCost(in: tokens, snapshot: running, now: now) == 3.5)
+        #expect(card.first { $0.id == .session }?.totals.cost == 3.5)
+        #expect(MenuBarDisplay.sessionCost(in: tokens, snapshot: idle, now: now) == nil)
+        #expect(MenuBarDisplay.sessionCost(in: nil, snapshot: running, now: now) == nil)
+    }
+
+    @Test func `Takes the session's cost from the transcripts when shown`() {
+        let settings = AppSettings(defaults: store.defaults)
+        let monitor = UsageMonitor(settings: settings)
+        monitor.showPreview(snapshot: snapshot(sessionUsed: 13, sessionResetsIn: 3_600))
+        let tokens = TokenUsageStore(directory: URL(filePath: "/nonexistent"))
+        tokens.showPreview(records: [record(hoursAgo: 1, cost: 7), record(hoursAgo: 6, cost: 30)])
+
+        settings.menuBarValue = .sessionCost
+        let display = MenuBarDisplay.make(monitor: monitor, settings: settings, activity: nil, tokenUsage: tokens, now: now)
+
+        #expect(display.text.contains("7,00"))
+        #expect(display.graphic == .ring(.init(fraction: 0.87, level: .normal)))
     }
 }
 
@@ -475,12 +692,17 @@ struct MenuBarSnapshotTests {
             (.ring, .sessionReset, nil, true, nil),
             (.bars, .costToday, 1_234.56, false, .idle),
             (.numbers, .sessionReset, nil, false, .working),
+            (.ring, .sessionCost, 4.2, false, .working),
+            (.ring, .sessionCost, 52.6, true, nil),
+            (.ring, .weeklyReset, nil, false, .idle),
+            (.bars, .weeklyReset, nil, true, .working),
+            (.numbers, .weeklyReset, nil, false, nil),
         ]
         var rows: [NSImage] = []
         for (style, value, cost, hasError, activity) in cases {
             let display = MenuBarDisplay.make(
                 snapshot: running, hasError: hasError, preferences: preferences(style: style, value: value),
-                activity: activity, costToday: cost, now: now, locale: german
+                activity: activity, costToday: cost, sessionCost: cost, now: now, locale: german
             )
             let image = MenuBarIconRenderer.image(for: display)
             for appearance in [NSAppearance.Name.aqua, .darkAqua] {

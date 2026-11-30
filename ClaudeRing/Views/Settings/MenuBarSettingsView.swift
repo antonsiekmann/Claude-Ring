@@ -5,7 +5,7 @@ struct MenuBarSettingsView: View {
     let monitor: UsageMonitor
     let sessions: ClaudeSessionStore
     let installer: HookInstaller
-    /// For today's cost in the preview.
+    /// For the costs in the preview.
     var tokenUsage: TokenUsageStore?
 
     var body: some View {
@@ -32,7 +32,7 @@ struct MenuBarSettingsView: View {
                     }
                 }
                 .disabled(settings.menuBarStyle == .numbers)
-                // A pop-up like the two above: four segments wouldn't fit
+                // A pop-up like the two above: six segments wouldn't fit
                 // beside the label.
                 Picker("Wert", selection: $settings.menuBarValue) {
                     ForEach(MenuBarValue.allCases) { value in
@@ -49,12 +49,16 @@ struct MenuBarSettingsView: View {
                     switch settings.menuBarValue {
                     case .costToday:
                         Text("„Kosten heute“ zeigt, was Claude Code heute auf diesem Mac zu API-Listenpreisen gekostet hätte. Dafür liest die App die Protokolle von Claude Code, nur die Zähler.")
+                    case .sessionCost:
+                        Text("„Kosten der Sitzung“ zeigt, was Claude Code seit Beginn der laufenden 5-Stunden-Sitzung auf diesem Mac zu API-Listenpreisen gekostet hätte; ohne laufende Sitzung steht dort, was übrig ist. Dafür liest die App die Protokolle von Claude Code, nur die Zähler.")
                     case .sessionReset:
                         Text("„Reset in“ zeigt Stunden und Minuten bis zum Reset der 5-Stunden-Sitzung. Ohne laufende Sitzung steht dort, was übrig ist.")
+                    case .weeklyReset:
+                        Text("„Reset der Woche in“ zeigt die Zeit bis zum Reset des Wochenlimits, unter einem Tag in Stunden und Minuten, sonst in Tagen und Stunden. Ohne bekannten Reset steht dort, was übrig ist.")
                     case .remaining, .used:
                         EmptyView()
                     }
-                    if settings.menuBarStyle != .numbers, settings.menuBarValue == .costToday || settings.menuBarValue == .sessionReset {
+                    if settings.menuBarStyle != .numbers, settings.menuBarValue != .remaining, settings.menuBarValue != .used {
                         Text("Ring und Balken zeigen dabei, was übrig ist.")
                     }
                 }
