@@ -46,6 +46,9 @@ struct TokenStatistics: Equatable, Sendable {
     struct SessionCost: Equatable, Sendable, Identifiable {
         let id: String
         let project: String
+        /// The folder of the session's transcripts under `~/.claude/projects`,
+        /// to find its transcript; nil when the answers didn't tell.
+        let projectKey: String?
         /// The first and the last answer in the period.
         let start: Date
         let end: Date
@@ -159,8 +162,8 @@ struct TokenStatistics: Equatable, Sendable {
                 let key = sum.projectKey ?? ""
                 let model = sum.costByModel.max { $0.value != $1.value ? $0.value < $1.value : $0.key > $1.key }?.key ?? ""
                 return SessionCost(
-                    id: id, project: Self.projectName(key: key, folder: shortestFolder[key]), start: sum.start, end: sum.end,
-                    model: APIPricing.displayName(for: model), tokens: sum.tokens, cost: sum.cost
+                    id: id, project: Self.projectName(key: key, folder: shortestFolder[key]), projectKey: sum.projectKey,
+                    start: sum.start, end: sum.end, model: APIPricing.displayName(for: model), tokens: sum.tokens, cost: sum.cost
                 )
             }
     }

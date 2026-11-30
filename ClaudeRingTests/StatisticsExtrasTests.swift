@@ -153,11 +153,26 @@ struct SessionStatisticsTests {
         #expect(statistics.sessionCount == 2)
         #expect(statistics.subagentCost == 2)
         #expect(statistics.topSessions == [
-            .init(id: "a", project: "app", start: now.addingTimeInterval(-7_200), end: now.addingTimeInterval(-3_600),
-                  model: "Opus 5.5", tokens: 1_500, cost: 8),
-            .init(id: "b", project: "web", start: now.addingTimeInterval(-1_800), end: now.addingTimeInterval(-1_800),
-                  model: "Sonnet 5.5", tokens: 100, cost: 4),
+            .init(id: "a", project: "app", projectKey: "-Users-me-app", start: now.addingTimeInterval(-7_200),
+                  end: now.addingTimeInterval(-3_600), model: "Opus 5.5", tokens: 1_500, cost: 8),
+            .init(id: "b", project: "web", projectKey: "-Users-me-web", start: now.addingTimeInterval(-1_800),
+                  end: now.addingTimeInterval(-1_800), model: "Sonnet 5.5", tokens: 100, cost: 4),
         ])
+    }
+
+    /// The key finds the session's transcript for the context menu.
+    @Test func `Knows the folder of each session's transcripts`() {
+        let records = [
+            TokenUsageRecord(date: now.addingTimeInterval(-600), model: "claude-opus-5-5", counts: .init(output: 100), cost: 2,
+                             sessionID: "a", projectKey: "-Users-me-app", cwd: "/Users/me/app"),
+            // Read from a file outside the projects folder: no key.
+            TokenUsageRecord(date: now.addingTimeInterval(-300), model: "claude-opus-5-5", counts: .init(output: 100), cost: 1,
+                             sessionID: "b"),
+        ]
+
+        let statistics = TokenStatistics(records: records, now: now, calendar: calendar)
+
+        #expect(statistics.topSessions.map(\.projectKey) == ["-Users-me-app", nil])
     }
 
     @Test func `Keeps the five most expensive sessions`() {

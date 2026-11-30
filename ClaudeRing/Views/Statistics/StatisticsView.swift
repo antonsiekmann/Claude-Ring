@@ -108,7 +108,7 @@ struct StatisticsContent: View {
                 }
 
                 if statistics.sessionCount > 0 {
-                    SessionsSection(statistics: statistics)
+                    SessionsSection(statistics: statistics, projects: tokenUsage.directory)
                 }
 
                 if statistics.cache.promptTokens > 0 {

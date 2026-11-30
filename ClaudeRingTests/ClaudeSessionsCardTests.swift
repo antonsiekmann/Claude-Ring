@@ -18,18 +18,18 @@ struct ClaudeSessionsCardTests {
 
     /// Answers for each session with the widest values: a four-digit cost
     /// and a full context.
-    private func tokenUsage(for sessions: [ClaudeSession]) -> TokenUsageStore {
+    private func tokenUsage(for sessions: [ClaudeSession], model: String = "claude-opus-5-5") -> TokenUsageStore {
         let store = TokenUsageStore(directory: URL(filePath: "/nonexistent"))
         store.showPreview(records: sessions.compactMap(\.sessionID).map { id in
-            TokenUsageRecord(date: .now, model: "claude-opus-5-5", counts: TokenCounts(input: 1_000_000, output: 9_000),
+            TokenUsageRecord(date: .now, model: model, counts: TokenCounts(input: 1_000_000, output: 9_000),
                              cost: 8_888.88, sessionID: id)
         })
         return store
     }
 
-    private func height(ofSessions count: Int, withUsage: Bool = false) -> CGFloat {
+    private func height(ofSessions count: Int, withUsage: Bool = false, model: String = "claude-opus-5-5") -> CGFloat {
         let sessions = (0..<count).map { session($0) }
-        let card = ClaudeSessionsCard(sessions: sessions, tokenUsage: withUsage ? tokenUsage(for: sessions) : nil)
+        let card = ClaudeSessionsCard(sessions: sessions, tokenUsage: withUsage ? tokenUsage(for: sessions, model: model) : nil)
         return NSHostingController(rootView: card)
             .sizeThatFits(in: CGSize(width: Self.width, height: .greatestFiniteMagnitude)).height
     }
@@ -49,10 +49,20 @@ struct ClaudeSessionsCardTests {
         #expect(height(ofSessions: 40, withUsage: true) == height(ofSessions: 40))
     }
 
-    private func idealWidth(of session: ClaudeSession, withUsage: Bool = false) -> CGFloat {
-        let card = ClaudeSessionsCard(sessions: [session], tokenUsage: withUsage ? tokenUsage(for: [session]) : nil)
+    private func idealWidth(of session: ClaudeSession, withUsage: Bool = false, model: String = "claude-opus-5-5") -> CGFloat {
+        let card = ClaudeSessionsCard(sessions: [session], tokenUsage: withUsage ? tokenUsage(for: [session], model: model) : nil)
         return NSHostingController(rootView: card.fixedSize())
             .sizeThatFits(in: CGSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude)).width
+    }
+
+    /// The model only takes the room the name leaves: however long its name,
+    /// the row keeps its width and its two lines.
+    @Test func `Leaves the model out of the row's size`() {
+        let background = session(1, project: "claude-ring", isBackground: true)
+        let gateway = "an-unknown-model-with-a-very-long-name-from-a-gateway"
+
+        #expect(idealWidth(of: background, withUsage: true, model: gateway) == idealWidth(of: background, withUsage: true))
+        #expect(height(ofSessions: 3, withUsage: true, model: gateway) == height(ofSessions: 3))
     }
 
     /// A waiting background session has the longest status. A long project
@@ -88,7 +98,7 @@ struct ClaudeSessionsCardTests {
         )
     }
 
-    @Test func `Reads cost, tokens and context in a session's label`() {
+    @Test func `Reads cost, tokens, model and context in a session's label`() {
         let background = session(1, project: "claude-ring", isBackground: true, since: now.addingTimeInterval(-190))
         let duration = CompactDuration.until(now, from: background.since) ?? ""
 
@@ -96,7 +106,7 @@ struct ClaudeSessionsCardTests {
 
         let cost = 4.2.formatted(.currency(code: "USD"))
         let tokens = 1_200_000.formatted(.number.notation(.compactName))
-        #expect(label == "claude-ring, Hintergrund, Arbeitet seit \(duration), \(cost) zu API-Preisen, \(tokens) Tokens, Kontext 45 %")
+        #expect(label == "claude-ring, Hintergrund, Arbeitet seit \(duration), \(cost) zu API-Preisen, \(tokens) Tokens, Opus 5.5, Kontext 45 %")
     }
 
     @Test func `Labels a session without token data as before`() {

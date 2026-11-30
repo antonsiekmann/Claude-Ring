@@ -269,8 +269,9 @@ struct ViewSnapshotTests {
         try Self.write(UsagePopoverView(monitor: UsageMonitor(settings: settings), settings: settings, sessions: sessions, updater: updater, openSettings: {}), name: "popover-sessions")
     }
 
-    /// Cost and context per session: one nearly full, one waiting for hours,
-    /// one in the background, one whose transcripts haven't been read yet.
+    /// Cost, model and context per session: one nearly full, one waiting for
+    /// hours, one in the background whose long name leaves no room for its
+    /// model, one whose transcripts haven't been read yet.
     @Test(.enabled(if: directory != nil))
     func `Render Claude Code sessions with cost and context`() throws {
         let settings = AppSettings(defaults: store.defaults)
@@ -278,7 +279,7 @@ struct ViewSnapshotTests {
         let records: [(session: String, event: String, cwd: String, project: String?, kind: String?, age: TimeInterval)] = [
             ("a", "Elicitation", "/Users/me/claude-ring", nil, nil, 190),
             ("b", "UserPromptSubmit", "/Users/me/shop-app/ios", "/Users/me/shop-app", nil, 600),
-            ("c", "Stop", "/Users/me/website", nil, "bg", 3_900),
+            ("c", "Stop", "/Users/me/marketing-website", nil, "bg", 3_900),
             ("d", "Stop", "/Users/me/notes", nil, nil, 7_200),
             ("e", "Elicitation", "/Users/me/api-server", nil, nil, 8_000),
         ]
@@ -297,7 +298,14 @@ struct ViewSnapshotTests {
         let sessions = ClaudeSessionStore(directory: folder.url, processProbe: AlwaysAlive())
         sessions.reloadNow()
 
-        let tokens = TokenUsageStore(directory: folder.url.appending(path: "none"))
+        // Transcripts for two of the sessions, for their context menus.
+        let projects = folder.url.appending(path: "projects", directoryHint: .isDirectory)
+        for path in ["-Users-me-claude-ring/a.jsonl", "-Users-me-api-server/e.jsonl"] {
+            let transcript = projects.appending(path: path)
+            try FileManager.default.createDirectory(at: transcript.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data().write(to: transcript)
+        }
+        let tokens = TokenUsageStore(directory: projects)
         tokens.showPreview(records: [
             // 452,000 of Opus 5.5's 1M tokens, plus a subagent with a context of its own.
             .init(date: .now.addingTimeInterval(-120), model: "claude-opus-5-5",
@@ -318,10 +326,27 @@ struct ViewSnapshotTests {
         let updater = AppUpdater(settings: settings, defaults: store.defaults)
         try Self.write(UsagePopoverView(monitor: UsageMonitor(settings: settings), settings: settings, sessions: sessions, updater: updater,
                                         openSettings: {}, tokenUsage: tokens), name: "popover-session-usage")
-        try Self.write(ClaudeSessionsCard(sessions: sessions.sessions, tokenUsage: tokens)
+        try Self.write(ClaudeSessionsCard(sessions: sessions.sessions, tokenUsage: tokens, projects: projects)
             .padding(UsagePopoverView.padding)
             .frame(width: 340)
             .containerShape(.rect(cornerRadius: UsagePopoverView.containerRadius)), name: "sessions-card-usage")
+    }
+
+    /// The statistics' most expensive sessions at the window's minimum width,
+    /// two of them with a transcript for the context menu, which leaves the
+    /// rows as they were.
+    @Test(.enabled(if: directory != nil))
+    func `Render the sessions of the statistics`() throws {
+        let folder = TemporaryFolder("statistics-sessions")
+        let statistics = TokenStatistics(records: Self.statisticsRecords())
+        for session in statistics.topSessions.prefix(2) {
+            let projectKey = try #require(session.projectKey)
+            let transcript = folder.url.appending(path: "\(projectKey)/\(session.id).jsonl")
+            try FileManager.default.createDirectory(at: transcript.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data().write(to: transcript)
+        }
+        try Self.write(SessionsSection(statistics: statistics, projects: folder.url).padding(20)
+            .frame(width: StatisticsView.minimumSize.width), name: "statistics-sessions")
     }
 
     /// The note about a disturbance at Anthropic, and the settings for it and
