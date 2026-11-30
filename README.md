@@ -79,8 +79,9 @@ Willkommensfenster benutzt hat, bekommt es nach dem Update nicht zu sehen.
   Nach dem Komprimieren kann sie wieder kommen. Abschaltbar unter Mitteilungen ▸ Claude Code.
 - **Tagesbudget und Wochenrückblick:** Auf Wunsch meldet sich Claude Ring einmal am Tag, wenn Claude
   Code mehr als einen eingestellten Betrag zu API-Preisen verbraucht hat, und nach dem Reset des
-  Wochenlimits mit einem Rückblick: Höchststand des Wochenlimits, Tokens und Kosten der Woche. Unter
-  Mitteilungen ▸ Kosten, standardmäßig aus.
+  Wochenlimits mit einem Rückblick: Höchststand des Wochenlimits, Tokens und Kosten der Woche. Am
+  Monatsersten kommt auf Wunsch ein Monatsrückblick: der Vormonat zu API-Preisen im Vergleich zum Abo,
+  sobald Claude Ring den Monat vom ersten Tag an kennt. Unter Mitteilungen ▸ Kosten, standardmäßig aus.
 - **Claude-Status:** Meldet die Statusseite von Anthropic eine Störung, zeigt das Popover einen ruhigen
   Hinweis mit dem neuesten Vorfall und einem Link zur Statusseite; auf Wunsch kommt eine Mitteilung.
   Siehe [Claude-Status](#claude-status).
@@ -235,6 +236,10 @@ Protokollen, Preisen und Grenzen wie die Karte „Token-Verbrauch“ und lässt 
 - **Wert deines Abos:** etwa „30 Tage zu API-Preisen: 1.840 $ – das 9-Fache deines Abos“. Den
   Monatspreis in US-Dollar trägst du im Fenster ein. Ohne Eintrag gilt der Listenpreis von Pro (20 $),
   Max 5x (100 $) oder Max 20x (200 $); bei anderen Plänen erscheint der Vergleich erst mit einem Preis.
+- **Monate:** Kosten und Tokens der letzten bis zu 12 Monate. Dafür sammelt Claude Ring die Summen
+  jedes Tages dauerhaft in `~/Library/Application Support/ClaudeRing/daily-costs.json`, unabhängig
+  davon, dass Claude Code seine Protokolle nach einiger Zeit löscht. Ein Tag behält seinen höchsten
+  Wert; der laufende Monat heißt „bisher“, ein erst teilweise erfasster „unvollständig“.
 - **Projekte und Modelle:** Kosten, Tokens und Anteil, die teuersten zuerst. Ein Projekt heißt nach dem
   Ordner, in dem Claude Code gestartet wurde (der kürzeste Arbeitsordner in seinen Protokollen); der
   Tooltip nennt den Pfad und die Tokens nach Art.

@@ -73,7 +73,9 @@ Applications. Open it again any time via **right-click ▸ Setup…** or **Setti
   After a compaction it can come again. Can be turned off under Notifications ▸ Claude Code.
 - **Daily budget and weekly summary:** optionally, Claude Ring tells you once a day when Claude Code
   used more than an amount you set at API prices, and after the weekly limit resets it sums up the
-  week: the weekly limit's peak, the week's tokens and cost. Under Notifications ▸ Cost, off by default.
+  week: the weekly limit's peak, the week's tokens and cost. On the first of the month an optional
+  monthly summary compares the month before at API prices with the subscription, once Claude Ring
+  knows the month from its first day. Under Notifications ▸ Cost, off by default.
 - **Claude status:** when Anthropic's status page reports a problem, the popover shows a calm note
   with the newest incident and a link to the status page; a notification is optional. See
   [Claude status](#claude-status).
@@ -212,6 +214,10 @@ as the “Token usage” card, and it can be resized.
   subscription”. You enter the monthly price in US dollars in the window. Without one, the list price
   of Pro ($20), Max 5x ($100) or Max 20x ($200) applies; for other plans the comparison appears once
   you enter a price.
+- **Months:** cost and tokens of the last up to 12 months. For this, Claude Ring keeps each day's totals
+  in `~/Library/Application Support/ClaudeRing/daily-costs.json`, whether or not Claude Code has
+  deleted its transcripts since. A day keeps its highest value; the current month says “so far”, one
+  known only in part “incomplete”.
 - **Projects and models:** cost, tokens and share, the most expensive first. A project is named after
   the folder Claude Code was started in (the shortest working folder in its transcripts); the tooltip
   shows the path and the tokens by kind.

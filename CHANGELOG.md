@@ -30,14 +30,16 @@ Release-Job ab.
   aufgebrauchten Sitzungen.
 - Export als CSV, für die Tokens und für den Verlauf der Limits, und eine Zusammenfassung zum Kopieren
   und Teilen.
+- Eine Übersicht der Monate: Claude Ring sammelt ab jetzt die Summen jedes Tages dauerhaft, auch wenn
+  Claude Code seine Protokolle später löscht.
 
 ### Mitteilungen
 
 - „Claude Code ist fertig“ mit Projekt, Arbeitszeit und den Kosten der Antwort; nicht, solange ihr
   Terminal vorn ist. Bei eingeschalteten Mitteilungen standardmäßig an.
 - „Kontext fast voll“, kurz bevor Claude Code die Unterhaltung einer Sitzung komprimiert.
-- Auf Wunsch: Vorwarnung vor dem Sitzungs- und dem Wochenlimit, ein Tagesbudget, ein Wochenrückblick
-  sowie Störungen bei Claude und ihr Ende.
+- Auf Wunsch: Vorwarnung vor dem Sitzungs- und dem Wochenlimit, ein Tagesbudget, ein Wochen- und ein
+  Monatsrückblick sowie Störungen bei Claude und ihr Ende.
 - Rechtsklick ▸ Mitteilungen pausieren: für 1 Stunde, 4 Stunden oder bis morgen früh; jede Mitteilung
   bietet außerdem „1 Stunde pausieren“.
 

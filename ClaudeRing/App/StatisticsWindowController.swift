@@ -14,7 +14,7 @@ final class StatisticsWindowController: NSWindowController, NSWindowDelegate {
     /// Coming to the front reads the transcripts again when the last scan is older.
     private static let staleAfter: TimeInterval = 60
 
-    init(tokenUsage: TokenUsageStore, settings: AppSettings, monitor: UsageMonitor) {
+    init(tokenUsage: TokenUsageStore, settings: AppSettings, monitor: UsageMonitor, ledger: CostLedger? = nil) {
         self.tokenUsage = tokenUsage
         self.monitor = monitor
         let host = NSHostingController(rootView: StatisticsView(tokenUsage: tokenUsage, settings: settings, monitor: monitor))
@@ -37,7 +37,7 @@ final class StatisticsWindowController: NSWindowController, NSWindowDelegate {
         super.init(window: window)
         window.delegate = self
         host.rootView = StatisticsView(
-            tokenUsage: tokenUsage, settings: settings, monitor: monitor,
+            tokenUsage: tokenUsage, settings: settings, monitor: monitor, ledger: ledger,
             exportCSV: { [weak self] in self?.exportCSV() },
             exportHistoryCSV: { [weak self] in self?.exportHistoryCSV() }
         )

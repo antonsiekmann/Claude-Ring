@@ -8,6 +8,7 @@ struct StatisticsView: View {
     let tokenUsage: TokenUsageStore
     let settings: AppSettings
     let monitor: UsageMonitor
+    var ledger: CostLedger?
     var exportCSV: () -> Void = {}
     var exportHistoryCSV: () -> Void = {}
 
@@ -15,7 +16,7 @@ struct StatisticsView: View {
 
     var body: some View {
         ScrollView {
-            StatisticsContent(tokenUsage: tokenUsage, settings: settings, monitor: monitor, exportCSV: exportCSV,
+            StatisticsContent(tokenUsage: tokenUsage, settings: settings, monitor: monitor, ledger: ledger, exportCSV: exportCSV,
                               exportHistoryCSV: exportHistoryCSV)
                 .padding(20)
                 // Lines of numbers get hard to follow across a wide screen.
@@ -32,6 +33,8 @@ struct StatisticsContent: View {
     let tokenUsage: TokenUsageStore
     let settings: AppSettings
     let monitor: UsageMonitor
+    /// The months, from the daily totals kept beyond the 30 days.
+    var ledger: CostLedger?
     var exportCSV: () -> Void = {}
     var exportHistoryCSV: () -> Void = {}
     /// A day whose details show as if the pointer rested on it, for snapshot tests.
@@ -79,6 +82,10 @@ struct StatisticsContent: View {
                 DailyCostSection(statistics: statistics, chart: chart, initialSelection: selectedDay, grouping: grouping)
 
                 SubscriptionSection(settings: settings, monitor: monitor, apiValue: statistics.cost)
+
+                if let ledger, !ledger.days.isEmpty {
+                    MonthsSection(months: ledger.months(calendar: calendar), coveredSince: ledger.coveredSinceDate(calendar: calendar))
+                }
 
                 UsageShareSection(
                     title: "Projekte",

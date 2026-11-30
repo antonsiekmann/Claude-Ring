@@ -1,0 +1,189 @@
+import Foundation
+import Observation
+import OSLog
+
+/// Claude Code's cost and tokens per day, kept for about a year, so months
+/// can be compared beyond the 30 days of answers the app holds in memory.
+/// Filled after every scan from the days the scan covers in full. A day
+/// keeps its highest value: Claude Code deletes old transcripts, so a later
+/// scan may see less of a day than an earlier one did.
+@MainActor
+@Observable
+final class CostLedger {
+    struct Day: Codable, Equatable, Sendable {
+        var cost: Double
+        var tokens: Int
+    }
+
+    struct Month: Equatable, Sendable, Identifiable {
+        /// Midnight of its first day.
+        let start: Date
+        let cost: Double
+        let tokens: Int
+        /// Whether the ledger knows the month from its first day on.
+        let isComplete: Bool
+
+        var id: Date { start }
+    }
+
+    /// Local dates as "2026-11-30".
+    private(set) var days: [String: Day] = [:]
+    /// The first day the ledger knows in full; months before it are partial.
+    private(set) var coveredSince: String?
+    @ObservationIgnored private let fileURL: URL?
+    @ObservationIgnored private let logger = Logger(subsystem: "eu.siekmann.ClaudeRing", category: "ledger")
+
+    /// A year and a month, for twelve full months to compare.
+    static let keptDays = 400
+
+    static let standard = CostLedger(fileURL: AppEnvironment.isRunningTests
+        ? nil : HookInstaller.Paths.standard.appSupport.appending(path: "daily-costs.json"))
+
+    private struct Stored: Codable {
+        var coveredSince: String?
+        var days: [String: Day]
+    }
+
+    init(fileURL: URL?) {
+        self.fileURL = fileURL
+        if let fileURL, let data = try? Data(contentsOf: fileURL),
+           let stored = try? JSONDecoder().decode(Stored.self, from: data) {
+            days = stored.days
+            coveredSince = stored.coveredSince
+        }
+    }
+
+    /// Takes in the answers of a scan that reaches back to `start`. The day
+    /// `start` falls on is only partly in it and stays as it was.
+    func update(
+        from records: some Sequence<TokenUsageRecord>, coveredSince start: Date, now: Date = .now, calendar: Calendar = .current
+    ) {
+        guard let firstFullDay = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: start)) else { return }
+        var sums: [String: Day] = [:]
+        for record in records where record.date >= firstFullDay && record.date <= now {
+            let key = Self.key(for: record.date, calendar: calendar)
+            var day = sums[key] ?? Day(cost: 0, tokens: 0)
+            day.cost += record.cost
+            day.tokens += record.counts.total
+            sums[key] = day
+        }
+        var changed = false
+        for (key, day) in sums {
+            let known = days[key]
+            let merged = Day(cost: max(day.cost, known?.cost ?? 0), tokens: max(day.tokens, known?.tokens ?? 0))
+            if merged != known {
+                days[key] = merged
+                changed = true
+            }
+        }
+        let firstKey = Self.key(for: firstFullDay, calendar: calendar)
+        if coveredSince.map({ firstKey < $0 }) ?? true {
+            coveredSince = firstKey
+            changed = true
+        }
+        if let oldest = calendar.date(byAdding: .day, value: -Self.keptDays, to: now) {
+            let limit = Self.key(for: oldest, calendar: calendar)
+            if days.keys.contains(where: { $0 < limit }) {
+                days = days.filter { $0.key >= limit }
+                changed = true
+            }
+        }
+        if changed {
+            save()
+        }
+    }
+
+    /// Totals per calendar month, the latest first.
+    func months(calendar: Calendar = .current) -> [Month] {
+        var sums: [Date: Day] = [:]
+        for (key, day) in days {
+            guard let date = Self.date(for: key, calendar: calendar),
+                  let start = calendar.dateInterval(of: .month, for: date)?.start
+            else { continue }
+            var month = sums[start] ?? Day(cost: 0, tokens: 0)
+            month.cost += day.cost
+            month.tokens += day.tokens
+            sums[start] = month
+        }
+        let known = coveredSince.flatMap { Self.date(for: $0, calendar: calendar) }
+        return sums
+            .map { start, sum in
+                Month(start: start, cost: sum.cost, tokens: sum.tokens, isComplete: known.map { $0 <= start } ?? false)
+            }
+            .sorted { $0.start > $1.start }
+    }
+
+    /// The first day known in full, as a date.
+    func coveredSinceDate(calendar: Calendar = .current) -> Date? {
+        coveredSince.flatMap { Self.date(for: $0, calendar: calendar) }
+    }
+
+    static func key(for date: Date, calendar: Calendar) -> String {
+        let day = calendar.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", day.year ?? 0, day.month ?? 0, day.day ?? 0)
+    }
+
+    private static func date(for key: String, calendar: Calendar) -> Date? {
+        let parts = key.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3 else { return nil }
+        return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
+    }
+
+    private func save() {
+        guard let fileURL else { return }
+        do {
+            try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try JSONEncoder().encode(Stored(coveredSince: coveredSince, days: days)).write(to: fileURL, options: .atomic)
+        } catch {
+            logger.error("Could not save the daily costs: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+}
+
+/// At the start of a month: what Claude Code cost in the month before at
+/// API prices, next to the price of the subscription.
+enum MonthlyDigest {
+    struct Summary: Equatable {
+        /// Midnight of the month's first day.
+        let month: Date
+        let cost: Double
+        let tokens: Int
+        let multiple: Double?
+    }
+
+    static let notificationID = "monthly-digest"
+    /// The month last reported, so each comes once, also across launches.
+    static let reportedKey = "monthlyDigestMonth"
+
+    /// The month before `now`'s, once, when the ledger knows all of it.
+    @MainActor
+    static func endedMonth(
+        in ledger: CostLedger, monthlyPrice: Double?, now: Date, calendar: Calendar, defaults: UserDefaults
+    ) -> Summary? {
+        guard let thisMonth = calendar.dateInterval(of: .month, for: now)?.start,
+              let previous = calendar.date(byAdding: .month, value: -1, to: thisMonth),
+              let month = ledger.months(calendar: calendar).first(where: { $0.start == previous }), month.isComplete
+        else { return nil }
+        let key = String(CostLedger.key(for: previous, calendar: calendar).prefix(7))
+        guard defaults.string(forKey: reportedKey) != key else { return nil }
+        defaults.set(key, forKey: reportedKey)
+        return Summary(month: previous, cost: month.cost, tokens: month.tokens,
+                       multiple: SubscriptionValue.multiple(of: month.cost, monthlyPrice: monthlyPrice))
+    }
+
+    static func text(for summary: Summary) -> (title: String, body: String) {
+        let name = summary.month.formatted(.dateTime.month(.wide))
+        let cost = summary.cost.formatted(.currency(code: "USD").precision(.fractionLength(0)))
+        let tokens = summary.tokens.formatted(.number.notation(.compactName))
+        var body = String(localized: "\(cost) zu API-Preisen, \(tokens) Tokens")
+        if let multiple = summary.multiple {
+            if multiple >= 1 {
+                let factor = multiple.formatted(.number.precision(.fractionLength(multiple < 3 ? 1 : 0)))
+                body += " – " + String(localized: "das \(factor)-Fache deines Abos")
+            } else {
+                body += " – " + String(localized: "\(multiple.formatted(.percent.precision(.fractionLength(0)))) deines Abos")
+            }
+        }
+        return (String(localized: "\(name) mit Claude Code"), body)
+    }
+}

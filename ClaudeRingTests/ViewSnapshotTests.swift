@@ -513,8 +513,18 @@ struct ViewSnapshotTests {
         let none = FileManager.default.temporaryDirectory.appending(path: "statistics-\(UUID())")
         let tokens = TokenUsageStore(directory: none)
         tokens.showPreview(records: Self.statisticsRecords())
-        try Self.write(StatisticsContent(tokenUsage: tokens, settings: settings, monitor: monitor).padding(20).frame(width: 720),
-                       name: "statistics")
+        // Five months of daily totals for the months card.
+        let ledger = CostLedger(fileURL: nil)
+        let today = Calendar.current.startOfDay(for: .now)
+        ledger.update(
+            from: (0..<150).map { offset in
+                TokenUsageRecord(date: today.addingTimeInterval(Double(-offset) * 86_400 + 12 * 3_600), model: "claude-opus-5-5",
+                                 counts: .init(output: 4_000_000 + offset * 20_000), cost: 20 + Double((offset * 7) % 30))
+            },
+            coveredSince: today.addingTimeInterval(-151 * 86_400)
+        )
+        try Self.write(StatisticsContent(tokenUsage: tokens, settings: settings, monitor: monitor, ledger: ledger).padding(20)
+            .frame(width: 720), name: "statistics")
 
         settings.monthlyPlanPrice = 200
         let twoDaysAgo = Calendar.current.date(byAdding: .day, value: -2, to: Calendar.current.startOfDay(for: .now))

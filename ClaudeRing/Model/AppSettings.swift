@@ -132,9 +132,9 @@ final class AppSettings {
         didSet { defaults.set(showsTokenUsage, forKey: Key.showsTokenUsage) }
     }
     /// Whether the transcripts are read at all: for the popover's card, for
-    /// today's cost in the menu bar, the daily budget or the weekly summary.
+    /// today's cost in the menu bar, the daily budget or the summaries.
     var readsTokenUsage: Bool {
-        showsTokenUsage || menuBarValue == .costToday || dailyBudget != nil || notifiesWeeklyDigest
+        showsTokenUsage || menuBarValue == .costToday || dailyBudget != nil || notifiesWeeklyDigest || notifiesMonthlyDigest
     }
 
     // MARK: Notifications
@@ -234,6 +234,10 @@ final class AppSettings {
     var notifiesWeeklyDigest: Bool {
         didSet { defaults.set(notifiesWeeklyDigest, forKey: Key.notifiesWeeklyDigest) }
     }
+    /// The month before at API prices next to the subscription, on the first.
+    var notifiesMonthlyDigest: Bool {
+        didSet { defaults.set(notifiesMonthlyDigest, forKey: Key.notifiesMonthlyDigest) }
+    }
     /// No notifications until then, from the status item's menu.
     var notificationsPausedUntil: Date? {
         didSet { defaults.set(notificationsPausedUntil, forKey: Key.notificationsPausedUntil) }
@@ -287,6 +291,7 @@ final class AppSettings {
         notifiesWhenContextFull = defaults.bool(forKey: Key.notifiesWhenContextFull, default: true)
         dailyBudget = defaults.object(forKey: Key.dailyBudget) == nil ? nil : defaults.double(forKey: Key.dailyBudget)
         notifiesWeeklyDigest = defaults.bool(forKey: Key.notifiesWeeklyDigest, default: false)
+        notifiesMonthlyDigest = defaults.bool(forKey: Key.notifiesMonthlyDigest, default: false)
         notificationsPausedUntil = defaults.object(forKey: Key.notificationsPausedUntil) as? Date
     }
 
@@ -321,6 +326,7 @@ final class AppSettings {
         static let notifiesWhenContextFull = "notifiesWhenContextFull"
         static let dailyBudget = "dailyBudget"
         static let notifiesWeeklyDigest = "notifiesWeeklyDigest"
+        static let notifiesMonthlyDigest = "notifiesMonthlyDigest"
         static let notificationsPausedUntil = "notificationsPausedUntil"
         static let notifiesWhenDone = "notifiesWhenDone"
         static let doneAlertMinimum = "doneAlertMinimum"

@@ -6,6 +6,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let settings = AppSettings()
     private let sessions = ClaudeSessionStore()
     private let tokenUsage = TokenUsageStore()
+    /// Daily totals beyond the 30 days in memory, for months.
+    private let costLedger = CostLedger.standard
     private let anthropicStatus = AnthropicStatusStore()
     private lazy var monitor = UsageMonitor(settings: settings)
     private lazy var notifier = UsageNotifier(settings: settings)
@@ -197,7 +199,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// the tokens, so it works with the token card switched off too.
     @objc func showStatistics() {
         if statisticsWindowController == nil {
-            statisticsWindowController = StatisticsWindowController(tokenUsage: tokenUsage, settings: settings, monitor: monitor)
+            statisticsWindowController = StatisticsWindowController(tokenUsage: tokenUsage, settings: settings, monitor: monitor,
+                                                                    ledger: costLedger)
         }
         statisticsWindowController?.show()
     }
@@ -232,9 +235,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let tokenUsage = tokenUsage
         let sessions = sessions
         let notifier = notifier
+        let costLedger = costLedger
+        let settings = settings
+        let monitor = monitor
         tokenAlertTask = Task {
             for await scan in Observations({ tokenUsage.lastScan }) {
                 guard scan != nil else { continue }
+                costLedger.update(from: tokenUsage.records, coveredSince: Date.now.addingTimeInterval(-TokenUsageStore.retention))
+                let price = settings.monthlyPlanPrice ?? SubscriptionValue.suggestedMonthlyPrice(forPlan: monitor.planName)
+                if let month = MonthlyDigest.endedMonth(in: costLedger, monthlyPrice: price, now: .now, calendar: .current,
+                                                        defaults: .standard) {
+                    notifier.announceMonthlyDigest(month)
+                }
                 let running = sessions.sessions
                 let usage = SessionUsage.bySession(tokenUsage.records, sessionIDs: Set(running.compactMap(\.sessionID)))
                 notifier.contextChanged(sessions: running, usage: usage)

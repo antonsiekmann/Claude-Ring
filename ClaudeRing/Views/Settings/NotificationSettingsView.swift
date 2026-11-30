@@ -140,10 +140,11 @@ struct NotificationSettingsView: View {
                     }
                 }
                 Toggle("Wochenrückblick nach dem Reset", isOn: $settings.notifiesWeeklyDigest)
+                Toggle("Monatsrückblick am Monatsanfang", isOn: $settings.notifiesMonthlyDigest)
             } header: {
                 Text("Kosten")
             } footer: {
-                Text("Beträge zu API-Listenpreisen, nur Claude Code auf diesem Mac; dafür liest die App die Protokolle von Claude Code, nur die Zähler. Das Tagesbudget meldet sich höchstens einmal am Tag. Der Rückblick kommt nach dem Reset des Wochenlimits, mit seinem Höchststand, den Tokens und den Kosten der Woche.")
+                Text("Beträge zu API-Listenpreisen, nur Claude Code auf diesem Mac; dafür liest die App die Protokolle von Claude Code, nur die Zähler. Das Tagesbudget meldet sich höchstens einmal am Tag. Der Wochenrückblick kommt nach dem Reset des Wochenlimits, mit seinem Höchststand, den Tokens und den Kosten der Woche; der Monatsrückblick am Monatsersten, mit dem Vormonat im Vergleich zum Abo.")
                     .foregroundStyle(.secondary)
             }
             .disabled(!settings.notificationsEnabled)

@@ -373,6 +373,12 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
         post(id: WeeklyDigest.notificationID, title: text.title, body: text.body)
     }
 
+    func announceMonthlyDigest(_ summary: MonthlyDigest.Summary) {
+        guard settings.notificationsEnabled, settings.notifiesMonthlyDigest, isAuthorized else { return }
+        let text = MonthlyDigest.text(for: summary)
+        post(id: MonthlyDigest.notificationID, title: text.title, body: text.body)
+    }
+
     /// Once that version or a newer one runs, its announcement goes from the
     /// Notification Center.
     func removeAnnouncement(ifInstalled currentVersion: AppVersion?) {
@@ -504,7 +510,7 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
         } else if request.identifier.hasPrefix(Self.contextPrefix) {
             let pid = request.content.userInfo[Self.pidKey] as? Int
             await showWaitingSession(pid: pid.map(pid_t.init), deliveredAt: response.notification.date)
-        } else if request.identifier == BudgetAlert.notificationID || request.identifier == WeeklyDigest.notificationID {
+        } else if [BudgetAlert.notificationID, WeeklyDigest.notificationID, MonthlyDigest.notificationID].contains(request.identifier) {
             await showStatistics()
         }
     }

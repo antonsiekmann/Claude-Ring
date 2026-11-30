@@ -4691,16 +4691,6 @@
         }
       }
     },
-    "Beträge zu API-Listenpreisen, nur Claude Code auf diesem Mac; dafür liest die App die Protokolle von Claude Code, nur die Zähler. Das Tagesbudget meldet sich höchstens einmal am Tag. Der Rückblick kommt nach dem Reset des Wochenlimits, mit seinem Höchststand, den Tokens und den Kosten der Woche." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Amounts at API list prices, Claude Code on this Mac only; for this the app reads Claude Code's transcripts, only the counters. The daily budget notifies at most once a day. The summary comes after the weekly limit resets, with its peak, the week’s tokens and cost."
-          }
-        }
-      }
-    },
     "1 Stunde pausieren" : {
       "localizations" : {
         "en" : {
@@ -4727,6 +4717,96 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Share the main numbers, for example with Messages or AirDrop"
+          }
+        }
+      }
+    },
+    "Beträge zu API-Listenpreisen, nur Claude Code auf diesem Mac; dafür liest die App die Protokolle von Claude Code, nur die Zähler. Das Tagesbudget meldet sich höchstens einmal am Tag. Der Wochenrückblick kommt nach dem Reset des Wochenlimits, mit seinem Höchststand, den Tokens und den Kosten der Woche; der Monatsrückblick am Monatsersten, mit dem Vormonat im Vergleich zum Abo." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amounts at API list prices, Claude Code on this Mac only; for this the app reads Claude Code's transcripts, only the counters. The daily budget notifies at most once a day. The weekly summary comes after the weekly limit resets, with its peak, the week’s tokens and cost; the monthly summary on the first of the month, with the month before next to the subscription."
+          }
+        }
+      }
+    },
+    "Monatsrückblick am Monatsanfang" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Monthly summary at the start of the month"
+          }
+        }
+      }
+    },
+    "Monate" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Months"
+          }
+        }
+      }
+    },
+    "bisher" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "so far"
+          }
+        }
+      }
+    },
+    "unvollständig" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "incomplete"
+          }
+        }
+      }
+    },
+    "Aus den Tagessummen, die Claude Ring seit dem %@ sammelt; Claude Code selbst löscht seine Protokolle nach einiger Zeit." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From the daily totals Claude Ring has kept since %@; Claude Code itself deletes its transcripts after a while."
+          }
+        }
+      }
+    },
+    "%@ mit Claude Code" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ with Claude Code"
+          }
+        }
+      }
+    },
+    "das %@-Fache deines Abos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ times your subscription"
+          }
+        }
+      }
+    },
+    "%@ deines Abos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ of your subscription"
           }
         }
       }
