@@ -373,8 +373,13 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
         post(id: WeeklyDigest.notificationID, title: text.title, body: text.body)
     }
 
-    func announceMonthlyDigest(_ summary: MonthlyDigest.Summary) {
-        guard settings.notificationsEnabled, settings.notifiesMonthlyDigest, isAuthorized else { return }
+    /// After each scan: the month before, once. Only asked while it can go
+    /// out, so a pause or missing permission keeps it for later.
+    func checkMonthlyDigest(ledger: CostLedger, monthlyPrice: Double?, now: Date = .now, calendar: Calendar = .current) {
+        guard settings.notificationsEnabled, settings.notifiesMonthlyDigest, !settings.notificationsArePaused(at: now), isAuthorized,
+              let summary = MonthlyDigest.endedMonth(in: ledger, monthlyPrice: monthlyPrice, now: now, calendar: calendar,
+                                                     defaults: defaults)
+        else { return }
         let text = MonthlyDigest.text(for: summary)
         post(id: MonthlyDigest.notificationID, title: text.title, body: text.body)
     }
@@ -522,7 +527,8 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
     /// The action under a notification: none for an hour, like the menu's
     /// pause. Internal for tests.
     func pauseForAnHour(now: Date = .now) {
-        settings.notificationsPausedUntil = now.addingTimeInterval(3_600)
+        // A longer pause from the menu stays.
+        settings.notificationsPausedUntil = max(settings.notificationsPausedUntil ?? now, now.addingTimeInterval(3_600))
     }
 
     private func showStatistics() {

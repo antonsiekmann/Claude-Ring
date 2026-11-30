@@ -227,8 +227,9 @@ final class TokenUsageStore {
     @ObservationIgnored private let logger = Logger(subsystem: "eu.siekmann.ClaudeRing", category: "tokens")
 
     /// The longest window shown: the calendar month so far, which on the
-    /// 31st reaches back 30 days and a part of one.
-    static let retention: TimeInterval = 31 * 86_400
+    /// 31st reaches back 30 days and a part of one, and an hour more where
+    /// winter time starts in October.
+    static let retention: TimeInterval = 32 * 86_400
     private static let pollInterval: Duration = .seconds(120)
     /// Opening the popover reads again when the last scan is older.
     private static let staleAfter: TimeInterval = 15

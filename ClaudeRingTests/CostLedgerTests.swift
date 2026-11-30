@@ -33,7 +33,7 @@ struct CostLedgerTests {
         ledger.update(from: records, coveredSince: day(11, 1, hour: 5), now: day(11, 3, hour: 23), calendar: berlin)
 
         #expect(ledger.days == ["2026-11-02": .init(cost: 5, tokens: 2_000), "2026-11-03": .init(cost: 4, tokens: 500)])
-        #expect(ledger.coveredSince == "2026-11-02")
+        #expect(ledger.coveredSinceDate(calendar: berlin) == day(11, 2, hour: 0))
     }
 
     @Test func `Keeps a day's highest value when transcripts are gone`() {
@@ -55,7 +55,7 @@ struct CostLedgerTests {
         let records = [record(day(10, 20), cost: 10), record(day(11, 5), cost: 30), record(day(11, 20), cost: 12), record(day(12, 1), cost: 2)]
 
         ledger.update(from: records, coveredSince: day(10, 18), now: day(12, 1, hour: 18), calendar: berlin)
-        let months = ledger.months(calendar: berlin)
+        let months = ledger.months(now: day(12, 1, hour: 18), calendar: berlin)
 
         #expect(months.map(\.cost) == [2, 42, 10])
         #expect(months.map(\.isComplete) == [true, true, false])
@@ -70,7 +70,10 @@ struct CostLedgerTests {
         ledger.update(from: [record(old, cost: 1), record(day(11, 29), cost: 2)], coveredSince: old.addingTimeInterval(-86_400 * 2),
                       now: now, calendar: berlin)
 
-        #expect(ledger.days.keys.sorted() == ["2026-11-29"])
+        let limit = CostLedger.key(for: now.addingTimeInterval(-Double(CostLedger.keptDays) * 86_400), calendar: berlin)
+        #expect(ledger.days.keys.allSatisfy { $0 >= limit })
+        #expect(ledger.days["2026-11-29"]?.cost == 2)
+        #expect(ledger.days.values.reduce(0) { $0 + $1.cost } == 2)
     }
 
     @Test func `Remembers the days across launches`() {
@@ -79,8 +82,37 @@ struct CostLedgerTests {
 
         let again = CostLedger(fileURL: file)
 
-        #expect(again.days == ["2026-11-02": .init(cost: 4, tokens: 1_000)])
-        #expect(again.coveredSince == "2026-11-02")
+        #expect(again.days == ["2026-11-02": .init(cost: 4, tokens: 1_000), "2026-11-03": .init(cost: 0, tokens: 0)])
+    }
+
+    @Test func `Shows a gap between scans as an incomplete month`() {
+        let ledger = CostLedger(fileURL: nil)
+        // Scans on 10 Dec and 20 Feb only: most of December and January were never seen.
+        ledger.update(from: [record(day(12, 5), cost: 5)], coveredSince: day(11, 10), now: day(12, 10), calendar: berlin)
+        ledger.update(from: [record(day(2, 1).addingTimeInterval(365 * 86_400), cost: 7)],
+                      coveredSince: day(1, 20).addingTimeInterval(365 * 86_400), now: day(2, 20).addingTimeInterval(365 * 86_400),
+                      calendar: berlin)
+
+        let months = ledger.months(now: day(2, 20).addingTimeInterval(365 * 86_400), calendar: berlin)
+        let december = months.first { berlin.component(.month, from: $0.start) == 12 }
+        let january = months.first { berlin.component(.month, from: $0.start) == 1 }
+
+        #expect(december?.isComplete == false)
+        #expect(january?.isComplete == false)
+    }
+
+    @Test func `Counts the days anew after a change of time zone`() {
+        var newYork = Calendar(identifier: .gregorian)
+        newYork.timeZone = TimeZone(identifier: "America/New_York")!
+        let ledger = CostLedger(fileURL: nil)
+        // 01:00 in Berlin on 3 Nov is 19:00 in New York on 2 Nov.
+        let evening = [record(day(11, 3, hour: 1), cost: 6)]
+
+        ledger.update(from: evening, coveredSince: day(10, 20), now: day(11, 3, hour: 12), calendar: berlin)
+        ledger.update(from: evening, coveredSince: day(10, 20), now: day(11, 3, hour: 12), calendar: newYork)
+
+        #expect(ledger.days.values.reduce(0) { $0 + $1.cost } == 6)
+        #expect(ledger.days["2026-11-02"]?.cost == 6)
     }
 }
 
@@ -116,21 +148,41 @@ struct MonthlyDigestTests {
         #expect(MonthlyDigest.endedMonth(in: partial, monthlyPrice: 100, now: day(12, 1), calendar: berlin, defaults: store.defaults) == nil)
     }
 
-    @Test func `The notifier sends it only when asked to`() async {
+    @Test func `Comes only in the first week of the month`() {
+        #expect(MonthlyDigest.endedMonth(in: ledger(coveredSince: day(10, 20)), monthlyPrice: 100, now: day(12, 9), calendar: berlin,
+                                         defaults: store.defaults) == nil)
+    }
+
+    @Test func `Waits while it can't go out, without using it up`() async {
         let settings = AppSettings(defaults: store.defaults)
         settings.notificationsEnabled = true
         let delivered = Delivered()
         let notifier = UsageNotifier(settings: settings, defaults: store.defaults, authorizationStatus: { .authorized },
                                      deliver: { delivered.requests.append($0) })
         await notifier.refreshAuthorization()
-        let summary = MonthlyDigest.Summary(month: day(11, 1, hour: 0), cost: 1_840, tokens: 2_300_000, multiple: nil)
+        let full = ledger(coveredSince: day(10, 20))
+        let morning = day(12, 1, hour: 7)
 
-        notifier.announceMonthlyDigest(summary)
-        #expect(delivered.requests.isEmpty)
+        notifier.checkMonthlyDigest(ledger: full, monthlyPrice: 100, now: morning, calendar: berlin)
         settings.notifiesMonthlyDigest = true
-        notifier.announceMonthlyDigest(summary)
+        settings.notificationsPausedUntil = day(12, 1, hour: 8)
+        notifier.checkMonthlyDigest(ledger: full, monthlyPrice: 100, now: morning, calendar: berlin)
+        #expect(delivered.requests.isEmpty)
 
+        // The pause is over. (Sending checks it against the real clock, so it's lifted here.)
+        settings.notificationsPausedUntil = nil
+        notifier.checkMonthlyDigest(ledger: full, monthlyPrice: 100, now: day(12, 1, hour: 9), calendar: berlin)
+        notifier.checkMonthlyDigest(ledger: full, monthlyPrice: 100, now: day(12, 1, hour: 10), calendar: berlin)
         #expect(delivered.requests.map(\.identifier) == [MonthlyDigest.notificationID])
+    }
+
+    @Test func `Reads the transcripts for summaries only with notifications on`() {
+        let settings = AppSettings(defaults: store.defaults)
+        settings.showsTokenUsage = false
+        settings.notifiesMonthlyDigest = true
+        settings.notificationsEnabled = false
+        #expect(!settings.readsTokenUsage)
+        settings.notificationsEnabled = true
         #expect(settings.readsTokenUsage)
     }
 

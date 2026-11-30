@@ -26,21 +26,24 @@ final class CostLedger {
         var id: Date { start }
     }
 
-    /// Local dates as "2026-11-30".
+    /// Local dates as "2026-11-30"; days without answers are there with zero.
     private(set) var days: [String: Day] = [:]
-    /// The first day the ledger knows in full; months before it are partial.
-    private(set) var coveredSince: String?
+    /// The time zone the days were counted in.
+    @ObservationIgnored private var timeZone: String?
     @ObservationIgnored private let fileURL: URL?
     @ObservationIgnored private let logger = Logger(subsystem: "eu.siekmann.ClaudeRing", category: "ledger")
 
     /// A year and a month, for twelve full months to compare.
     static let keptDays = 400
+    /// How far back a scan counts. Claude Code deletes transcripts after 30
+    /// days by default, so the first day counted lies just inside that.
+    static let coverage: TimeInterval = 30 * 86_400
 
     static let standard = CostLedger(fileURL: AppEnvironment.isRunningTests
         ? nil : HookInstaller.Paths.standard.appSupport.appending(path: "daily-costs.json"))
 
     private struct Stored: Codable {
-        var coveredSince: String?
+        var timeZone: String?
         var days: [String: Day]
     }
 
@@ -49,37 +52,59 @@ final class CostLedger {
         if let fileURL, let data = try? Data(contentsOf: fileURL),
            let stored = try? JSONDecoder().decode(Stored.self, from: data) {
             days = stored.days
-            coveredSince = stored.coveredSince
+            timeZone = stored.timeZone
         }
     }
 
-    /// Takes in the answers of a scan that reaches back to `start`. The day
-    /// `start` falls on is only partly in it and stays as it was.
+    /// Takes in the answers of a scan that reaches back to `start`, by
+    /// default `coverage` before now. Every day from the first full one to
+    /// today gets an entry, zero without answers, so a gap between scans
+    /// shows as missing days. The answers must be sorted oldest first.
     func update(
-        from records: some Sequence<TokenUsageRecord>, coveredSince start: Date, now: Date = .now, calendar: Calendar = .current
+        from records: some Sequence<TokenUsageRecord>, coveredSince start: Date? = nil, now: Date = .now,
+        calendar: Calendar = .current
     ) {
+        let start = start ?? now.addingTimeInterval(-Self.coverage)
         guard let firstFullDay = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: start)) else { return }
         var sums: [String: Day] = [:]
-        for record in records where record.date >= firstFullDay && record.date <= now {
-            let key = Self.key(for: record.date, calendar: calendar)
-            var day = sums[key] ?? Day(cost: 0, tokens: 0)
-            day.cost += record.cost
-            day.tokens += record.counts.total
-            sums[key] = day
+        var day = calendar.startOfDay(for: firstFullDay)
+        while day <= now {
+            sums[Self.key(for: day, calendar: calendar)] = Day(cost: 0, tokens: 0)
+            guard let next = calendar.date(byAdding: .day, value: 1, to: day) else { break }
+            day = next
         }
-        var changed = false
-        for (key, day) in sums {
+        // The key changes at midnight only; working it out for every answer
+        // took a quarter of a second per scan for a busy month.
+        var dayStart = Date.distantFuture
+        var nextDay = Date.distantPast
+        var key = ""
+        for record in records where record.date >= firstFullDay && record.date <= now {
+            if record.date < dayStart || record.date >= nextDay {
+                dayStart = calendar.startOfDay(for: record.date)
+                nextDay = calendar.date(byAdding: .day, value: 1, to: dayStart) ?? record.date.addingTimeInterval(86_400)
+                key = Self.key(for: dayStart, calendar: calendar)
+            }
+            var sum = sums[key] ?? Day(cost: 0, tokens: 0)
+            sum.cost += record.cost
+            sum.tokens += record.counts.total
+            sums[key] = sum
+        }
+
+        // In another time zone the days fall elsewhere: those of this scan
+        // are counted anew instead of keeping their highest value.
+        let zone = calendar.timeZone.identifier
+        let zoneChanged = timeZone != nil && timeZone != zone
+        var changed = timeZone != zone
+        timeZone = zone
+        for (key, sum) in sums {
             let known = days[key]
-            let merged = Day(cost: max(day.cost, known?.cost ?? 0), tokens: max(day.tokens, known?.tokens ?? 0))
+            let merged = zoneChanged
+                ? sum
+                : Day(cost: max(sum.cost, known?.cost ?? 0), tokens: max(sum.tokens, known?.tokens ?? 0))
             if merged != known {
                 days[key] = merged
                 changed = true
             }
-        }
-        let firstKey = Self.key(for: firstFullDay, calendar: calendar)
-        if coveredSince.map({ firstKey < $0 }) ?? true {
-            coveredSince = firstKey
-            changed = true
         }
         if let oldest = calendar.date(byAdding: .day, value: -Self.keptDays, to: now) {
             let limit = Self.key(for: oldest, calendar: calendar)
@@ -93,29 +118,34 @@ final class CostLedger {
         }
     }
 
-    /// Totals per calendar month, the latest first.
-    func months(calendar: Calendar = .current) -> [Month] {
-        var sums: [Date: Day] = [:]
+    /// Totals per calendar month, the latest first. A month is complete when
+    /// every one of its days up to today has an entry.
+    func months(now: Date = .now, calendar: Calendar = .current) -> [Month] {
+        var sums: [Date: (day: Day, entries: Int)] = [:]
         for (key, day) in days {
             guard let date = Self.date(for: key, calendar: calendar),
                   let start = calendar.dateInterval(of: .month, for: date)?.start
             else { continue }
-            var month = sums[start] ?? Day(cost: 0, tokens: 0)
-            month.cost += day.cost
-            month.tokens += day.tokens
+            var month = sums[start] ?? (Day(cost: 0, tokens: 0), 0)
+            month.day.cost += day.cost
+            month.day.tokens += day.tokens
+            month.entries += 1
             sums[start] = month
         }
-        let known = coveredSince.flatMap { Self.date(for: $0, calendar: calendar) }
+        let today = calendar.startOfDay(for: now)
         return sums
             .map { start, sum in
-                Month(start: start, cost: sum.cost, tokens: sum.tokens, isComplete: known.map { $0 <= start } ?? false)
+                let end = min(calendar.date(byAdding: .month, value: 1, to: start) ?? start,
+                              calendar.date(byAdding: .day, value: 1, to: today) ?? today)
+                let expected = calendar.dateComponents([.day], from: start, to: end).day ?? 0
+                return Month(start: start, cost: sum.day.cost, tokens: sum.day.tokens, isComplete: sum.entries >= expected)
             }
             .sorted { $0.start > $1.start }
     }
 
-    /// The first day known in full, as a date.
+    /// The first day the ledger knows, as a date.
     func coveredSinceDate(calendar: Calendar = .current) -> Date? {
-        coveredSince.flatMap { Self.date(for: $0, calendar: calendar) }
+        days.keys.min().flatMap { Self.date(for: $0, calendar: calendar) }
     }
 
     static func key(for date: Date, calendar: Calendar) -> String {
@@ -133,7 +163,7 @@ final class CostLedger {
         guard let fileURL else { return }
         do {
             try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try JSONEncoder().encode(Stored(coveredSince: coveredSince, days: days)).write(to: fileURL, options: .atomic)
+            try JSONEncoder().encode(Stored(timeZone: timeZone, days: days)).write(to: fileURL, options: .atomic)
         } catch {
             logger.error("Could not save the daily costs: \(error.localizedDescription, privacy: .public)")
         }
@@ -155,14 +185,17 @@ enum MonthlyDigest {
     /// The month last reported, so each comes once, also across launches.
     static let reportedKey = "monthlyDigestMonth"
 
-    /// The month before `now`'s, once, when the ledger knows all of it.
+    /// The month before `now`'s, once, when the ledger knows all of it, in
+    /// the first week of the new month.
     @MainActor
     static func endedMonth(
         in ledger: CostLedger, monthlyPrice: Double?, now: Date, calendar: Calendar, defaults: UserDefaults
     ) -> Summary? {
-        guard let thisMonth = calendar.dateInterval(of: .month, for: now)?.start,
+        // Late in the month the summary would be old news.
+        guard calendar.component(.day, from: now) <= 7,
+              let thisMonth = calendar.dateInterval(of: .month, for: now)?.start,
               let previous = calendar.date(byAdding: .month, value: -1, to: thisMonth),
-              let month = ledger.months(calendar: calendar).first(where: { $0.start == previous }), month.isComplete
+              let month = ledger.months(now: now, calendar: calendar).first(where: { $0.start == previous }), month.isComplete
         else { return nil }
         let key = String(CostLedger.key(for: previous, calendar: calendar).prefix(7))
         guard defaults.string(forKey: reportedKey) != key else { return nil }

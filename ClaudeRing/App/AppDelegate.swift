@@ -241,12 +241,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         tokenAlertTask = Task {
             for await scan in Observations({ tokenUsage.lastScan }) {
                 guard scan != nil else { continue }
-                costLedger.update(from: tokenUsage.records, coveredSince: Date.now.addingTimeInterval(-TokenUsageStore.retention))
-                let price = settings.monthlyPlanPrice ?? SubscriptionValue.suggestedMonthlyPrice(forPlan: monitor.planName)
-                if let month = MonthlyDigest.endedMonth(in: costLedger, monthlyPrice: price, now: .now, calendar: .current,
-                                                        defaults: .standard) {
-                    notifier.announceMonthlyDigest(month)
-                }
+                costLedger.update(from: tokenUsage.records)
+                notifier.checkMonthlyDigest(
+                    ledger: costLedger,
+                    monthlyPrice: settings.monthlyPlanPrice ?? SubscriptionValue.suggestedMonthlyPrice(forPlan: monitor.planName)
+                )
                 let running = sessions.sessions
                 let usage = SessionUsage.bySession(tokenUsage.records, sessionIDs: Set(running.compactMap(\.sessionID)))
                 notifier.contextChanged(sessions: running, usage: usage)

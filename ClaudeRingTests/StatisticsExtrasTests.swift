@@ -408,5 +408,10 @@ struct NotificationPauseActionTests {
         let now = Date(timeIntervalSince1970: 1_796_025_600)
         notifier.pauseForAnHour(now: now)
         #expect(settings.notificationsPausedUntil == now.addingTimeInterval(3_600))
+
+        // A longer pause from the menu stays.
+        settings.notificationsPausedUntil = now.addingTimeInterval(10 * 3_600)
+        notifier.pauseForAnHour(now: now)
+        #expect(settings.notificationsPausedUntil == now.addingTimeInterval(10 * 3_600))
     }
 }

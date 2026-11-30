@@ -258,6 +258,9 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     /// The app's windows that were open when the popover opened; another
     /// one afterwards was opened from it and keeps the focus.
     private var windowsBeforePopover: Set<ObjectIdentifier> = []
+    /// The window the popover became when torn off; closing it may take the
+    /// app out of the Dock again.
+    private weak var detachedWindow: NSWindow?
 
     /// For a click on the icon and for the global shortcut.
     func togglePopover(fromKeyboard: Bool = false) {
@@ -314,6 +317,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         // Over the terminal also while another app is in front; it closes
         // with its close button, a click on the icon or the shortcut.
         if let window = popover.contentViewController?.view.window {
+            detachedWindow = window
             window.hidesOnDeactivate = false
             window.level = .floating
         }
@@ -329,6 +333,12 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     func popoverDidClose(_ notification: Notification) {
         popoverClosedAt = .now
         statusItem.button?.highlight(false)
+        // Torn off, the popover was a window with a title bar, which kept the
+        // app in the Dock and the app switcher.
+        if let window = detachedWindow {
+            detachedWindow = nil
+            AppActivation.windowWillClose(window)
+        }
         let previous = previousApp
         let byKeyboard = closesByKeyboard
         previousApp = nil

@@ -79,9 +79,10 @@ Willkommensfenster benutzt hat, bekommt es nach dem Update nicht zu sehen.
   Nach dem Komprimieren kann sie wieder kommen. Abschaltbar unter Mitteilungen ▸ Claude Code.
 - **Tagesbudget und Wochenrückblick:** Auf Wunsch meldet sich Claude Ring einmal am Tag, wenn Claude
   Code mehr als einen eingestellten Betrag zu API-Preisen verbraucht hat, und nach dem Reset des
-  Wochenlimits mit einem Rückblick: Höchststand des Wochenlimits, Tokens und Kosten der Woche. Am
-  Monatsersten kommt auf Wunsch ein Monatsrückblick: der Vormonat zu API-Preisen im Vergleich zum Abo,
-  sobald Claude Ring den Monat vom ersten Tag an kennt. Unter Mitteilungen ▸ Kosten, standardmäßig aus.
+  Wochenlimits mit einem Rückblick: Höchststand des Wochenlimits, Tokens und Kosten der Woche. Zu
+  Monatsbeginn kommt auf Wunsch ein Monatsrückblick: der Vormonat zu API-Preisen im Vergleich zum Abo,
+  wenn Claude Ring jeden seiner Tage kennt; während einer Pause wartet er bis zu einer Woche. Unter
+  Mitteilungen ▸ Kosten, standardmäßig aus.
 - **Claude-Status:** Meldet die Statusseite von Anthropic eine Störung, zeigt das Popover einen ruhigen
   Hinweis mit dem neuesten Vorfall und einem Link zur Statusseite; auf Wunsch kommt eine Mitteilung.
   Siehe [Claude-Status](#claude-status).

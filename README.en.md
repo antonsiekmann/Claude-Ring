@@ -73,9 +73,10 @@ Applications. Open it again any time via **right-click ▸ Setup…** or **Setti
   After a compaction it can come again. Can be turned off under Notifications ▸ Claude Code.
 - **Daily budget and weekly summary:** optionally, Claude Ring tells you once a day when Claude Code
   used more than an amount you set at API prices, and after the weekly limit resets it sums up the
-  week: the weekly limit's peak, the week's tokens and cost. On the first of the month an optional
-  monthly summary compares the month before at API prices with the subscription, once Claude Ring
-  knows the month from its first day. Under Notifications ▸ Cost, off by default.
+  week: the weekly limit's peak, the week's tokens and cost. At the start of a month an optional
+  monthly summary compares the month before at API prices with the subscription, when Claude Ring
+  knows every day of it; during a pause it waits up to a week. Under Notifications ▸ Cost, off by
+  default.
 - **Claude status:** when Anthropic's status page reports a problem, the popover shows a calm note
   with the newest incident and a link to the status page; a notification is optional. See
   [Claude status](#claude-status).

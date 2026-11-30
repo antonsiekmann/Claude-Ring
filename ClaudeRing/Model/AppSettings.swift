@@ -134,7 +134,8 @@ final class AppSettings {
     /// Whether the transcripts are read at all: for the popover's card, for
     /// today's cost in the menu bar, the daily budget or the summaries.
     var readsTokenUsage: Bool {
-        showsTokenUsage || menuBarValue == .costToday || dailyBudget != nil || notifiesWeeklyDigest || notifiesMonthlyDigest
+        showsTokenUsage || menuBarValue == .costToday
+            || (notificationsEnabled && (dailyBudget != nil || notifiesWeeklyDigest || notifiesMonthlyDigest))
     }
 
     // MARK: Notifications
