@@ -65,6 +65,53 @@ struct BudgetAlert {
     }
 }
 
+/// Tells once per week when Claude Code's cost at API list prices passes the
+/// weekly budget set in the settings. The week is the weekly limit's window,
+/// as in the token card's "Woche" row; without a known reset, the last 7 days.
+struct WeeklyBudgetAlert {
+    /// The span the cost is counted over.
+    struct Week: Equatable {
+        let start: Date
+        /// The weekly limit's window; false for the last 7 days.
+        let isLimitWindow: Bool
+    }
+
+    static let notificationID = "weekly-budget"
+    /// When the budget was last announced. A week that holds this moment
+    /// counts as announced, also across launches, whether it was counted as
+    /// the limit's window or as the last 7 days; an early reset starts a
+    /// new one.
+    static let announcedKey = "weeklyBudgetAlertDate"
+
+    /// The week as the token card counts it: from 7 days before the weekly
+    /// reset while that lies ahead. A reset in the past is an outdated
+    /// reading, so then it's the last 7 days.
+    static func week(weeklyReset: Date?, now: Date) -> Week {
+        if let weeklyReset, weeklyReset > now {
+            return Week(start: weeklyReset.addingTimeInterval(-7 * 86_400), isLimitWindow: true)
+        }
+        return Week(start: now.addingTimeInterval(-7 * 86_400), isLimitWindow: false)
+    }
+
+    /// Call only while the notification can go out: the week counts as
+    /// announced from here on.
+    static func alert(cost: Double, budget: Double?, week: Week, now: Date, defaults: UserDefaults) -> BudgetAlert.Alert? {
+        guard let budget, budget > 0, cost >= budget else { return nil }
+        if let announced = defaults.object(forKey: announcedKey) as? Date, announced >= week.start {
+            return nil
+        }
+        defaults.set(now, forKey: announcedKey)
+        let spent = cost.formatted(.currency(code: "USD"))
+        let limit = budget.formatted(.currency(code: "USD"))
+        return BudgetAlert.Alert(
+            title: week.isLimitWindow
+                ? String(localized: "Diese Woche schon \(spent) zu API-Preisen")
+                : String(localized: "In den letzten 7 Tagen schon \(spent) zu API-Preisen"),
+            body: String(localized: "Mehr als dein Wochenbudget von \(limit). Gezählt wird Claude Code auf diesem Mac.")
+        )
+    }
+}
+
 /// After the weekly limit started over: a short look back at the week that
 /// ended, with the highest weekly usage the history saw, and Claude Code's
 /// tokens and cost at API prices in that week.
