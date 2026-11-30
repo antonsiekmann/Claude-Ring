@@ -351,6 +351,33 @@ final class TokenUsageStore {
         return TokenUsageTotals(records: records[low...])
     }
 
+    /// The most expensive projects from `start` up to now, at most `limit`,
+    /// for the tooltip of today's row. Named like in the statistics window,
+    /// after the shortest working folder among these answers.
+    func topProjects(since start: Date, limit: Int) -> [UsageShare] {
+        var projects: [String: UsageShare] = [:]
+        var total = 0.0
+        for record in records[firstIndex(atOrAfter: start)...] {
+            let key = record.projectKey ?? ""
+            var project = projects[key] ?? UsageShare(id: key, name: "", counts: TokenCounts(), cost: 0, share: 0)
+            project.counts += record.counts
+            project.cost += record.cost
+            project.includesEstimates = project.includesEstimates || record.isEstimate
+            if let folder = record.cwd, !folder.isEmpty, TokenStatistics.isShorter(folder, than: project.path) {
+                project.path = folder
+            }
+            projects[key] = project
+            total += record.cost
+        }
+        let named = projects.values.map { project in
+            var project = project
+            project.name = TokenStatistics.projectName(key: project.id, folder: project.path)
+            project.share = total > 0 ? project.cost / total : 0
+            return project
+        }
+        return Array(named.sorted(by: UsageShare.isMoreExpensive).prefix(limit))
+    }
+
     #if DEBUG
     /// Shows fixed answers, for previews and snapshot tests.
     func showPreview(records: [TokenUsageRecord]) {

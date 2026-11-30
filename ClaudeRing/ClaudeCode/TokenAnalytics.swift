@@ -219,7 +219,7 @@ struct TokenStatistics: Equatable, Sendable {
     }
 
     /// By bytes: counting characters would walk every path of every answer.
-    private static func isShorter(_ folder: String, than other: String?) -> Bool {
+    static func isShorter(_ folder: String, than other: String?) -> Bool {
         guard let other else { return true }
         let length = folder.utf8.count
         let otherLength = other.utf8.count

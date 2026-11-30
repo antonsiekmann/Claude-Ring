@@ -10,6 +10,8 @@ final class StatisticsWindowController: NSWindowController, NSWindowDelegate {
     private let tokenUsage: TokenUsageStore
     /// For exporting the limits' history.
     private let monitor: UsageMonitor
+    /// For exporting the months.
+    private let ledger: CostLedger?
     private static let frameName = "Statistics"
     /// Coming to the front reads the transcripts again when the last scan is older.
     private static let staleAfter: TimeInterval = 60
@@ -17,6 +19,7 @@ final class StatisticsWindowController: NSWindowController, NSWindowDelegate {
     init(tokenUsage: TokenUsageStore, settings: AppSettings, monitor: UsageMonitor, ledger: CostLedger? = nil) {
         self.tokenUsage = tokenUsage
         self.monitor = monitor
+        self.ledger = ledger
         let host = NSHostingController(rootView: StatisticsView(tokenUsage: tokenUsage, settings: settings, monitor: monitor))
         // People size the window, not the content.
         host.sizingOptions = []
@@ -39,7 +42,8 @@ final class StatisticsWindowController: NSWindowController, NSWindowDelegate {
         host.rootView = StatisticsView(
             tokenUsage: tokenUsage, settings: settings, monitor: monitor, ledger: ledger,
             exportCSV: { [weak self] in self?.exportCSV() },
-            exportHistoryCSV: { [weak self] in self?.exportHistoryCSV() }
+            exportHistoryCSV: { [weak self] in self?.exportHistoryCSV() },
+            exportMonthsCSV: { [weak self] in self?.exportMonthsCSV() }
         )
     }
 
@@ -84,6 +88,16 @@ final class StatisticsWindowController: NSWindowController, NSWindowDelegate {
     private func exportHistoryCSV() {
         guard let history = monitor.history else { return }
         save(UsageHistoryCSV.make(history.samples), name: UsageHistoryCSV.fileName(for: .now, calendar: .current))
+    }
+
+    /// Saves every month the daily totals know as CSV, also those beyond the
+    /// twelve the card shows.
+    private func exportMonthsCSV() {
+        guard let ledger else { return }
+        let calendar = Calendar.current
+        let now = Date.now
+        let csv = MonthsCSV.make(ledger.months(now: now, calendar: calendar), now: now, calendar: calendar)
+        save(csv, name: MonthsCSV.fileName(for: now, calendar: calendar))
     }
 
     private func save(_ csv: String, name: String) {
