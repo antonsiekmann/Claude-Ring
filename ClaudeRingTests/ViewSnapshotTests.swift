@@ -536,7 +536,8 @@ struct ViewSnapshotTests {
     }
 
     /// Wide and at the window's minimum width with a day under the pointer,
-    /// then without data and while the first scan runs.
+    /// then without data and while the first scan runs. The daily costs end
+    /// with the date of the prices and the link to Anthropic's pricing page.
     @Test(.enabled(if: directory != nil))
     func `Render the statistics window`() throws {
         let settings = AppSettings(defaults: store.defaults)

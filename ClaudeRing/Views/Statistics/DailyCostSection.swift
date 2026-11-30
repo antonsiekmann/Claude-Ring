@@ -132,6 +132,8 @@ struct DailyCostSection: View {
                 }
             }
             .frame(height: 230)
+
+            PricesAsOfCaption()
         }
     }
 
@@ -151,6 +153,24 @@ struct DailyCostSection: View {
               let date: Date = proxy.value(atX: location.x - plotFrame.minX)
         else { return nil }
         return statistics.days.last { $0 <= date }
+    }
+}
+
+/// Which prices all amounts of the window are at, and a link to the current
+/// ones: the table built into the app gets older, Anthropic's page doesn't.
+private struct PricesAsOfCaption: View {
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(APIPricing.pricesAsOfNote(locale: locale))
+                .foregroundStyle(.secondary)
+            if let url = APIPricing.pageURL {
+                Link("Preise ansehen", destination: url)
+                    .help("Die aktuellen API-Preise auf der Website von Anthropic öffnen")
+            }
+        }
+        .font(.caption)
     }
 }
 
