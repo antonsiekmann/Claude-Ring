@@ -333,7 +333,8 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
 
     nonisolated private static let contextPrefix = "context-"
     @ObservationIgnored private var contextAlert = ContextAlert()
-    /// Opens the statistics window, for a click on the budget or the digest.
+    /// Opens the statistics window, for a click on a budget, a digest or an
+    /// expensive session that ended.
     @ObservationIgnored var openStatistics: () -> Void = {}
     /// The notifications that open the statistics when clicked: the budgets
     /// and the digests. Internal for tests.
@@ -379,6 +380,32 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
               let alert = WeeklyBudgetAlert.alert(cost: cost, budget: settings.weeklyBudget, week: week, now: now, defaults: defaults)
         else { return }
         post(id: WeeklyBudgetAlert.notificationID, title: alert.title, body: alert.body)
+    }
+
+    /// Call after each scan with the running sessions and their usage. A
+    /// session that passes the amount from the settings gets one
+    /// notification; see `SessionCostAlert`. Only asked while it can go out,
+    /// so a pause or missing permission keeps it for later.
+    func sessionCostChanged(sessions: [ClaudeSession], usage: [String: SessionUsage], now: Date = .now) {
+        guard settings.notificationsEnabled, !settings.notificationsArePaused(at: now), isAuthorized,
+              let amount = settings.expensiveSessionAmount
+        else { return }
+        // A session without an id can't be found in the transcripts.
+        var costs: [String: Double] = [:]
+        for session in sessions {
+            if let id = session.sessionID, let cost = usage[id]?.cost {
+                costs[id] = cost
+            }
+        }
+        for item in SessionCostAlert.due(costs: costs, amount: amount, now: now, defaults: defaults) {
+            guard let session = sessions.first(where: { $0.sessionID == item.sessionID }) else { continue }
+            let cost = item.cost.formatted(.currency(code: "USD"))
+            post(id: SessionCostAlert.notificationPrefix + session.id,
+                 title: String(localized: "Teure Sitzung"),
+                 body: String(localized: "„\(session.projectName)“ hat schon \(cost) zu API-Preisen gekostet."),
+                 userInfo: [Self.pidKey: Int(session.pid)],
+                 threadIdentifier: "session-cost")
+        }
     }
 
     /// Announces the summary of a week that just ended.
@@ -530,6 +557,9 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
         } else if request.identifier.hasPrefix(Self.contextPrefix) {
             let pid = request.content.userInfo[Self.pidKey] as? Int
             await showWaitingSession(pid: pid.map(pid_t.init), deliveredAt: response.notification.date)
+        } else if request.identifier.hasPrefix(SessionCostAlert.notificationPrefix) {
+            let pid = request.content.userInfo[Self.pidKey] as? Int
+            await showExpensiveSession(pid: pid.map(pid_t.init), deliveredAt: response.notification.date)
         } else if Self.statisticsNotificationIDs.contains(request.identifier) {
             await showStatistics()
         }
@@ -565,5 +595,16 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
         }
         NSApp.yieldActivation(to: app)
         app.activate()
+    }
+
+    /// Brings the terminal of an expensive session forward like the context
+    /// notification while the session runs; once it ended, the statistics
+    /// show what it cost. Internal for tests.
+    func showExpensiveSession(pid: pid_t?, deliveredAt date: Date) {
+        guard let pid, SystemProcessProbe().isAlive(pid: pid, recordedAt: date) else {
+            showStatistics()
+            return
+        }
+        showWaitingSession(pid: pid, deliveredAt: date)
     }
 }

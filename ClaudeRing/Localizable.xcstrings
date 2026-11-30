@@ -5331,12 +5331,12 @@
         }
       }
     },
-    "Beträge zu API-Listenpreisen, nur Claude Code auf diesem Mac; dafür liest die App die Protokolle von Claude Code, nur die Zähler. Das Tagesbudget meldet sich höchstens einmal am Tag, das Wochenbudget einmal pro Woche, gezählt ab dem letzten Reset des Wochenlimits. Der Wochenrückblick kommt nach dem Reset des Wochenlimits, mit seinem Höchststand, den Tokens und den Kosten der Woche; der Monatsrückblick am Monatsersten, mit dem Vormonat im Vergleich zum Abo." : {
+    "Beträge zu API-Listenpreisen, nur Claude Code auf diesem Mac; dafür liest die App die Protokolle von Claude Code, nur die Zähler. Das Tagesbudget meldet sich höchstens einmal am Tag, das Wochenbudget einmal pro Woche, gezählt ab dem letzten Reset des Wochenlimits. Eine laufende Claude-Code-Sitzung meldet sich einmal, sobald sie samt Subagenten mehr als den eingestellten Betrag gekostet hat (braucht die Statusanzeige unter Claude Code); ein Klick holt ihr Terminal nach vorn, nach ihrem Ende die Statistik. Der Wochenrückblick kommt nach dem Reset des Wochenlimits, mit seinem Höchststand, den Tokens und den Kosten der Woche; der Monatsrückblick am Monatsersten, mit dem Vormonat im Vergleich zum Abo." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Amounts at API list prices, Claude Code on this Mac only; for this the app reads Claude Code's transcripts, only the counters. The daily budget notifies at most once a day, the weekly budget once a week, counted from the weekly limit’s last reset. The weekly summary comes after the weekly limit resets, with its peak, the week’s tokens and cost; the monthly summary on the first of the month, with the month before next to the subscription."
+            "value" : "Amounts at API list prices, Claude Code on this Mac only; for this the app reads Claude Code's transcripts, only the counters. The daily budget notifies at most once a day, the weekly budget once a week, counted from the weekly limit’s last reset. A running Claude Code session notifies once as soon as it has cost more than the amount set, subagents included (needs the status display under Claude Code); clicking it brings its terminal to the front, or the statistics once it has ended. The weekly summary comes after the weekly limit resets, with its peak, the week’s tokens and cost; the monthly summary on the first of the month, with the month before next to the subscription."
           }
         }
       }
@@ -5427,6 +5427,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Open the current API prices on Anthropic’s website"
+          }
+        }
+      }
+    },
+    "Teure Sitzungen melden" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notify about expensive sessions"
+          }
+        }
+      }
+    },
+    "Teuer ab" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expensive from"
+          }
+        }
+      }
+    },
+    "Teure Sitzung" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expensive session"
+          }
+        }
+      }
+    },
+    "„%@“ hat schon %@ zu API-Preisen gekostet." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%1$@” has already cost %2$@ at API prices."
           }
         }
       }
