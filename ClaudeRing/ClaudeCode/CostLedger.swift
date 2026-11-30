@@ -180,7 +180,7 @@ final class CostLedger {
         }
     }
 
-    static func key(for date: Date, calendar: Calendar) -> String {
+    nonisolated static func key(for date: Date, calendar: Calendar) -> String {
         let day = calendar.dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", day.year ?? 0, day.month ?? 0, day.day ?? 0)
     }
@@ -266,13 +266,15 @@ enum MonthsCSV {
     /// their starts were worked out. `complete` is true only for a month that
     /// is over and known from its first day on: the running month still grows.
     static func make(_ months: [CostLedger.Month], now: Date, calendar: Calendar) -> String {
-        let monthStyle = Date.ISO8601FormatStyle(timeZone: calendar.timeZone).year().month()
         // Without a month to compare with, no month claims to be complete.
         let thisMonth = calendar.dateInterval(of: .month, for: now)?.start ?? .distantPast
         var lines = [header.joined(separator: ",")]
         for month in months.sorted(by: { $0.start < $1.start }) {
             let fields = [
-                month.start.formatted(monthStyle), TokenUsageCSV.decimal(month.cost), String(month.tokens),
+                // The calendar's own year and month, like the card: in a
+                // non-Gregorian calendar, ISO labels would not match its months.
+                String(CostLedger.key(for: month.start, calendar: calendar).prefix(7)), TokenUsageCSV.decimal(month.cost),
+                String(month.tokens),
                 String(month.isComplete && month.start < thisMonth),
             ]
             lines.append(fields.map(TokenUsageCSV.escape).joined(separator: ","))

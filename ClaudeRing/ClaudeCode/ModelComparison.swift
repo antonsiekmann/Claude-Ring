@@ -41,32 +41,23 @@ struct ModelComparison: Equatable, Sendable {
     /// Prices the answers within `period` as each of `models`.
     init(records: some Sequence<TokenUsageRecord>, period: Range<Date>, models: [String] = Self.models) {
         let pricing = models.map { APIPricing.pricing(for: $0).pricing }
-        // Token sums below and above every long-prompt threshold, as the
-        // prompt length decides the rates of a whole answer.
-        let thresholds = Set(pricing.compactMap { $0.longPrompt?.threshold }).sorted()
+        // Long-prompt rates go by each sampling round's prompt, as in the
+        // actual cost; the records keep the tokens of their long rounds.
         var all = TokenCounts()
-        var short = Array(repeating: TokenCounts(), count: thresholds.count)
-        var long = short
+        var long = TokenCounts()
         var actualCost = 0.0
 
         for record in records where period.contains(record.date) {
             all += record.counts
+            long += record.longPromptCounts
             actualCost += record.cost
-            let promptTokens = record.promptTokens
-            for (index, threshold) in thresholds.enumerated() {
-                if promptTokens > threshold {
-                    long[index] += record.counts
-                } else {
-                    short[index] += record.counts
-                }
-            }
         }
 
         self.actualCost = actualCost
         alternatives = zip(models, pricing).map { model, modelPricing in
             let cost: Double
-            if let longPrompt = modelPricing.longPrompt, let index = thresholds.firstIndex(of: longPrompt.threshold) {
-                cost = Self.cost(of: short[index], at: modelPricing.standard) + Self.cost(of: long[index], at: longPrompt.rates)
+            if let longPrompt = modelPricing.longPrompt {
+                cost = Self.cost(of: all - long, at: modelPricing.standard) + Self.cost(of: long, at: longPrompt.rates)
             } else {
                 cost = Self.cost(of: all, at: modelPricing.standard)
             }

@@ -103,7 +103,8 @@ Willkommensfenster benutzt hat, bekommt es nach dem Update nicht zu sehen.
   30 Minuten vorher eine Mitteilung.
 - **Tastenkürzel:** Auf Wunsch öffnet und schließt ⌃⌥⌘C (oder ⌃⌥⌘U, ⌃⌥⌘ Leertaste) das Popover aus
   jeder App heraus, ohne Freigabe unter Bedienungshilfen.
-- **Kurzbefehle:** Die Aktionen „Claude-Nutzung abfragen“, „API-Kosten von Claude Code“, „Statistik
+- **Kurzbefehle:** Die Aktionen „Claude-Nutzung abfragen“, „API-Kosten von Claude Code“, „Claude-Status
+  abfragen“, „Statistik
   von Claude Ring öffnen“ und „Mitteilungen von Claude Ring pausieren“ stehen in der App Kurzbefehle,
   in Spotlight und für Siri bereit, etwa um Mitteilungen während eines Termins zu pausieren.
 - **Statistik (Rechtsklick ▸ Statistik …):** ein Fenster mit den letzten 30 Tagen von Claude Code:
@@ -125,7 +126,7 @@ Willkommensfenster benutzt hat, bekommt es nach dem Update nicht zu sehen.
 
 | Tab | Inhalt |
 |---|---|
-| Allgemein | Bei der Anmeldung öffnen, Willkommensfenster, Tastenkürzel zum Öffnen (aus, ⌃⌥⌘C, ⌃⌥⌘U oder ⌃⌥⌘ Leertaste), Abrufintervall (1 bis 10 Min., Standard 5 Min.), Updates, vollständig entfernen |
+| Allgemein | Bei der Anmeldung öffnen, Willkommensfenster, Tastenkürzel zum Öffnen (aus, ⌃⌥⌘C, ⌃⌥⌘U oder ⌃⌥⌘ Leertaste), Abrufintervall (1 bis 10 Min., Standard 5 Min.), Updates, gesammelte Daten löschen, vollständig entfernen |
 | Menüleiste | Stil (Ring und Zahl, zwei Balken, nur Zahlen), Limit, Wert (übrig, genutzt, Kosten heute, Kosten der Sitzung, Reset in, Reset der Woche in), Farben, Statuspunkt, Live-Vorschau |
 | Popover | Abschnitte ein- und ausblenden |
 | Mitteilungen | Warn- und kritische Schwelle (färben auch Ring und Balken), Wochenlimit, Meldung nach Sitzungs-Reset, Vorwarnung vor dem Sitzungs- und dem Wochenlimit, wartendes Claude Code, fertiges Claude Code (ab 30 Sek. bis 5 Min. Arbeit), Kontext fast voll, Tagesbudget, Wochenrückblick, Claude-Status (Hinweis im Popover, Mitteilung bei neuer Störung), neue Version |
@@ -209,7 +210,8 @@ Bei jedem erfolgreichen Abruf merkt sich die App den Stand von Sitzung und Woche
 Reset-Zeiten, in ihren Einstellungen. Ein unveränderter Stand verlängert nur die laufende Pause; ältere
 Werte dünnt sie aus (nach sechs Stunden einer pro zehn Minuten, nach einem Tag einer pro Stunde), nach
 acht Tagen fallen sie weg. Eine Woche belegt so rund 12 KB (bei Abruf alle 5 Minuten). Zusätzliche
-Anfragen kostet das nicht. Nach einem Kontowechsel beginnt der Verlauf neu.
+Anfragen kostet das nicht. Nach einem Kontowechsel beginnt der Verlauf neu, ebenso nach „Gesammelte
+Daten löschen …“.
 
 - **Vorhersage:** Aus den Werten des laufenden Fensters (Reset minus 5 Stunden bzw. 7 Tage) schätzt die
   App das Tempo mit einer Ausgleichsgeraden und rechnet vom aktuellen Stand aus, wann 100 % erreicht
@@ -243,6 +245,8 @@ Protokollen, Preisen und Grenzen wie die Karte „Token-Verbrauch“ und lässt 
 - **Wert deines Abos:** etwa „30 Tage zu API-Preisen: 1.840 $ – das 9-Fache deines Abos“. Den
   Monatspreis in US-Dollar trägst du im Fenster ein. Ohne Eintrag gilt der Listenpreis von Pro (20 $),
   Max 5x (100 $) oder Max 20x (200 $); bei anderen Plänen erscheint der Vergleich erst mit einem Preis.
+- **Wochen:** Kosten und Tokens der letzten bis zu 8 Kalenderwochen aus denselben Tagessummen, etwa
+  „KW 48 · 23.–29. Nov.“; eine Woche beginnt mit dem ersten Wochentag aus den Systemeinstellungen.
 - **Monate:** Kosten und Tokens der letzten bis zu 12 Monate. Dafür sammelt Claude Ring die Summen
   jedes Tages dauerhaft in `~/Library/Application Support/ClaudeRing/daily-costs.json`, unabhängig
   davon, dass Claude Code seine Protokolle nach einiger Zeit löscht. Ein Tag behält seinen höchsten
@@ -308,8 +312,9 @@ ist, erhalten andere Apps die Kombination nicht. Hat eine andere App sie schon b
 sie selbst, steht das unter dem Schalter; beim nächsten Öffnen der Einstellungen versucht es die App
 erneut.
 
-**Kurzbefehle:** Zwei Aktionen für die App Kurzbefehle, Spotlight und Siri, mit Sätzen auf Deutsch und
-Englisch (etwa „Claude Ring Nutzung abfragen“ oder „Claude Ring Kosten heute“):
+**Kurzbefehle:** Fünf Aktionen für die App Kurzbefehle, Spotlight und Siri, mit Sätzen auf Deutsch und
+Englisch (etwa „Claude Ring Nutzung abfragen“, „Claude Ring Kosten heute“ oder „Claude Ring Status
+abfragen“):
 
 - **Claude-Nutzung abfragen** antwortet mit einem kurzen Text, etwa „Sitzung: 87 % übrig. Reset in
   2 Stunden und 14 Minuten. Woche: 36 % übrig. …“ (genutzt statt übrig, wenn die Menüleiste
@@ -317,10 +322,17 @@ Englisch (etwa „Claude Ring Nutzung abfragen“ oder „Claude Ring Kosten heu
   beide Reset-Zeiten und den Stand.
 - **API-Kosten von Claude Code** für heute, 7 Tage, diesen Monat oder 30 Tage liefert den Betrag in US-Dollar, die Tokens
   und einen Satz dazu.
+- **Claude-Status abfragen** antwortet wie der Hinweis im Popover, etwa „Bei Claude läuft alles
+  normal“ oder mit der Störung und dem neuesten Vorfall, und liefert Zustand, Überschrift, Vorfälle
+  und Stand einzeln. Ist die letzte Antwort der Statusseite älter als eine Minute, fragt die Aktion sie
+  neu ab.
+- **Statistik von Claude Ring öffnen** öffnet das Statistikfenster.
+- **Mitteilungen von Claude Ring pausieren** für 1 Stunde, 4 Stunden, bis morgen früh, oder setzt sie
+  fort.
 
-Beide laufen in der App selbst und antworten mit den Daten, die sie gerade hat: ohne zusätzliche Anfrage
-bei Anthropic, und die Kosten nur, wenn die App den Token-Verbrauch ohnehin liest. Läuft Claude Ring
-nicht, startet macOS die App dafür.
+Sie laufen in der App selbst und antworten mit den Daten, die sie gerade hat: ohne zusätzliche Anfrage
+bei Anthropic (bis auf die öffentliche Statusseite), und die Kosten nur, wenn die App den
+Token-Verbrauch ohnehin liest. Läuft Claude Ring nicht, startet macOS die App dafür.
 
 ## Claude-Code-Status
 
@@ -404,6 +416,13 @@ Vertrauensanker ist GitHub, wie beim Download von Hand: Die App ist nur ad-hoc s
 Entwickler-Zertifikat. Prüfsumme und Signaturprüfung erkennen beschädigte oder unterwegs veränderte
 Dateien, aber nicht, wer das Release gebaut hat. Ein Release aus einem übernommenen GitHub-Konto
 würde also ebenfalls angeboten.
+
+## Gesammelte Daten löschen
+
+**Einstellungen ▸ Allgemein ▸ Gesammelte Daten löschen …** löscht nach einer Rückfrage, was Claude Ring
+mit der Zeit sammelt: den Verlauf der Limits (für Vorhersage, Diagramm und Wochenrückblick) und die
+Tagessummen für Wochen und Monate in `~/Library/Application Support/ClaudeRing/daily-costs.json`.
+Einstellungen, Hooks, die Anmeldung und die Protokolle von Claude Code bleiben unverändert.
 
 ## Vollständig entfernen
 

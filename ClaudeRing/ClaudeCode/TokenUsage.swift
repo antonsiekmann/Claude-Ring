@@ -11,6 +11,15 @@ struct TokenCounts: Equatable, Sendable {
     var cacheWrite: Int { cacheWrite5m + cacheWrite1h }
     var total: Int { input + output + cacheWrite + cacheRead }
 
+    /// What is left of `lhs` without `rhs`, never below zero.
+    static func - (lhs: TokenCounts, rhs: TokenCounts) -> TokenCounts {
+        TokenCounts(
+            input: max(0, lhs.input - rhs.input), output: max(0, lhs.output - rhs.output),
+            cacheWrite5m: max(0, lhs.cacheWrite5m - rhs.cacheWrite5m), cacheWrite1h: max(0, lhs.cacheWrite1h - rhs.cacheWrite1h),
+            cacheRead: max(0, lhs.cacheRead - rhs.cacheRead)
+        )
+    }
+
     static func += (lhs: inout TokenCounts, rhs: TokenCounts) {
         lhs.input += rhs.input
         lhs.output += rhs.output
@@ -40,6 +49,15 @@ struct TokenUsageRecord: Equatable, Sendable {
     var cwd: String?
     /// Answered for a subagent, which has a context of its own.
     var isSidechain = false
+    /// For an answer of several sampling rounds: the tokens of the rounds
+    /// whose own prompt is longer than `APIPricing.longPromptThreshold`.
+    /// Nil for a single round, where the whole answer's prompt decides.
+    var longRoundCounts: TokenCounts?
+
+    /// The tokens priced at long-prompt rates where a model has them.
+    var longPromptCounts: TokenCounts {
+        longRoundCounts ?? (promptTokens > APIPricing.longPromptThreshold ? counts : TokenCounts())
+    }
 
     /// Tokens the request sent: what filled the context window at that point.
     var promptTokens: Int { counts.input + counts.cacheRead + counts.cacheWrite }
@@ -208,6 +226,19 @@ struct APIUsage: Decodable, Equatable, Sendable {
         return tokenCost / 1_000_000 * geoFactor + Double(webSearchRequests) * APIPricing.webSearch
     }
 
+    /// For an answer of several sampling rounds, the tokens of those whose
+    /// own prompt is longer than `threshold`; nil for a single round.
+    func longRoundCounts(above threshold: Int) -> TokenCounts? {
+        let parts = rounds()
+        guard parts.count > 1 else { return nil }
+        var long = TokenCounts()
+        for part in parts where part.promptTokens > threshold {
+            long += TokenCounts(input: part.input, output: part.output, cacheWrite5m: part.cacheCreation - part.cacheWrite1h,
+                                cacheWrite1h: part.cacheWrite1h, cacheRead: part.cacheRead)
+        }
+        return long
+    }
+
     /// The tokens of one priced unit: the whole answer or one sampling round.
     private struct Part {
         var input: Int
@@ -306,7 +337,8 @@ enum TranscriptLine {
         let record = TokenUsageRecord(
             date: date, model: APIPricing.canonicalID(model), counts: counts,
             cost: usage.cost(with: pricing), isEstimate: isEstimate,
-            sessionID: entry.sessionId, cwd: entry.cwd, isSidechain: entry.isSidechain ?? false
+            sessionID: entry.sessionId, cwd: entry.cwd, isSidechain: entry.isSidechain ?? false,
+            longRoundCounts: usage.longRoundCounts(above: APIPricing.longPromptThreshold)
         )
         return Usage(key: message.id.map { "\($0):\(entry.requestId ?? "")" }, record: record)
     }

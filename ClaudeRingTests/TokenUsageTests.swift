@@ -127,6 +127,33 @@ struct TokenCostTests {
         #expect(abs(usage.cost(with: haiku) - expected) < 1e-12)
     }
 
+    @Test func `Keeps the tokens of the long rounds of an answer`() throws {
+        let mixed = try usage("""
+        { "input_tokens": 150000, "output_tokens": 2000,
+          "iterations": [
+            { "type": "message", "input_tokens": 40000, "output_tokens": 1000, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0 },
+            { "type": "message", "input_tokens": 110000, "output_tokens": 1000, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0 }
+          ] }
+        """)
+        // Two rounds of 60,000 each: the answer's 120,000 is no long prompt.
+        let twoShort = try usage("""
+        { "input_tokens": 2000, "cache_read_input_tokens": 118000, "output_tokens": 2000,
+          "iterations": [
+            { "type": "message", "input_tokens": 1000, "output_tokens": 1000, "cache_read_input_tokens": 59000, "cache_creation_input_tokens": 0 },
+            { "type": "message", "input_tokens": 1000, "output_tokens": 1000, "cache_read_input_tokens": 59000, "cache_creation_input_tokens": 0 }
+          ] }
+        """)
+        let single = try usage(#"{ "input_tokens": 120000, "output_tokens": 1000 }"#)
+
+        #expect(mixed.longRoundCounts(above: 100_000) == TokenCounts(input: 110_000, output: 1_000))
+        #expect(twoShort.longRoundCounts(above: 100_000) == TokenCounts())
+        #expect(single.longRoundCounts(above: 100_000) == nil)
+
+        // A single round falls back to the whole answer's prompt.
+        let record = TokenUsageRecord(date: .now, model: "claude-haiku-5-5", counts: TokenCounts(input: 120_000), cost: 0)
+        #expect(record.longPromptCounts == TokenCounts(input: 120_000))
+    }
+
     @Test func `Prices the whole answer when its rounds don't add up`() throws {
         let usage = try usage("""
         { "input_tokens": 150000, "output_tokens": 2000,

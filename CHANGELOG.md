@@ -19,6 +19,16 @@ Release-Job ab.
 - Statistik: Im Verlauf der Limits setzt eine gestrichelte Linie Sitzung und Woche als Vorhersage fort.
 - Statistik: „Monate als CSV exportieren …“ sichert Kosten und Tokens jedes Monats.
 - Der Tooltip der Zeile „Heute“ im Token-Verbrauch nennt die drei teuersten Projekte des Tages.
+- Statistik: Die Karte „Wochen“ zeigt Kosten und Tokens der letzten 8 Kalenderwochen.
+- Kurzbefehle: „Claude-Status abfragen“ sagt, ob status.claude.com eine Störung bei Claude meldet, mit
+  dem neuesten Vorfall.
+- Einstellungen ▸ Allgemein: „Gesammelte Daten löschen …“ löscht nach einer Rückfrage den Verlauf der
+  Limits und die Tagessummen; Einstellungen und die Protokolle von Claude Code bleiben.
+
+### Behoben
+
+- Antworten von Haiku 5.5 mit mehreren Runden gehen auch in die Ersparnis durch den Prompt-Cache Runde
+  für Runde ein, wie in die Kosten; vorher galt dort die Summe aller Runden als ein langer Prompt.
 
 ## 1.3.0
 

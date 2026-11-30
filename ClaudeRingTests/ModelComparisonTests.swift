@@ -54,6 +54,20 @@ struct ModelComparisonTests {
         #expect(abs(sonnet.cost - 0.0638001) < 1e-12)
     }
 
+    @Test func `Prices an answer of several rounds by each round's prompt`() throws {
+        // Two sampling rounds of 60,000 prompt tokens each: the summed 120,000
+        // must not count as a long prompt. Priced like the actual Haiku answer.
+        var answer = record(model: "claude-haiku-5-5", counts: TokenCounts(input: 2_000, output: 2_000, cacheRead: 118_000),
+                            cost: 0.00238)
+        answer.longRoundCounts = TokenCounts()
+        let comparison = ModelComparison(records: [answer], period: period, models: ["claude-haiku-5-5"])
+
+        let haiku = try #require(comparison.alternatives.first)
+        // 2,000 × 0.10 + 2,000 × 0.50 + 118,000 × 0.01 dollars per million.
+        #expect(abs(haiku.cost - 0.00238) < 1e-12)
+        #expect(abs(haiku.difference) < 1e-12)
+    }
+
     @Test func `Compares every model with the actual cost`() {
         // A million output tokens in short prompts, for which the models used charged 42.50 dollars.
         let records: [TokenUsageRecord] = [

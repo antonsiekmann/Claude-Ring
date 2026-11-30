@@ -94,7 +94,8 @@ Applications. Open it again any time via **right-click ▸ Setup…** or **Setti
   week (“Expected to run out Wed 2:00 PM”). Optionally, a notification comes about 30 minutes ahead.
 - **Keyboard shortcut:** if you like, ⌃⌥⌘C (or ⌃⌥⌘U, ⌃⌥⌘ Space) opens and closes the popover from any
   app, without an Accessibility permission. Off by default; turn it on under Settings ▸ General.
-- **Shortcuts:** the actions “Get Claude Usage”, “Claude Code API Cost”, “Open Claude Ring Statistics”
+- **Shortcuts:** the actions “Get Claude Usage”, “Claude Code API Cost”, “Get Claude Status”, “Open
+  Claude Ring Statistics”
   and “Pause Claude Ring Notifications” are available in the Shortcuts app, in Spotlight and for Siri,
   for example to pause notifications during a meeting.
 - **Statistics (right-click ▸ Statistics…):** a window with Claude Code's last 30 days: cost per day by
@@ -186,7 +187,7 @@ With every successful refresh, the app remembers the session and weekly usage, o
 reset times, in its preferences. An unchanged value only extends the current pause; older values are
 thinned out (one per ten minutes after six hours, one per hour after a day) and dropped after eight
 days, so a week takes about 12 KB (refreshing every 5 minutes). It costs no extra requests. After an
-account switch the history starts over.
+account switch the history starts over, and so it does after “Delete Collected Data…”.
 
 - **Forecast:** from the values of the current window (reset minus 5 hours or 7 days), the app
   estimates the pace with a least-squares line and works out from the current value when 100% would be
@@ -221,6 +222,8 @@ as the “Token usage” card, and it can be resized.
   subscription”. You enter the monthly price in US dollars in the window. Without one, the list price
   of Pro ($20), Max 5x ($100) or Max 20x ($200) applies; for other plans the comparison appears once
   you enter a price.
+- **Weeks:** cost and tokens of the last up to 8 calendar weeks from the same daily totals; a week
+  starts on the first weekday set in System Settings.
 - **Months:** cost and tokens of the last up to 12 months. For this, Claude Ring keeps each day's totals
   in `~/Library/Application Support/ClaudeRing/daily-costs.json`, whether or not Claude Code has
   deleted its transcripts since. A day keeps its highest value; the current month says “so far”, one
@@ -283,8 +286,9 @@ needed. While the shortcut is active, other apps don't receive the combination. 
 has it, or macOS uses it itself, the settings say so below the switch and try again the next time they
 open.
 
-**Shortcuts:** two actions for the Shortcuts app, Spotlight and Siri, with phrases in English and
-German (such as “Check usage with Claude Ring” or “Claude Ring cost today”):
+**Shortcuts:** five actions for the Shortcuts app, Spotlight and Siri, with phrases in English and
+German (such as “Check usage with Claude Ring”, “Claude Ring cost today” or “Check status with Claude
+Ring”):
 
 - **Get Claude Usage** answers with a short text, such as “Session: 87% left. Resets in 2 hours and
   14 minutes. Week: 36% left. …” (used instead of left when the menu bar shows “Used”), and returns
@@ -292,9 +296,14 @@ German (such as “Check usage with Claude Ring” or “Claude Ring cost today�
   was fetched.
 - **Claude Code API Cost** for today, 7 days, this month or 30 days returns the amount in US dollars, the tokens and a
   sentence about them.
+- **Get Claude Status** answers like the popover's note, such as “Claude is running normally” or with the incident and its newest update, and returns the state, headline, incidents and
+  time one by one. When the status page's last answer is older than a minute, it asks again.
+- **Open Claude Ring Statistics** opens the statistics window.
+- **Pause Claude Ring Notifications** for 1 hour, 4 hours, until tomorrow morning, or resumes them.
 
-Both run in the app itself and answer with the data it has: no extra request to Anthropic, and the
-cost only while the app reads the token usage anyway. If Claude Ring isn't running, macOS launches it.
+They run in the app itself and answer with the data it has: no extra request to Anthropic (apart from
+the public status page), and the cost only while the app reads the token usage anyway. If Claude Ring
+isn't running, macOS launches it.
 
 ## Claude Code status
 
@@ -339,6 +348,13 @@ restarts. Settings, hooks and the login item stay as they are. Only an app in Ap
 itself. After the restart, a window shows what has changed, including any versions you skipped; the
 text comes from `CHANGELOG.md` inside the app (in German). A fresh install gets the welcome window
 instead.
+
+## Delete collected data
+
+**Settings ▸ General ▸ Delete Collected Data…** deletes, after asking, what Claude Ring collects over
+time: the limits' history (for the forecast, the chart and the weekly summary) and the daily totals
+behind weeks and months in `~/Library/Application Support/ClaudeRing/daily-costs.json`. Settings,
+hooks, the sign-in and Claude Code's transcripts stay as they are.
 
 ## Remove completely
 

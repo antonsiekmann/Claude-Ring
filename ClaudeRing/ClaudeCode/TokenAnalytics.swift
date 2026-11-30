@@ -351,7 +351,15 @@ struct CacheSavings: Equatable, Sendable {
         input += counts.input
         cacheWrite += counts.cacheWrite
         cacheRead += counts.cacheRead
-        let rates = pricing.longPrompt.flatMap { record.promptTokens > $0.threshold ? $0.rates : nil } ?? pricing.standard
+        // Long-prompt rates for the tokens of long rounds, as in the cost.
+        let long = pricing.longPrompt == nil ? TokenCounts() : record.longPromptCounts
+        add(counts - long, at: pricing.standard)
+        if let longPrompt = pricing.longPrompt {
+            add(long, at: longPrompt.rates)
+        }
+    }
+
+    private mutating func add(_ counts: TokenCounts, at rates: TokenRates) {
         savedByReads += Double(counts.cacheRead) * (rates.input - rates.cacheRead) / 1_000_000
         writeSurcharge += (Double(counts.cacheWrite5m) * (rates.cacheWrite5m - rates.input)
             + Double(counts.cacheWrite1h) * (rates.cacheWrite1h - rates.input)) / 1_000_000

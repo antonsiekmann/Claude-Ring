@@ -61,7 +61,11 @@ enum APIPricing {
     private static let fable52 = ModelPricing(standard: tier8_40Read020, fast: fastFable52)
     private static let opus55 = ModelPricing(standard: tier4_20Read020, fast: fastOpus55)
     private static let sonnet55 = ModelPricing(standard: tier2_10Read010)
-    private static let haiku = ModelPricing(standard: haiku55, longPrompt: .init(threshold: 100_000, rates: haiku55Long))
+    private static let haiku = ModelPricing(standard: haiku55, longPrompt: .init(threshold: longPromptThreshold, rates: haiku55Long))
+    /// Above this many prompt tokens in one sampling round, Haiku 5.5 costs
+    /// more. The only long-prompt threshold so far; the parser splits
+    /// answers of several rounds along it.
+    static let longPromptThreshold = 100_000
 
     /// Keyed by the model id without date, provider prefix or suffix.
     static let models: [String: ModelPricing] = [
