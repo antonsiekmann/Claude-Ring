@@ -261,8 +261,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 notifier.dailyCostChanged(tokenUsage.totals(since: Calendar.current.startOfDay(for: .now)).cost)
                 // The same week as the token card's "Woche" row.
                 let now = Date.now
-                let week = WeeklyBudgetAlert.week(weeklyReset: monitor.snapshot?.weekly?.resetsAt, now: now)
-                notifier.weeklyCostChanged(tokenUsage.totals(since: week.start).cost, in: week, now: now)
+                if let week = WeeklyBudgetAlert.checkedWeek(weekly: monitor.snapshot?.weekly, now: now) {
+                    notifier.weeklyCostChanged(tokenUsage.totals(since: week.start).cost, in: week, now: now)
+                }
             }
         }
     }

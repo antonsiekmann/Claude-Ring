@@ -78,6 +78,9 @@ Applications. Open it again any time via **right-click ▸ Setup…** or **Setti
   monthly summary compares the month before at API prices with the subscription, when Claude Ring
   knows every day of it; during a pause it waits up to a week. Under Notifications ▸ Cost, off by
   default.
+- **Expensive sessions:** optionally, a notification comes once per session when a running Claude Code
+  session, subagents included, cost more than an amount you set at API prices; clicking it brings its
+  terminal forward. Needs the status display under Claude Code, off by default.
 - **Claude status:** when Anthropic's status page reports a problem, the popover shows a calm note
   with the newest incident and a link to the status page; a notification is optional. See
   [Claude status](#claude-status).
@@ -223,6 +226,10 @@ as the “Token usage” card, and it can be resized.
   instead, with the four most expensive projects in color. Below it stands when the built-in list
   prices are from, such as “List prices as of November 30, 2026”; “View Prices” opens Anthropic's
   current pricing page.
+- **Working time:** how long Claude Code worked, in the 30 days, today and on average per working day,
+  the cost per working hour at API list prices and a bar per day. It adds up the gaps between
+  consecutive answers of the same session, subagents included; a gap over 5 minutes is a pause, and
+  sessions at the same time count each on their own.
 - **Your subscription’s value:** for example “30 days at API prices: $1,840 – 9 times your
   subscription”. You enter the monthly price in US dollars in the window. Without one, the list price
   of Pro ($20), Max 5x ($100) or Max 20x ($200) applies; for other plans the comparison appears once

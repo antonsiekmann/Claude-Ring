@@ -366,7 +366,8 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
 
     /// Call after each scan with today's cost at API prices.
     func dailyCostChanged(_ todayCost: Double, now: Date = .now, calendar: Calendar = .current) {
-        guard settings.notificationsEnabled, isAuthorized,
+        // Asked only while it can go out: a pause keeps the day's notification for later.
+        guard settings.notificationsEnabled, !settings.notificationsArePaused(at: now), isAuthorized,
               let alert = BudgetAlert.alert(todayCost: todayCost, budget: settings.dailyBudget, now: now, calendar: calendar, defaults: defaults)
         else { return }
         post(id: BudgetAlert.notificationID, title: alert.title, body: alert.body)

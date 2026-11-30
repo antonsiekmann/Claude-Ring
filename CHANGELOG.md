@@ -31,9 +31,14 @@ Release-Job ab.
   Reset des Wochenlimits den Betrag übersteigen; die Token-Karte zeigt es wie das Tagesbudget.
 - Statistik: Unter „Kosten pro Tag“ steht, von wann die eingebauten Listenpreise sind, mit einem Link zur
   Preisseite von Anthropic.
+- Statistik: Die Karte „Arbeitszeit“ zeigt, wie lange Claude Code gearbeitet hat, und was eine
+  Arbeitsstunde zu API-Listenpreisen gekostet hat.
+- Mitteilungen ▸ Kosten: „Teure Sitzungen melden“ meldet sich einmal pro laufender Sitzung, sobald sie
+  samt Subagenten mehr als den eingestellten Betrag gekostet hat.
 
 ### Behoben
 
+- Eine Meldung zum Tagesbudget, die in eine Pause fällt, kommt danach noch, statt verloren zu gehen.
 - Antworten von Haiku 5.5 mit mehreren Runden gehen auch in die Ersparnis durch den Prompt-Cache Runde
   für Runde ein, wie in die Kosten; vorher galt dort die Summe aller Runden als ein langer Prompt.
 

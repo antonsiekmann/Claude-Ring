@@ -84,6 +84,9 @@ Willkommensfenster benutzt hat, bekommt es nach dem Update nicht zu sehen.
   Monatsbeginn kommt auf Wunsch ein Monatsrückblick: der Vormonat zu API-Preisen im Vergleich zum Abo,
   wenn Claude Ring jeden seiner Tage kennt; während einer Pause wartet er bis zu einer Woche. Unter
   Mitteilungen ▸ Kosten, standardmäßig aus.
+- **Teure Sitzungen:** Auf Wunsch kommt eine Mitteilung, sobald eine laufende Claude-Code-Sitzung samt
+  Subagenten mehr als einen eingestellten Betrag zu API-Preisen gekostet hat, einmal pro Sitzung; ein
+  Klick holt ihr Terminal nach vorn. Braucht die Statusanzeige unter Claude Code, standardmäßig aus.
 - **Claude-Status:** Meldet die Statusseite von Anthropic eine Störung, zeigt das Popover einen ruhigen
   Hinweis mit dem neuesten Vorfall und einem Link zur Statusseite; auf Wunsch kommt eine Mitteilung.
   Siehe [Claude-Status](#claude-status).
@@ -247,6 +250,10 @@ Protokollen, Preisen und Grenzen wie die Karte „Token-Verbrauch“ und lässt 
   teilt die Balken stattdessen nach Projekt auf, mit den vier teuersten Projekten in Farbe. Darunter
   steht, von wann die eingebauten Listenpreise sind, etwa „Listenpreise vom 30. November 2026“;
   „Preise ansehen“ öffnet die aktuelle Preisseite von Anthropic.
+- **Arbeitszeit:** wie lange Claude Code gearbeitet hat, in den 30 Tagen, heute und im Schnitt pro
+  Arbeitstag, dazu die Kosten pro Arbeitsstunde zu API-Listenpreisen und ein Balken pro Tag. Gezählt
+  werden die Abstände zwischen aufeinanderfolgenden Antworten derselben Sitzung, Subagenten
+  eingeschlossen; ein Abstand über 5 Minuten ist eine Pause, gleichzeitige Sitzungen zählen jede für sich.
 - **Wert deines Abos:** etwa „30 Tage zu API-Preisen: 1.840 $ – das 9-Fache deines Abos“. Den
   Monatspreis in US-Dollar trägst du im Fenster ein. Ohne Eintrag gilt der Listenpreis von Pro (20 $),
   Max 5x (100 $) oder Max 20x (200 $); bei anderen Plänen erscheint der Vergleich erst mit einem Preis.

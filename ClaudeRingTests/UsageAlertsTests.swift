@@ -181,6 +181,52 @@ struct WeeklyBudgetAlertTests {
     }
 }
 
+struct WeeklyBudgetWindowTests {
+    private let now = Date(timeIntervalSince1970: 1_796_025_600)
+
+    @Test func `Waits for the next reading after a weekly reset`() {
+        let ahead = UsageWindowInfo(id: "weekly", usedPercent: 10, resetsAt: now.addingTimeInterval(3 * 86_400))
+        let passed = UsageWindowInfo(id: "weekly", usedPercent: 0, resetsAt: now.addingTimeInterval(-3_600))
+        let unknown = UsageWindowInfo(id: "weekly", usedPercent: 0, resetsAt: nil)
+
+        #expect(WeeklyBudgetAlert.checkedWeek(weekly: ahead, now: now)
+            == WeeklyBudgetAlert.Week(start: now.addingTimeInterval(-4 * 86_400), isLimitWindow: true))
+        // Between the reset and the next reading the last 7 days would be mostly the week before.
+        #expect(WeeklyBudgetAlert.checkedWeek(weekly: passed, now: now) == nil)
+        #expect(WeeklyBudgetAlert.checkedWeek(weekly: unknown, now: now) == nil)
+        // Without any weekly limit, the last 7 days stand in.
+        #expect(WeeklyBudgetAlert.checkedWeek(weekly: nil, now: now)
+            == WeeklyBudgetAlert.Week(start: now.addingTimeInterval(-7 * 86_400), isLimitWindow: false))
+    }
+}
+
+@MainActor
+struct DailyBudgetPauseTests {
+    private let store = TestDefaults()
+
+    private final class Collected {
+        var requests: [UNNotificationRequest] = []
+    }
+
+    @Test func `Keeps the day's budget notification during a pause`() async {
+        let settings = AppSettings(defaults: store.defaults)
+        settings.notificationsEnabled = true
+        settings.dailyBudget = 100
+        let collected = Collected()
+        let notifier = UsageNotifier(settings: settings, defaults: store.defaults, authorizationStatus: { .authorized },
+                                     deliver: { collected.requests.append($0) })
+        await notifier.refreshAuthorization()
+
+        settings.notificationsPausedUntil = .now.addingTimeInterval(3_600)
+        notifier.dailyCostChanged(150)
+        #expect(collected.requests.isEmpty)
+
+        settings.notificationsPausedUntil = nil
+        notifier.dailyCostChanged(160)
+        #expect(collected.requests.map(\.identifier) == [BudgetAlert.notificationID])
+    }
+}
+
 struct WeeklyDigestTests {
     private let store = TestDefaults()
 

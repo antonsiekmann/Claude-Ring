@@ -93,6 +93,16 @@ struct WeeklyBudgetAlert {
         return Week(start: now.addingTimeInterval(-7 * 86_400), isLimitWindow: false)
     }
 
+    /// The week to check the budget against now, or nil to wait. Between a
+    /// weekly reset and the next reading the limit's window is unknown; the
+    /// last 7 days then would mostly be the week before and could use up the
+    /// new week's notification. They stand in only without any weekly window.
+    static func checkedWeek(weekly: UsageWindowInfo?, now: Date) -> Week? {
+        guard let weekly else { return week(weeklyReset: nil, now: now) }
+        guard let resetsAt = weekly.resetsAt, resetsAt > now else { return nil }
+        return week(weeklyReset: resetsAt, now: now)
+    }
+
     /// Call only while the notification can go out: the week counts as
     /// announced from here on.
     static func alert(cost: Double, budget: Double?, week: Week, now: Date, defaults: UserDefaults) -> BudgetAlert.Alert? {
