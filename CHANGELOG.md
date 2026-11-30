@@ -7,6 +7,16 @@ einem Update in einem Fenster; sie versteht `###`-Gruppen, `-`-Punkte und Markdo
 Die Überschrift enthält nur die Version (`## 1.2.5`), ohne Datum oder Zusatz; sonst bricht der
 Release-Job ab.
 
+## 1.2.6
+
+### Behoben
+
+- „Bei der Anmeldung öffnen“ bleibt nach einem Update eingeschaltet. macOS bindet die Einstellung an
+  die Signatur der App, und jede Version wird neu signiert; deshalb war sie nach Updates aus. Jetzt
+  merkt sich Claude Ring die Einstellung selbst und meldet sich nach einem Update wieder an. Wer von
+  1.2.5 oder älter kommt, wird einmal im Popover gefragt, weil diese Versionen sie sich noch nicht
+  gemerkt haben.
+
 ## 1.2.5
 
 ### Neu

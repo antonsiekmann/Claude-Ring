@@ -31,6 +31,18 @@ struct TokenUsageRecord: Equatable, Sendable {
     var cost: Double
     /// The model's prices aren't known and were estimated from its family.
     var isEstimate = false
+    /// The Claude Code session the answer belongs to.
+    var sessionID: String?
+    /// The folder of the session's transcripts under `~/.claude/projects`,
+    /// which stands for the folder the session was started in.
+    var projectKey: String?
+    /// The working folder at the time of the answer.
+    var cwd: String?
+    /// Answered for a subagent, which has a context of its own.
+    var isSidechain = false
+
+    /// Tokens the request sent: what filled the context window at that point.
+    var promptTokens: Int { counts.input + counts.cacheRead + counts.cacheWrite }
 }
 
 /// The tokens and costs of a time window.
@@ -293,7 +305,8 @@ enum TranscriptLine {
         let (pricing, isEstimate) = APIPricing.pricing(for: model)
         let record = TokenUsageRecord(
             date: date, model: APIPricing.canonicalID(model), counts: counts,
-            cost: usage.cost(with: pricing), isEstimate: isEstimate
+            cost: usage.cost(with: pricing), isEstimate: isEstimate,
+            sessionID: entry.sessionId, cwd: entry.cwd, isSidechain: entry.isSidechain ?? false
         )
         return Usage(key: message.id.map { "\($0):\(entry.requestId ?? "")" }, record: record)
     }
@@ -314,10 +327,13 @@ enum TranscriptLine {
         var type: String?
         var timestamp: String?
         var requestId: String?
+        var sessionId: String?
+        var cwd: String?
+        var isSidechain: Bool?
         var message: Message?
 
         private enum CodingKeys: String, CodingKey {
-            case type, timestamp, requestId, message
+            case type, timestamp, requestId, sessionId, cwd, isSidechain, message
         }
 
         init(from decoder: any Decoder) throws {
@@ -325,6 +341,9 @@ enum TranscriptLine {
             type = container.lenient(String.self, .type)
             timestamp = container.lenient(String.self, .timestamp)
             requestId = container.lenient(String.self, .requestId)
+            sessionId = container.lenient(String.self, .sessionId)
+            cwd = container.lenient(String.self, .cwd)
+            isSidechain = container.lenient(Bool.self, .isSidechain)
             message = try? container.decodeIfPresent(Message.self, forKey: .message)
         }
     }

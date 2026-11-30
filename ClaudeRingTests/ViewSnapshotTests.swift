@@ -1,4 +1,5 @@
 import AppKit
+import ServiceManagement
 import SwiftUI
 import Testing
 import UserNotifications
@@ -103,6 +104,12 @@ struct ViewSnapshotTests {
                   counts: .init(input: 5_000, output: 3_100_000, cacheWrite5m: 9_000_000, cacheWrite1h: 1_000_000, cacheRead: 410_000_000), cost: 199.80),
         ])
         try Self.write(UsagePopoverView(monitor: monitor, settings: settings, sessions: sessions, updater: updater, openSettings: {}, tokenUsage: tokens), name: "popover-full")
+        let askingLogin = LaunchAtLogin(
+            readStatus: { .notRegistered }, register: {}, unregister: {}, isAvailable: true,
+            defaults: TestDefaults().defaults, build: "1.2.6 (31)", previousVersion: AppVersion("1.2.5"),
+            notificationCenter: NotificationCenter()
+        )
+        try Self.write(UsagePopoverView(monitor: monitor, settings: settings, sessions: sessions, updater: updater, openSettings: {}, launchAtLogin: askingLogin), name: "popover-login-tip")
         let scanning = TokenUsageStore(directory: sessionsDirectory.appending(path: "none"))
         settings.showsModelLimits = false
         try Self.write(UsagePopoverView(monitor: monitor, settings: settings, sessions: sessions, updater: updater, openSettings: {}, tokenUsage: scanning), name: "popover-tokens-loading")

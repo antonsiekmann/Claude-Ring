@@ -13,6 +13,7 @@ struct UsagePopoverView: View {
     /// Offers setting up the status dot right here while it isn't.
     var installer: HookInstaller?
     var tokenUsage: TokenUsageStore?
+    var launchAtLogin: LaunchAtLogin?
 
     /// Cards inside derive their corner radius from this shape, so they stay
     /// concentric with the popover.
@@ -52,6 +53,10 @@ struct UsagePopoverView: View {
                 TokenUsageCard(
                     windows: tokenUsage.lastScan == nil ? nil : tokenUsage.windows(for: monitor.snapshot)
                 )
+            }
+
+            if let launchAtLogin, launchAtLogin.asksAfterUpdate {
+                LoginItemTip(launchAtLogin: launchAtLogin)
             }
 
             if let installer, installer.status != .installed, !settings.dismissedStatusDotTip {
@@ -487,6 +492,43 @@ private struct ErrorBanner: View {
 }
 
 /// Shown while the status dot isn't set up, until it is or gets put away.
+/// After an update from 1.2.5 or older: macOS dropped the login item for the
+/// new copy, and those versions didn't remember it. Asked once.
+private struct LoginItemTip: View {
+    let launchAtLogin: LaunchAtLogin
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "power")
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Bei der Anmeldung öffnen?")
+                    .font(.subheadline.weight(.medium))
+                Text("Nach dem Update kennt macOS diese Einstellung nicht mehr. Ab jetzt merkt sich Claude Ring sie selbst, auch über künftige Updates hinweg.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let error = launchAtLogin.lastError {
+                    Text(error)
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                HStack(spacing: 12) {
+                    Button("Einschalten") { launchAtLogin.setEnabled(true) }
+                        .controlSize(.small)
+                    Button("Nein danke") { launchAtLogin.declineAfterUpdate() }
+                        .buttonStyle(.link)
+                        .controlSize(.small)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .card()
+    }
+}
+
 private struct StatusDotTip: View {
     let installer: HookInstaller
     let dismiss: () -> Void

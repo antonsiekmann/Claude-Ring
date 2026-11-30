@@ -35,6 +35,13 @@ struct APIPricingTests {
         #expect(APIPricing.pricing(for: "claude-opus-4-1-20250805").pricing.standard.output == 75)
     }
 
+    @Test func `Knows the context window of each model`() {
+        #expect(APIPricing.contextWindow(for: "claude-opus-5-5") == 1_000_000)
+        #expect(APIPricing.contextWindow(for: "claude-haiku-4-5-20251001") == 200_000)
+        #expect(APIPricing.contextWindow(for: "claude-sonnet-4-5-20250929") == 200_000)
+        #expect(APIPricing.contextWindow(for: "claude-fable-6") == 1_000_000)
+    }
+
     @Test func `Estimates unknown models from their family`() {
         let future = APIPricing.pricing(for: "claude-opus-6")
         #expect(future.isEstimate)
@@ -142,10 +149,11 @@ struct TokenCostTests {
 /// One answer line as Claude Code writes it, with a placeholder text.
 private func answerLine(
     id: String, request: String = "req_1", model: String = "claude-opus-5-5", date: Date,
-    input: Int = 10, output: Int = 20, cacheRead: Int = 0, cacheCreation: Int = 0, oneHour: Int = 0
+    input: Int = 10, output: Int = 20, cacheRead: Int = 0, cacheCreation: Int = 0, oneHour: Int = 0,
+    session: String = "s1", cwd: String = "/Users/me/app/src", sidechain: Bool = false
 ) -> String {
     let timestamp = Date.ISO8601FormatStyle(includingFractionalSeconds: true).format(date)
-    return #"{"parentUuid":"p","isSidechain":false,"type":"assistant","message":{"model":"\#(model)","id":"\#(id)","type":"message","role":"assistant","content":[{"type":"text","text":"some answer"}],"usage":{"input_tokens":\#(input),"cache_creation_input_tokens":\#(cacheCreation),"cache_read_input_tokens":\#(cacheRead),"output_tokens":\#(output),"cache_creation":{"ephemeral_1h_input_tokens":\#(oneHour),"ephemeral_5m_input_tokens":\#(cacheCreation - oneHour)},"service_tier":"standard","inference_geo":"global","speed":"standard"}},"requestId":"\#(request)","timestamp":"\#(timestamp)","uuid":"u"}"#
+    return #"{"parentUuid":"p","isSidechain":\#(sidechain),"sessionId":"\#(session)","cwd":"\#(cwd)","type":"assistant","message":{"model":"\#(model)","id":"\#(id)","type":"message","role":"assistant","content":[{"type":"text","text":"some answer"}],"usage":{"input_tokens":\#(input),"cache_creation_input_tokens":\#(cacheCreation),"cache_read_input_tokens":\#(cacheRead),"output_tokens":\#(output),"cache_creation":{"ephemeral_1h_input_tokens":\#(oneHour),"ephemeral_5m_input_tokens":\#(cacheCreation - oneHour)},"service_tier":"standard","inference_geo":"global","speed":"standard"}},"requestId":"\#(request)","timestamp":"\#(timestamp)","uuid":"u"}"#
 }
 
 struct TranscriptLineTests {
@@ -163,6 +171,10 @@ struct TranscriptLineTests {
         #expect(usage.record.date == date)
         #expect(usage.record.counts == TokenCounts(input: 5, output: 7, cacheWrite5m: 10, cacheWrite1h: 20, cacheRead: 100))
         #expect(!usage.record.isEstimate)
+        #expect(usage.record.sessionID == "s1")
+        #expect(usage.record.cwd == "/Users/me/app/src")
+        #expect(!usage.record.isSidechain)
+        #expect(usage.record.promptTokens == 135)
     }
 
     @Test func `Reads times with and without fractions or zone as UTC`() {
@@ -210,6 +222,7 @@ struct TranscriptScannerTests {
         let records = await TranscriptScanner(directory: folder.url).scan(since: now.addingTimeInterval(-86_400))
 
         #expect(records.count == 3)
+        #expect(Set(records.compactMap(\.projectKey)) == ["-Users-me-app"])
         #expect(records.map(\.date) == records.map(\.date).sorted())
     }
 

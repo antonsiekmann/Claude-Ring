@@ -2660,6 +2660,46 @@
           }
         }
       }
+    },
+    "Bei der Anmeldung öffnen?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open at login?"
+          }
+        }
+      }
+    },
+    "Nach dem Update kennt macOS diese Einstellung nicht mehr. Ab jetzt merkt sich Claude Ring sie selbst, auch über künftige Updates hinweg." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "After the update, macOS no longer knows this setting. From now on Claude Ring remembers it itself, across future updates too."
+          }
+        }
+      }
+    },
+    "Einschalten" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn On"
+          }
+        }
+      }
+    },
+    "Nein danke" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Thanks"
+          }
+        }
+      }
     }
   },
   "version" : "1.3"

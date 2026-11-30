@@ -42,6 +42,7 @@ actor TranscriptScanner {
         defer { isScanning = false }
 
         var pending: [(url: URL, offset: UInt64)] = []
+        let rootPath = directory.resolvingSymlinksInPath().path + "/"
         var current: [URL: Progress] = [:]
         for file in Self.transcriptFiles(in: directory, modifiedSince: cutoff) {
             var offset = progress[file.url]?.offset ?? 0
@@ -58,7 +59,13 @@ actor TranscriptScanner {
 
         let results = await withTaskGroup(of: (URL, UInt64, [TranscriptLine.Usage]).self) { group in
             for (url, offset) in pending {
-                group.addTask { Self.read(url, from: offset) }
+                // The first folder below the root stands for the session's project.
+                // Both paths resolved alike: the enumerator may report /private/var
+                // where the resolved root says /var.
+                let path = url.resolvingSymlinksInPath().path
+                let projectKey = path.hasPrefix(rootPath)
+                    ? path.dropFirst(rootPath.count).split(separator: "/").first.map(String.init) : nil
+                group.addTask { Self.read(url, from: offset, projectKey: projectKey) }
             }
             var results: [(URL, UInt64, [TranscriptLine.Usage])] = []
             for await result in group {
@@ -104,7 +111,7 @@ actor TranscriptScanner {
     /// Reads the complete lines after `offset`. Returns the offset after the
     /// last of them and the answers found. A line Claude Code is still
     /// writing waits for the next scan.
-    private static func read(_ url: URL, from offset: UInt64) -> (URL, UInt64, [TranscriptLine.Usage]) {
+    private static func read(_ url: URL, from offset: UInt64, projectKey: String?) -> (URL, UInt64, [TranscriptLine.Usage]) {
         let descriptor = Darwin.open(url.path, O_RDONLY)
         guard descriptor >= 0 else { return (url, offset, []) }
         defer { Darwin.close(descriptor) }
@@ -130,7 +137,8 @@ actor TranscriptScanner {
             filled += count
             let lineBytes = buffer.withUnsafeBytes { bytes in
                 completeLines(in: UnsafeRawBufferPointer(rebasing: bytes[..<filled])) { line in
-                    if let usage = TranscriptLine.usage(from: Data(line), decoder: decoder) {
+                    if var usage = TranscriptLine.usage(from: Data(line), decoder: decoder) {
+                        usage.record.projectKey = projectKey
                         usages.append(usage)
                     }
                 }

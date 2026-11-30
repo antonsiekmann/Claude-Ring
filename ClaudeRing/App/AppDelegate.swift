@@ -8,7 +8,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let tokenUsage = TokenUsageStore()
     private lazy var monitor = UsageMonitor(settings: settings)
     private lazy var notifier = UsageNotifier(settings: settings)
-    private lazy var launchAtLogin = LaunchAtLogin()
+    // Created before WhatsNewPolicy records this launch, so it still sees the version before.
+    private lazy var launchAtLogin = LaunchAtLogin(previousVersion: settings.lastLaunchedVersion.flatMap { AppVersion($0) })
     private lazy var hookInstaller = HookInstaller()
     private lazy var updater = AppUpdater(settings: settings)
     private lazy var uninstaller = AppUninstaller(
@@ -43,7 +44,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             checkForUpdates: { [weak self] in self?.checkForUpdates() },
             openWelcome: { [weak self] in self?.showWelcome() },
             installer: hookInstaller,
-            tokenUsage: tokenUsage
+            tokenUsage: tokenUsage,
+            launchAtLogin: launchAtLogin
         )
         monitor.start()
         observeTokenUsageSetting()

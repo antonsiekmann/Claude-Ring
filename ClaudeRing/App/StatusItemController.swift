@@ -11,6 +11,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     private let settings: AppSettings
     private let sessions: ClaudeSessionStore
     private let tokenUsage: TokenUsageStore?
+    private let launchAtLogin: LaunchAtLogin?
     private let openSettings: () -> Void
     private let checkForUpdates: () -> Void
     private let openWelcome: () -> Void
@@ -38,12 +39,14 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         checkForUpdates: @escaping () -> Void,
         openWelcome: @escaping () -> Void = {},
         installer: HookInstaller? = nil,
-        tokenUsage: TokenUsageStore? = nil
+        tokenUsage: TokenUsageStore? = nil,
+        launchAtLogin: LaunchAtLogin? = nil
     ) {
         self.monitor = monitor
         self.settings = settings
         self.sessions = sessions
         self.tokenUsage = tokenUsage
+        self.launchAtLogin = launchAtLogin
         self.openSettings = openSettings
         self.checkForUpdates = checkForUpdates
         self.openWelcome = openWelcome
@@ -85,7 +88,8 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
             updater: updater,
             openSettings: { [weak self] in self?.openSettingsFromPopover() },
             installer: installer,
-            tokenUsage: tokenUsage
+            tokenUsage: tokenUsage,
+            launchAtLogin: launchAtLogin
         ))
         hostingController.sizingOptions = .preferredContentSize
         popover.contentViewController = hostingController

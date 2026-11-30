@@ -106,6 +106,17 @@ enum APIPricing {
         return (ModelPricing(standard: tier5_25), true)
     }
 
+    /// Models with a context window of 200,000 tokens; the newer ones have 1M.
+    private static let smallContext: Set<String> = [
+        "claude-haiku-4-5", "claude-sonnet-4-5", "claude-sonnet-4", "claude-opus-4-5", "claude-opus-4-1",
+        "claude-opus-4", "claude-3-7-sonnet", "claude-3-5-sonnet", "claude-3-5-haiku",
+    ]
+
+    /// How many tokens fit into the model's context window.
+    static func contextWindow(for model: String) -> Int {
+        smallContext.contains(canonicalID(model)) ? 200_000 : 1_000_000
+    }
+
     /// The model id without provider prefix, version suffix or date:
     /// `us.anthropic.claude-haiku-4-5-20251001-v1:0` becomes `claude-haiku-4-5`.
     static func canonicalID(_ model: String) -> String {
