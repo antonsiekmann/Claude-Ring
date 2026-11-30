@@ -9,6 +9,61 @@ Release-Job ab.
 
 ## 1.2.6
 
+### Popover
+
+- Vorhersage: wann Sitzung und Woche beim bisherigen Tempo aufgebraucht wären, oder dass sie bis zum
+  Reset reichen.
+- Tempo-Marke an Ring und Wochenbalken: wie viel bei gleichmäßigem Verbrauch noch übrig wäre.
+- Die Claude-Code-Sitzungen zeigen ihre Kosten und wie voll ihr Kontext ist; ein Klick holt ihr
+  Terminal oder ihren Editor nach vorn.
+- Der Token-Verbrauch zeigt die Kosten der letzten Stunde und, falls eingestellt, das Tagesbudget.
+- Ein ruhiger Hinweis, wenn status.claude.com eine Störung meldet.
+- Ein Knopf für die Statistik in der Fußleiste; ⌘R aktualisiert, ⌘, öffnet die Einstellungen.
+
+### Statistik
+
+- Ein neues Fenster mit den letzten 30 Tagen von Claude Code zu API-Listenpreisen: Kosten pro Tag nach
+  Modell, Projekte, Modelle, die teuersten Sitzungen, der Prompt-Cache und wann Claude Code arbeitet.
+- Der Wert im Vergleich zum Abo („das 9-Fache deines Abos“) und der Verlauf der Limits mit den
+  aufgebrauchten Sitzungen.
+- Export als CSV, für die Tokens und für den Verlauf der Limits, und eine Zusammenfassung zum Kopieren.
+
+### Mitteilungen
+
+- „Claude Code ist fertig“ mit Projekt, Arbeitszeit und den Kosten der Antwort; nicht, solange ihr
+  Terminal vorn ist. Bei eingeschalteten Mitteilungen standardmäßig an.
+- „Kontext fast voll“, wenn eine Sitzung 90 % ihres Kontextfensters belegt.
+- Auf Wunsch: Vorwarnung vor dem Sitzungs- und dem Wochenlimit, ein Tagesbudget, ein Wochenrückblick
+  sowie Störungen bei Claude und ihr Ende.
+- Rechtsklick ▸ Mitteilungen pausieren: für 1 Stunde, 4 Stunden oder bis morgen früh.
+
+### Menüleiste und System
+
+- Neben dem Ring kann die Menüleiste „Kosten heute“ oder „Reset in“ zeigen (Einstellungen ▸
+  Menüleiste ▸ Wert).
+- Ein Tastenkürzel öffnet und schließt das Popover aus jeder App heraus (Einstellungen ▸ Allgemein).
+- Kurzbefehle für Spotlight, Siri und die App Kurzbefehle: Nutzung abfragen, API-Kosten, Statistik
+  öffnen, Mitteilungen pausieren.
+
+### Geändert
+
+- Ein 403 von einem VPN, Proxy oder einer Firewall heißt jetzt „Die Abfrage wurde abgewiesen“ statt
+  „Anthropic drosselt die Abfragen“.
+- „Wert“ unter Einstellungen ▸ Menüleiste ist ein Aufklappmenü wie Stil und Limit.
+- Einstellungen und Popover passen auf kleine Bildschirme; was nicht passt, scrollt.
+
+### Behoben
+
+- „Bei der Anmeldung öffnen“ bleibt nach einem Update eingeschaltet. Wer von 1.2.5 oder älter kommt,
+  wird einmal im Popover gefragt, weil diese Versionen sich die Einstellung noch nicht merken.
+- Ein Kontowechsel in Claude Code fällt auch auf, wenn Claude Ring dabei nicht lief; dann verschwinden
+  die Werte und der Verlauf des alten Kontos.
+
+## 1.2.5`), ohne Datum oder Zusatz; sonst bricht der
+Release-Job ab.
+
+## 1.2.6
+
 ### Neu
 
 - Vorhersage im Popover: Unter dem Sitzungsring steht, wann das Limit beim bisherigen Tempo

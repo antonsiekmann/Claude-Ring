@@ -471,6 +471,7 @@ struct ViewSnapshotTests {
         for (name, from, to) in [
             ("whats-new", "1.2.3", "1.2.4"),
             ("whats-new-skipped", "1.1.0", "1.2.4"),
+            ("whats-new-1.2.6", "1.2.5", "1.2.6"),
         ] {
             let releases = changelog.releases(after: AppVersion(from), upTo: AppVersion(to)!)
             try Self.write(WhatsNewView(
