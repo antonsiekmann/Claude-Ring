@@ -17,7 +17,8 @@ struct LoginItemUpdateTests {
     }
 
     private func make(
-        _ service: FakeService, build: String = "1.3.0 (31)", previousVersion: AppVersion? = nil
+        _ service: FakeService, build: String = "1.3.0 (31)", previousVersion: AppVersion? = nil,
+        center: NotificationCenter = NotificationCenter()
     ) -> LaunchAtLogin {
         LaunchAtLogin(
             readStatus: { service.status },
@@ -27,7 +28,7 @@ struct LoginItemUpdateTests {
             defaults: store.defaults,
             build: build,
             previousVersion: previousVersion,
-            notificationCenter: NotificationCenter()
+            notificationCenter: center
         )
     }
 
@@ -71,6 +72,35 @@ struct LoginItemUpdateTests {
         let updated = make(service, build: "1.2.7 (32)")
         #expect(!updated.isEnabled)
         #expect(service.registrations == 0)
+    }
+
+    /// Switched off in System Settings, and back only to the popover, which
+    /// doesn't activate the app, before installing an update from it.
+    @Test func `Keeps an item switched off in System Settings off after an update from the popover`() {
+        remember(wanted: true, build: "1.3.0 (31)")
+        let service = FakeService(.enabled)
+        let center = NotificationCenter()
+        let launchAtLogin = make(service, center: center)
+        #expect(launchAtLogin.isEnabled)
+
+        service.status = .notRegistered
+        center.post(name: AppActivation.popoverWillShowNotification, object: nil)
+        let updated = make(service, build: "1.3.1 (32)")
+
+        #expect(!updated.isEnabled)
+        #expect(service.registrations == 0)
+    }
+
+    @Test func `Stops asking once the item is switched on in System Settings and the popover opens`() {
+        let service = FakeService(.notRegistered)
+        let center = NotificationCenter()
+        let launchAtLogin = make(service, previousVersion: AppVersion("1.2.5"), center: center)
+        #expect(launchAtLogin.asksAfterUpdate)
+
+        service.status = .enabled
+        center.post(name: AppActivation.popoverWillShowNotification, object: nil)
+
+        #expect(!launchAtLogin.asksAfterUpdate)
     }
 
     @Test func `Remembers the switch flipped in the app`() {

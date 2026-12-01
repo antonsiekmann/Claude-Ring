@@ -102,11 +102,12 @@ Applications. Open it again any time via **right-click ▸ Setup…** or **Setti
   Code sessions. Next to each session stands what it would have cost at API prices so far and how full
   its context is, in orange when it will be compacted soon; before the cost stands the model of its
   latest answer when the project name leaves room. Clicking a session brings its terminal or editor to
-  the front, right-clicking shows its transcript in Finder.
-  In the popover, ⌘R refreshes, ⌘, opens the settings and Esc closes it; the buttons' tooltips name the
-  shortcuts. The first button in the footer opens the statistics. Dragged away from the menu bar, the
-  popover stays open as a small window above the others; it closes with its close button, a click on
-  the icon or the shortcut.
+  the front, right-clicking shows its transcript in Finder. In the popover, ⌘R refreshes, ⌘, opens the
+  settings and Esc closes it; the buttons' tooltips name the shortcuts. When it opens, the popover has
+  the keyboard right away without bringing Claude Ring to the front; a click elsewhere closes it, also on
+  another menu bar item or in another Claude Ring window. The first button in the footer opens the
+  statistics. Dragged away from the menu bar, the popover stays open as a small window above the others;
+  it closes with its close button, a click on the icon or the shortcut.
 - **Forecast:** below the session ring, when the limit will likely be reached at the pace so far
   (“Limit expected at 4:40 PM”) or that it lasts until the reset; the weekly card does the same for the
   week (“Expected to run out Wed 2:00 PM”). Optionally, a notification comes about 30 minutes ahead.
@@ -422,14 +423,15 @@ Center; you can also turn the check off entirely there.
 
 ## Keyboard shortcut and Shortcuts
 
-**Keyboard shortcut to open** (Settings ▸ General, off by default): one of ⌃⌥⌘C, ⌃⌥⌘U or ⌃⌥⌘ Space
-opens and closes the popover, even while another app is in front. The choice is limited to combinations
-that macOS and common apps leave free; window managers like Rectangle use ⌃⌥ with a letter, and ⌃⌥
-Space switches the input source. The app registers the shortcut with Carbon's `RegisterEventHotKey`:
-macOS passes it only this one combination and no other keystrokes, so no Accessibility permission is
-needed. While the shortcut is active, other apps don't receive the combination. If another app already
-has it, or macOS uses it itself, the settings say so below the switch and try again the next time they
-open.
+**Keyboard shortcut to open** (Settings ▸ General, off by default): one of ⌃⌥⌘C, ⌃⌥⌘U or ⌃⌥⌘ Space opens
+and closes the popover, even while another app is in front. The choice is limited to combinations that
+macOS and common apps leave free; window managers like Rectangle use ⌃⌥ with a letter, and ⌃⌥ Space
+switches the input source. The app registers the shortcut with Carbon's `RegisterEventHotKey`: macOS
+passes it only this one combination and no other keystrokes, so no Accessibility permission is needed.
+While the popover is open, the app notices mouse clicks in other apps to close it on a click elsewhere,
+but no keystrokes; this needs no permission either. While the shortcut is active, other apps don't
+receive the combination. If another app already has it, or macOS uses it itself, the settings say so
+below the switch and try again the next time they open.
 
 **Shortcuts:** seven actions for the Shortcuts app, Spotlight and Siri, with phrases in English and
 German (such as “Check usage with Claude Ring”, “Claude Ring cost today”, “Claude Ring working time” or

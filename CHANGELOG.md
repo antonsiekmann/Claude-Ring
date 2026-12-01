@@ -87,6 +87,10 @@ Release-Job ab.
   vorher vorn war, statt ihn bei Claude Ring ohne Fenster zu lassen; nach einer Störungsmeldung bleibt
   der Browser mit der Statusseite vorn.
 - Nach einem Neustart von iTerm2 findet Claude Ring Sitzungen wieder, die iTerm2 weiterführt.
+- Das Popover hat beim Öffnen sofort die Tastatur, ob per Klick oder Tastenkürzel, statt inaktiv mit
+  grauer Schrift zu erscheinen; Esc schließt es gleich. Ein Klick daneben schließt es zuverlässig: in eine
+  andere App, auf den Schreibtisch, auf ein anderes Symbol der Menüleiste oder in ein anderes Fenster von
+  Claude Ring. Einstellungen und Statistik kommen aus dem Popover verlässlich mit dem Fokus nach vorn.
 
 ## 1.3.0
 

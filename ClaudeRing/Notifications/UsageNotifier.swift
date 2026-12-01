@@ -31,7 +31,7 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
     @ObservationIgnored private let authorizationStatus: @Sendable () async -> UNAuthorizationStatus
     @ObservationIgnored private let deliver: @MainActor (UNNotificationRequest) -> Void
     @ObservationIgnored private var isRecheckingAuthorization = false
-    @ObservationIgnored private var activationObserver: NSObjectProtocol?
+    @ObservationIgnored private var comebackObservers: [NSObjectProtocol] = []
     @ObservationIgnored private var center: UNUserNotificationCenter { .current() }
     @ObservationIgnored private let waitingDelay: Duration
     @ObservationIgnored private var waitingTracker = WaitingAlertTracker()
@@ -86,13 +86,18 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
         )])
         Task { await refreshAuthorization() }
         focus.start()
-        // Permission given in System Settings counts as soon as people come back.
-        activationObserver = NotificationCenter.default.addObserver(
-            forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                Task { await self.refreshAuthorization() }
+        observeComebacks()
+    }
+
+    /// Permission given in System Settings counts as soon as people come
+    /// back, also to the popover alone. Internal for tests.
+    func observeComebacks(in notificationCenter: NotificationCenter = .default) {
+        comebackObservers = AppActivation.comebackNotifications.map { name in
+            notificationCenter.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    Task { await self.refreshAuthorization() }
+                }
             }
         }
     }

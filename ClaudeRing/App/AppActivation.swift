@@ -24,4 +24,14 @@ enum AppActivation {
             NSApp.setActivationPolicy(.accessory)
         }
     }
+
+    /// Posted as the popover opens at the icon. It takes the keyboard without
+    /// activating the app, so `NSApplication.didBecomeActiveNotification`
+    /// doesn't come for it.
+    static let popoverWillShowNotification = Notification.Name("ClaudeRingPopoverWillShow")
+
+    /// When people come back to the app, which reads again what they may have
+    /// changed in System Settings meanwhile: it became active, or its popover
+    /// opened.
+    static let comebackNotifications = [NSApplication.didBecomeActiveNotification, popoverWillShowNotification]
 }

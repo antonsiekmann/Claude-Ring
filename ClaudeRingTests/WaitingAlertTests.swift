@@ -244,4 +244,31 @@ struct HostAppTests {
         #expect(KernelProcess.startDate(of: info) <= .now)
         #expect(KernelProcess.info(of: 99_999) == nil)
     }
+
+    private static let terminal = URL(filePath: "/Applications/Utilities/Terminal.app", directoryHint: .isDirectory)
+
+    /// The popover holds the keyboard without activating Claude Ring, and
+    /// only the active app can hand the activation over.
+    @Test func `Opens a session's app through LaunchServices while Claude Ring isn't the active app`() {
+        #expect(HostApp.activation(appIsActive: false, bundleURL: Self.terminal, claudeRingIsFrontmost: false, claudeRingHasFocus: true) == .open(Self.terminal))
+        #expect(HostApp.activation(appIsActive: false, bundleURL: Self.terminal, claudeRingIsFrontmost: false, claudeRingHasFocus: false) == .open(Self.terminal))
+    }
+
+    /// As after Esc, when the focus goes back to the app from before, or
+    /// after usernoted brought Claude Ring forward for a notification click.
+    @Test func `Hands the activation over while Claude Ring is the active app`() {
+        #expect(HostApp.activation(appIsActive: false, bundleURL: Self.terminal, claudeRingIsFrontmost: true, claudeRingHasFocus: true) == .handOver)
+        #expect(HostApp.activation(appIsActive: false, bundleURL: nil, claudeRingIsFrontmost: false, claudeRingHasFocus: false) == .handOver)
+    }
+
+    /// Right after Claude Ring took over, the app it took over from may still
+    /// read as active.
+    @Test func `Hands the activation over while Claude Ring is in front, whatever the app's state says`() {
+        #expect(HostApp.activation(appIsActive: true, bundleURL: Self.terminal, claudeRingIsFrontmost: true, claudeRingHasFocus: true) == .handOver)
+        #expect(HostApp.activation(appIsActive: true, bundleURL: Self.terminal, claudeRingIsFrontmost: false, claudeRingHasFocus: true) == .open(Self.terminal))
+    }
+
+    @Test func `Leaves an app alone that is in front already`() {
+        #expect(HostApp.activation(appIsActive: true, bundleURL: Self.terminal, claudeRingIsFrontmost: false, claudeRingHasFocus: false) == .alreadyInFront)
+    }
 }

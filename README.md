@@ -105,15 +105,17 @@ Willkommensfenster benutzt hat, bekommt es nach dem Update nicht zu sehen.
 - **Claude-Status:** Meldet die Statusseite von Anthropic eine Störung, zeigt das Popover einen ruhigen
   Hinweis mit dem neuesten Vorfall und einem Link zur Statusseite; auf Wunsch kommt eine Mitteilung.
   Siehe [Claude-Status](#claude-status).
-- **Popover (Linksklick):** großer Ring für die Sitzung mit Reset-Countdown, Karten für die
-  Wochenlimits (alle Modelle und modellspezifisch), Wochennutzung nach Bereich, der Token-Verbrauch
-  von Claude Code mit seinem Wert zu API-Preisen und die laufenden Claude-Code-Sitzungen mit
-  Projektordner und Zustand. Sitzungen, die Claude Code im Hintergrund ausführt (Agentenübersicht,
-  `claude --bg`), tragen den Hinweis „Hintergrund“. Neben jeder Sitzung steht, was sie bisher zu
-  API-Preisen gekostet hätte, davor das Modell ihrer letzten Antwort, wenn der Projektname Platz dafür
-  lässt, und wie voll ihr Kontext ist, in Orange, wenn er bald komprimiert wird. Ein Klick auf eine
-  Sitzung holt ihr Terminal oder ihren Editor nach vorn, ein Rechtsklick zeigt ihr Protokoll im Finder. Im Popover aktualisiert ⌘R, ⌘, öffnet die
-  Einstellungen und Esc schließt es; die Tooltips der Knöpfe nennen die Kürzel. Der erste Knopf der
+- **Popover (Linksklick):** großer Ring für die Sitzung mit Reset-Countdown, Karten für die Wochenlimits
+  (alle Modelle und modellspezifisch), Wochennutzung nach Bereich, der Token-Verbrauch von Claude Code
+  mit seinem Wert zu API-Preisen und die laufenden Claude-Code-Sitzungen mit Projektordner und Zustand.
+  Sitzungen, die Claude Code im Hintergrund ausführt (Agentenübersicht, `claude --bg`), tragen den
+  Hinweis „Hintergrund“. Neben jeder Sitzung steht, was sie bisher zu API-Preisen gekostet hätte, davor
+  das Modell ihrer letzten Antwort, wenn der Projektname Platz dafür lässt, und wie voll ihr Kontext ist,
+  in Orange, wenn er bald komprimiert wird. Ein Klick auf eine Sitzung holt ihr Terminal oder ihren
+  Editor nach vorn, ein Rechtsklick zeigt ihr Protokoll im Finder. Im Popover aktualisiert ⌘R, ⌘, öffnet
+  die Einstellungen und Esc schließt es; die Tooltips der Knöpfe nennen die Kürzel. Beim Öffnen hat das
+  Popover gleich die Tastatur, ohne Claude Ring nach vorn zu holen; ein Klick daneben schließt es, auch
+  auf ein anderes Symbol der Menüleiste oder in ein anderes Fenster von Claude Ring. Der erste Knopf der
   Fußleiste öffnet die Statistik. Von der Menüleiste weggezogen, bleibt das Popover als kleines Fenster
   über den anderen offen; es schließt mit seinem Schließknopf, einem Klick aufs Symbol oder dem
   Tastenkürzel.
@@ -457,15 +459,16 @@ ersetzt die frühere in der Mitteilungszentrale. Dort lässt sich die Abfrage au
 
 ## Tastenkürzel und Kurzbefehle
 
-**Tastenkürzel zum Öffnen** (Einstellungen ▸ Allgemein, standardmäßig aus): Eine der Kombinationen
-⌃⌥⌘C, ⌃⌥⌘U oder ⌃⌥⌘ Leertaste öffnet und schließt das Popover, auch wenn eine andere App vorn ist.
-Zur Auswahl stehen nur Kombinationen, die macOS und verbreitete Apps freilassen; ⌃⌥ mit einem Buchstaben
-nutzen Fenstermanager wie Rectangle, ⌃⌥ Leertaste wechselt die Eingabequelle. Die App meldet das
-Kürzel über Carbons `RegisterEventHotKey` an: macOS reicht ihr nur diese eine Kombination weiter, keine
-anderen Tastendrücke, deshalb braucht es keine Freigabe unter Bedienungshilfen. Solange das Kürzel aktiv
-ist, erhalten andere Apps die Kombination nicht. Hat eine andere App sie schon belegt oder nutzt macOS
-sie selbst, steht das unter dem Schalter; beim nächsten Öffnen der Einstellungen versucht es die App
-erneut.
+**Tastenkürzel zum Öffnen** (Einstellungen ▸ Allgemein, standardmäßig aus): Eine der Kombinationen ⌃⌥⌘C,
+⌃⌥⌘U oder ⌃⌥⌘ Leertaste öffnet und schließt das Popover, auch wenn eine andere App vorn ist. Zur Auswahl
+stehen nur Kombinationen, die macOS und verbreitete Apps freilassen; ⌃⌥ mit einem Buchstaben nutzen
+Fenstermanager wie Rectangle, ⌃⌥ Leertaste wechselt die Eingabequelle. Die App meldet das Kürzel über
+Carbons `RegisterEventHotKey` an: macOS reicht ihr nur diese eine Kombination weiter, keine anderen
+Tastendrücke, deshalb braucht es keine Freigabe unter Bedienungshilfen. Solange das Popover offen ist,
+bemerkt die App Mausklicks in anderen Apps, um es bei einem Klick daneben zu schließen, aber keine
+Tastendrücke; auch dafür braucht es keine Freigabe. Solange das Kürzel aktiv ist, erhalten andere Apps
+die Kombination nicht. Hat eine andere App sie schon belegt oder nutzt macOS sie selbst, steht das unter
+dem Schalter; beim nächsten Öffnen der Einstellungen versucht es die App erneut.
 
 **Kurzbefehle:** Sieben Aktionen für die App Kurzbefehle, Spotlight und Siri, mit Sätzen auf Deutsch und
 Englisch (etwa „Claude Ring Nutzung abfragen“, „Claude Ring Kosten heute“, „Claude Ring Arbeitszeit“

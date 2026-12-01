@@ -652,3 +652,28 @@ struct WeeklyBudgetSettingsTests {
         #expect(!settings.readsTokenUsage)
     }
 }
+
+/// Permission given in System Settings counts once people come back, also
+/// to the popover alone, which takes the keyboard without activating the app.
+@MainActor
+struct NotificationPermissionComebackTests {
+    private let store = TestDefaults()
+
+    @Test func `Reads the permission again when the popover opens`() async throws {
+        let permission = Permission(.denied)
+        let notifier = UsageNotifier(settings: AppSettings(defaults: store.defaults), defaults: store.defaults,
+                                     authorizationStatus: { permission.status }, deliver: { _ in })
+        await notifier.refreshAuthorization()
+        let center = NotificationCenter()
+        notifier.observeComebacks(in: center)
+        #expect(notifier.authorization == .denied)
+
+        permission.status = .authorized
+        center.post(name: AppActivation.popoverWillShowNotification, object: nil)
+        for _ in 0..<3_000 where notifier.authorization != .authorized {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+
+        #expect(notifier.authorization == .authorized)
+    }
+}
