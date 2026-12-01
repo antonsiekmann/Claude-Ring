@@ -288,7 +288,8 @@ struct ExtraTranscriptFoldersSectionTests {
             settings: settings,
             monitor: UsageMonitor(settings: settings),
             installer: HookInstaller(paths: .init(home: profiles.folder.url.appending(path: "home"))),
-            sessions: ClaudeSessionStore(directory: profiles.folder.url.appending(path: "Sessions"))
+            sessions: ClaudeSessionStore(directory: profiles.folder.url.appending(path: "Sessions")),
+            statusLine: StatusLineInstaller(settings: settings, paths: .init(home: profiles.folder.url.appending(path: "home")))
         )
 
         try ViewSnapshotTests.write(view.frame(width: 520), name: "settings-claudecode-folders")

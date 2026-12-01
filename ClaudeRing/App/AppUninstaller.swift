@@ -4,8 +4,9 @@ import Observation
 /// Removes the app and everything it added, then quits.
 ///
 /// Claude Code itself, its login and every setting that is not ours stay
-/// untouched. If the hooks cannot be taken out of Claude Code's settings,
-/// nothing is removed at all, so the user can fix the file and try again.
+/// untouched. If the hooks and the status line cannot be taken out of
+/// Claude Code's settings, nothing is removed at all, so the user can fix
+/// the file and try again.
 @MainActor
 @Observable
 final class AppUninstaller {
@@ -41,8 +42,8 @@ final class AppUninstaller {
 
     var summary: String {
         var items = [
-            String(localized: "die Claude-Code-Hooks aus „~/.claude/settings.json“ (alles andere darin bleibt)"),
-            String(localized: "Hook-Skript, Sitzungsdaten und Sicherung"),
+            String(localized: "die Claude-Code-Hooks und die Statuszeile der App aus „~/.claude/settings.json“ (alles andere darin bleibt)"),
+            String(localized: "Skripte, Sitzungsdaten und Sicherung"),
             String(localized: "alle Einstellungen der App"),
             String(localized: "das Anmeldeobjekt und die Mitteilungen der App"),
             String(localized: "Caches, gespeicherte Fensterzustände und Reste abgebrochener Updates"),
@@ -56,9 +57,10 @@ final class AppUninstaller {
     func uninstall() {
         lastError = nil
         do {
-            try hookInstaller.removeHooksFromSettings()
+            // The hooks and the status line in one write, so a failure leaves both.
+            try hookInstaller.removeEntriesFromSettings()
         } catch {
-            lastError = String(localized: "Die Hooks konnten nicht aus „~/.claude/settings.json“ entfernt werden, deshalb wurde nichts gelöscht. \(error.localizedDescription)")
+            lastError = String(localized: "Die Einträge der App konnten nicht aus „~/.claude/settings.json“ entfernt werden, deshalb wurde nichts gelöscht. \(error.localizedDescription)")
             return
         }
 

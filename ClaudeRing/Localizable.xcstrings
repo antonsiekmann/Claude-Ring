@@ -959,16 +959,6 @@
         }
       }
     },
-    "die Claude-Code-Hooks aus „~/.claude/settings.json“ (alles andere darin bleibt)" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "the Claude Code hooks from “~/.claude/settings.json” (everything else in it stays)"
-          }
-        }
-      }
-    },
     "Die Farben wechseln an den Schwellen aus dem Tab „Mitteilungen“." : {
       "localizations" : {
         "en" : {
@@ -995,16 +985,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The downloaded file doesn’t match the checksum on GitHub."
-          }
-        }
-      }
-    },
-    "Die Hooks konnten nicht aus „~/.claude/settings.json“ entfernt werden, deshalb wurde nichts gelöscht. %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The hooks couldn’t be removed from “~/.claude/settings.json”, so nothing was deleted. %@"
           }
         }
       }
@@ -1355,16 +1335,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Background"
-          }
-        }
-      }
-    },
-    "Hook-Skript, Sitzungsdaten und Sicherung" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "the hook script, session data and the backup"
           }
         }
       }
@@ -7827,6 +7797,176 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "As during a pause, budgets, expensive sessions, summaries and updates come afterwards if they still apply; other notifications are dropped. Meanwhile the popover and the right-click menu show when quiet hours end."
+          }
+        }
+      }
+    },
+    "Statuszeile von Claude Code" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code Status Line"
+          }
+        }
+      }
+    },
+    "Limits in der Statuszeile zeigen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show limits in the status line"
+          }
+        }
+      }
+    },
+    "Eigene Statuszeile vorhanden" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Custom status line present"
+          }
+        }
+      }
+    },
+    "Datei nicht lesbar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "File not readable"
+          }
+        }
+      }
+    },
+    "Nicht eingetragen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not added"
+          }
+        }
+      }
+    },
+    "Eintragen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add"
+          }
+        }
+      }
+    },
+    "Aktuelle Zeile" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Current line"
+          }
+        }
+      }
+    },
+    "Befehl kopieren" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy Command"
+          }
+        }
+      }
+    },
+    "Claude Code zeigt schon deine eigene Statuszeile, deshalb ändert Claude Ring daran nichts. Füge diese Zeilen am Ende deines Skripts ein, dann steht Claude Rings Zeile darunter:" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code already shows your own status line, so Claude Ring leaves it as it is. Add these lines at the end of your script to show Claude Ring’s line below it:"
+          }
+        }
+      }
+    },
+    "Claude Code zeigt dann unter der Eingabe Sitzung und Woche, übrig oder genutzt wie in der Menüleiste, und die Kosten von heute, wenn die App die Protokolle liest. Steht in „~/.claude/settings.json“ noch keine Statuszeile, trägt die App dort ein kleines Skript ein und sichert die Datei vor der ersten Änderung einmal; eine eigene Statuszeile bleibt unverändert. Das Skript liest nur die Zeile, die Claude Ring bereitlegt, und bleibt leer, wenn die App seit zehn Minuten nicht läuft." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code then shows the session and the week below its prompt, left or used as in the menu bar, plus today’s cost if the app reads the logs. If “~/.claude/settings.json” has no status line yet, the app adds a small script there and backs up the file once before its first change; a status line of your own stays unchanged. The script only reads the line Claude Ring prepares and stays empty once the app hasn’t run for ten minutes."
+          }
+        }
+      }
+    },
+    "Sitzung %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Session %@"
+          }
+        }
+      }
+    },
+    "Sitzung %@ (Reset in %@)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Session %1$@ (resets in %2$@)"
+          }
+        }
+      }
+    },
+    "Woche %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Week %@"
+          }
+        }
+      }
+    },
+    "heute %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "today %@"
+          }
+        }
+      }
+    },
+    "die Claude-Code-Hooks und die Statuszeile der App aus „~/.claude/settings.json“ (alles andere darin bleibt)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "the Claude Code hooks and the app’s status line from “~/.claude/settings.json” (everything else in it stays)"
+          }
+        }
+      }
+    },
+    "Skripte, Sitzungsdaten und Sicherung" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "the scripts, session data and the backup"
+          }
+        }
+      }
+    },
+    "Die Einträge der App konnten nicht aus „~/.claude/settings.json“ entfernt werden, deshalb wurde nichts gelöscht. %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The app’s entries couldn’t be removed from “~/.claude/settings.json”, so nothing was deleted. %@"
           }
         }
       }

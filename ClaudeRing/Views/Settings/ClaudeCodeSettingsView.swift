@@ -6,15 +6,146 @@ struct ClaudeCodeSettingsView: View {
     let monitor: UsageMonitor
     let installer: HookInstaller
     let sessions: ClaudeSessionStore
+    let statusLine: StatusLineInstaller
 
     var body: some View {
         Form {
             HookSection(installer: installer, lastEventDate: sessions.lastEventDate)
+            StatusLineSection(statusLine: statusLine)
             TranscriptFoldersSection(settings: settings)
             CredentialSection(planName: monitor.planName, tokenExpiry: monitor.tokenExpiry)
         }
         .formStyle(.grouped)
-        .onAppear { installer.refresh() }
+        .onAppear {
+            installer.refresh()
+            statusLine.refresh()
+        }
+        // Setting up the status line can write the one backup, which the
+        // hooks' section shows in the Finder.
+        .onChange(of: statusLine.state) { installer.refresh() }
+    }
+}
+
+/// Claude Ring's line under Claude Code's prompt: the switch, what Claude
+/// Code's settings hold, the line itself and, next to a status line of
+/// one's own, the lines that add Claude Ring's to it. Internal for tests.
+struct StatusLineSection: View {
+    @Bindable var statusLine: StatusLineInstaller
+
+    var body: some View {
+        Section {
+            Toggle("Limits in der Statuszeile zeigen", isOn: $statusLine.isOn)
+            if statusLine.isOn {
+                LabeledContent("Status") {
+                    HStack(spacing: 12) {
+                        StatusLineStateLabel(state: statusLine.state)
+                        switch statusLine.state {
+                        case .notSetUp:
+                            Button("Eintragen") { statusLine.install() }
+                        case .unreadable:
+                            Button("Erneut versuchen") { statusLine.install() }
+                        case .installed, .foreign:
+                            EmptyView()
+                        }
+                    }
+                }
+                if let line = statusLine.line, !line.isEmpty {
+                    CurrentStatusLine(line: line)
+                }
+                if statusLine.state == .foreign {
+                    OwnStatusLineNote()
+                }
+            }
+            if let error = statusLine.lastError {
+                Label(error, systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(.orange)
+            }
+        } header: {
+            Text("Statuszeile von Claude Code")
+        } footer: {
+            Text("Claude Code zeigt dann unter der Eingabe Sitzung und Woche, übrig oder genutzt wie in der Menüleiste, und die Kosten von heute, wenn die App die Protokolle liest. Steht in „~/.claude/settings.json“ noch keine Statuszeile, trägt die App dort ein kleines Skript ein und sichert die Datei vor der ersten Änderung einmal; eine eigene Statuszeile bleibt unverändert. Das Skript liest nur die Zeile, die Claude Ring bereitlegt, und bleibt leer, wenn die App seit zehn Minuten nicht läuft.")
+                .foregroundStyle(.secondary)
+        }
+    }
+}
+
+private struct StatusLineStateLabel: View {
+    let state: StatusLineInstaller.State
+
+    var body: some View {
+        HStack(spacing: 6) {
+            switch state {
+            case .installed:
+                Image(systemName: "checkmark.circle.fill")
+                    .foregroundStyle(.green)
+                Text("Eingerichtet")
+            case .foreign:
+                Image(systemName: "info.circle")
+                    .foregroundStyle(.secondary)
+                Text("Eigene Statuszeile vorhanden")
+            case .unreadable:
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.orange)
+                Text("Datei nicht lesbar")
+            case .notSetUp:
+                Image(systemName: "circle.dashed")
+                    .foregroundStyle(.secondary)
+                Text("Nicht eingetragen")
+            }
+        }
+    }
+}
+
+/// The line as the script prints it, in a terminal's monospaced type.
+private struct CurrentStatusLine: View {
+    let line: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Aktuelle Zeile")
+            Text(verbatim: line)
+                .font(.callout.monospaced())
+                .foregroundStyle(.secondary)
+                .textSelection(.enabled)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Claude Code shows a status line of someone's own, which the app leaves
+/// alone: the lines that add Claude Ring's line below it, to copy into its
+/// script.
+private struct OwnStatusLineNote: View {
+    @State private var copied = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Claude Code zeigt schon deine eigene Statuszeile, deshalb ändert Claude Ring daran nichts. Füge diese Zeilen am Ende deines Skripts ein, dann steht Claude Rings Zeile darunter:")
+                .fixedSize(horizontal: false, vertical: true)
+            Text(verbatim: StatusLineScript.snippet)
+                .font(.caption.monospaced())
+                .textSelection(.enabled)
+                .padding(8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(.quaternary, in: .rect(cornerRadius: 6))
+            Button {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(StatusLineScript.snippet, forType: .string)
+                copied = true
+            } label: {
+                if copied {
+                    Text("Kopiert")
+                } else {
+                    Text("Befehl kopieren")
+                }
+            }
+        }
+        .task(id: copied) {
+            // Back to the button's name after a moment, for another copy.
+            guard copied else { return }
+            try? await Task.sleep(for: .seconds(2))
+            copied = false
+        }
     }
 }
 

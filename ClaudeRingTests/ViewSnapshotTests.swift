@@ -43,7 +43,10 @@ struct ViewSnapshotTests {
                 settings: settings,
                 monitor: monitor,
                 installer: HookInstaller(paths: .init(home: FileManager.default.temporaryDirectory.appending(path: "home-\(UUID())"))),
-                sessions: sessions
+                sessions: sessions,
+                statusLine: StatusLineInstaller(
+                    settings: settings, paths: .init(home: FileManager.default.temporaryDirectory.appending(path: "home-\(UUID())"))
+                )
             ))),
         ]
         for (name, view) in tabs {
@@ -55,6 +58,42 @@ struct ViewSnapshotTests {
         let undecided = UsageNotifier(settings: settings, defaults: defaults, authorizationStatus: { .notDetermined })
         try Self.write(NotificationSettingsView(settings: settings, notifier: undecided).frame(width: 520),
                        name: "settings-notifications-undecided")
+    }
+
+    /// Einstellungen ▸ Claude Code ▸ Statuszeile von Claude Code: switched
+    /// off; set up, with the line Claude Code shows; next to a status line
+    /// of one's own, with the lines to copy; and with settings that aren't
+    /// valid JSON. Each in a temporary home folder.
+    @Test(.enabled(if: directory != nil))
+    func `Render the status line settings`() throws {
+        let folder = TemporaryFolder("snapshot-status-line")
+        let offStore = TestDefaults()
+        let settings = AppSettings(defaults: store.defaults)
+        func paths(_ name: String, settings text: String?) throws -> HookInstaller.Paths {
+            let paths = HookInstaller.Paths(home: folder.url.appending(path: name, directoryHint: .isDirectory))
+            try FileManager.default.createDirectory(at: paths.claudeSettings.deletingLastPathComponent(), withIntermediateDirectories: true)
+            if let text {
+                try Data(text.utf8).write(to: paths.claudeSettings)
+            }
+            return paths
+        }
+        let line: String = "Sitzung 58\u{00A0}% (Reset in 1:23) · Woche 39\u{00A0}% · heute 12,40\u{00A0}$"
+
+        let off = StatusLineInstaller(settings: AppSettings(defaults: offStore.defaults), paths: try paths("off", settings: nil))
+        let installed = StatusLineInstaller(settings: settings, paths: try paths("installed", settings: "{\n  \"model\": \"opus\"\n}\n"))
+        installed.setEnabled(true)
+        installed.publish(line)
+        let own = #"{"statusLine": {"type": "command", "command": "~/.claude/statusline.sh"}}"#
+        let foreign = StatusLineInstaller(settings: settings, paths: try paths("foreign", settings: own))
+        foreign.install()
+        foreign.publish(line)
+        let unreadable = StatusLineInstaller(settings: settings, paths: try paths("unreadable", settings: "{ not json"))
+        unreadable.install()
+
+        for (name, statusLine) in [("off", off), ("installed", installed), ("foreign", foreign), ("unreadable", unreadable)] {
+            try Self.write(Form { StatusLineSection(statusLine: statusLine) }.formStyle(.grouped).frame(width: 520),
+                           name: "settings-statusline-\(name)")
+        }
     }
 
     @Test(.enabled(if: directory != nil))

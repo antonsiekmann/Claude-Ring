@@ -220,6 +220,12 @@ final class AppSettings {
     var extraTranscriptFolders: [URL] {
         didSet { defaults.set(extraTranscriptFolders.map(\.path), forKey: Key.extraTranscriptFolders) }
     }
+    /// Claude Ring's line in Claude Code's status line: the app keeps its
+    /// file current only while this is on. Flipped through
+    /// `StatusLineInstaller`, which also changes Claude Code's settings.
+    var showsLimitsInStatusLine: Bool {
+        didSet { defaults.set(showsLimitsInStatusLine, forKey: Key.showsLimitsInStatusLine) }
+    }
 
     // MARK: Claude status
     /// Asks Anthropic's public status page and shows incidents in the
@@ -366,6 +372,7 @@ final class AppSettings {
         dismissedStatusDotTip = defaults.bool(forKey: Key.dismissedStatusDotTip, default: false)
         extraTranscriptFolders = (defaults.stringArray(forKey: Key.extraTranscriptFolders) ?? [])
             .map { URL(filePath: $0, directoryHint: .isDirectory) }
+        showsLimitsInStatusLine = defaults.bool(forKey: Key.showsLimitsInStatusLine, default: false)
         checksAnthropicStatus = defaults.bool(forKey: Key.checksAnthropicStatus, default: true)
         notifiesAboutIncidents = defaults.bool(forKey: Key.notifiesAboutIncidents, default: false)
         dismissedStatusNote = defaults.string(forKey: Key.dismissedStatusNote)
@@ -431,6 +438,7 @@ final class AppSettings {
         static let lastLaunchedVersion = "lastLaunchedVersion"
         static let dismissedStatusDotTip = "dismissedStatusDotTip"
         static let extraTranscriptFolders = "extraTranscriptFolders"
+        static let showsLimitsInStatusLine = "showsLimitsInStatusLine"
         static let monthlyPlanPrice = "monthlyPlanPrice"
         static let hiddenStatisticsCards = "hiddenStatisticsCards"
         static let statisticsPeriod = "statisticsPeriod"

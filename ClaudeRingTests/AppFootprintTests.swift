@@ -34,6 +34,8 @@ struct AppFootprintTests {
             try create("Library/Application Support/ClaudeRing/Sessions", directory: true),
             try create("Library/Application Support/ClaudeRing/Backups/settings-1.json"),
             try create("Library/Application Support/ClaudeRing/claude-ring-hook.sh"),
+            try create("Library/Application Support/ClaudeRing/claude-ring-statusline.sh"),
+            try create("Library/Application Support/ClaudeRing/statusline.txt"),
             try create("Library/Caches/eu.siekmann.ClaudeRing", directory: true),
             try create("Library/Caches/ClaudeRing", directory: true),
             try create("Library/HTTPStorages/eu.siekmann.ClaudeRing", directory: true),
@@ -138,7 +140,7 @@ struct HookRemovalTests {
         try Data("{ broken".utf8).write(to: paths.claudeSettings)
 
         #expect(throws: HookInstallerError.self) {
-            try HookInstaller(paths: paths).removeHooksFromSettings()
+            try HookInstaller(paths: paths).removeEntriesFromSettings()
         }
         #expect(try String(contentsOf: paths.claudeSettings, encoding: .utf8) == "{ broken")
     }
@@ -152,10 +154,25 @@ struct HookRemovalTests {
         let installer = HookInstaller(paths: paths)
         installer.install()
 
-        try installer.removeHooksFromSettings()
+        try installer.removeEntriesFromSettings()
 
         #expect(try String(contentsOf: paths.claudeSettings, encoding: .utf8) == original)
         #expect(installer.status == .notInstalled)
+    }
+
+    /// Claude Code has one status line; one the app didn't add stays.
+    @Test func `Leaves a status line someone else set up`() throws {
+        let home = folder.url
+        let paths = HookInstaller.Paths(home: home)
+        try FileManager.default.createDirectory(at: paths.claudeSettings.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let original = "{\n  \"statusLine\": {\n    \"type\": \"command\",\n    \"command\": \"~/.claude/statusline.sh\"\n  }\n}\n"
+        try Data(original.utf8).write(to: paths.claudeSettings)
+        let installer = HookInstaller(paths: paths)
+        installer.install()
+
+        try installer.removeEntriesFromSettings()
+
+        #expect(try String(contentsOf: paths.claudeSettings, encoding: .utf8) == original)
     }
 }
 
@@ -202,6 +219,45 @@ struct AppUninstallerTests {
 
         uninstaller.finishTermination()
         #expect(!FileManager.default.fileExists(atPath: preferences.path))
+    }
+
+    /// Switched on, the status line added its entry to Claude Code's
+    /// settings, its script and its line; the removal takes them out
+    /// together with the hooks and leaves everything else.
+    @Test func `Removes the status line's entry, script and line`() throws {
+        let home = folder.url
+        let paths = HookInstaller.Paths(home: home)
+        let footprint = AppFootprint(home: home, bundleIdentifier: "test.uninstall.\(UUID())", executableName: "Nothing")
+        try FileManager.default.createDirectory(at: paths.claudeSettings.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let original = "{\n  \"model\": \"opus\"\n}\n"
+        try Data(original.utf8).write(to: paths.claudeSettings)
+        let defaults = store.defaults
+        let settings = AppSettings(defaults: defaults)
+        let hookInstaller = HookInstaller(paths: paths)
+        hookInstaller.install()
+        let statusLine = StatusLineInstaller(settings: settings, paths: paths)
+        statusLine.setEnabled(true)
+        statusLine.publish("Sitzung 42 % · Woche 61 %")
+        #expect(statusLine.state == .installed)
+        #expect(FileManager.default.fileExists(atPath: paths.statusLineScript.path))
+        #expect(FileManager.default.fileExists(atPath: paths.statusLineFile.path))
+
+        var terminated = false
+        let uninstaller = AppUninstaller(
+            footprint: footprint,
+            hookInstaller: hookInstaller,
+            launchAtLogin: LaunchAtLogin(),
+            notifier: UsageNotifier(settings: settings, defaults: defaults),
+            terminate: { terminated = true }
+        )
+        uninstaller.uninstall()
+
+        #expect(uninstaller.lastError == nil)
+        #expect(terminated)
+        #expect(try String(contentsOf: paths.claudeSettings, encoding: .utf8) == original)
+        #expect(!FileManager.default.fileExists(atPath: paths.statusLineScript.path))
+        #expect(!FileManager.default.fileExists(atPath: paths.statusLineFile.path))
+        #expect(!FileManager.default.fileExists(atPath: paths.appSupport.path))
     }
 
     @Test func `Removes nothing when the hooks cannot be taken out`() throws {

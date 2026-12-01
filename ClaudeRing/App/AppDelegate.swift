@@ -15,6 +15,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // Created before WhatsNewPolicy records this launch, so it still sees the version before.
     private lazy var launchAtLogin = LaunchAtLogin(previousVersion: settings.lastLaunchedVersion.flatMap { AppVersion($0) })
     private lazy var hookInstaller = HookInstaller()
+    private lazy var statusLine = StatusLineInstaller(settings: settings)
+    /// Wakes the status line's file at each minute of its countdown.
+    private let statusLineClock = MenuBarClock()
     private lazy var updater = AppUpdater(settings: settings)
     private lazy var uninstaller = AppUninstaller(
         footprint: .current, hookInstaller: hookInstaller, launchAtLogin: launchAtLogin, notifier: notifier
@@ -34,6 +37,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var weeklyDigestTask: Task<Void, Never>?
     private var planTask: Task<Void, Never>?
     private var anthropicStatusTask: Task<Void, Never>?
+    private var statusLineTask: Task<Void, Never>?
 
     private lazy var hotKey = GlobalHotKey()
     private var hotKeyTask: Task<Void, Never>?
@@ -53,6 +57,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.mainMenu = MainMenu.make(settingsAction: #selector(showSettings), statisticsAction: #selector(showStatistics), target: self)
         hookInstaller.repairScriptIfNeeded()
         hookInstaller.consolidateBackups()
+        statusLine.repairScriptIfNeeded()
         notifier.activate()
         notifier.removeAnnouncement(ifInstalled: updater.currentVersion)
         // Leftovers of an update that a crash or power loss cut short.
@@ -77,6 +82,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         observeWeeklyReset()
         observePlanForWeeklyPeaks()
         observeAnthropicStatusSetting()
+        observeStatusLine()
         updater.start()
         observeSnapshotsForNotifications()
         observeUpdatesForNotifications()
@@ -152,6 +158,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         planTask?.cancel()
         anthropicStatusTask?.cancel()
         anthropicStatus.stop()
+        statusLineTask?.cancel()
+        statusLineClock.wake(at: nil)
         hotKeyTask?.cancel()
         hotKey.update(nil)
         monitor.stop()
@@ -178,6 +186,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 notifier: notifier,
                 sessions: sessions,
                 hookInstaller: hookInstaller,
+                statusLine: statusLine,
                 uninstaller: uninstaller,
                 updater: updater,
                 openWelcome: { [weak self] in self?.showWelcome() },
@@ -377,6 +386,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 } else {
                     anthropicStatus.stop()
                 }
+            }
+        }
+    }
+
+    /// Keeps the file of Claude Code's status line current while the switch
+    /// is on: whenever the usage data, today's cost or a setting it shows
+    /// changes, at each minute of the session's countdown, and otherwise
+    /// now and then, so the script still finds it fresh. Writes nothing
+    /// while the switch is off.
+    private func observeStatusLine() {
+        let settings = settings
+        let monitor = monitor
+        let tokenUsage = tokenUsage
+        let statusLine = statusLine
+        let clock = statusLineClock
+        statusLineTask = Task {
+            let lines = Observations { () -> StatusLineText? in
+                guard settings.showsLimitsInStatusLine else { return nil }
+                let now = clock.now
+                // Only while the app reads the logs anyway, for whatever else.
+                let cost = settings.readsTokenUsage ? MenuBarDisplay.costToday(in: tokenUsage, now: now) : nil
+                return StatusLineText.make(
+                    snapshot: monitor.snapshot, showsUsed: settings.menuBarValue == .used,
+                    hasError: monitor.needsAttention, costToday: cost, now: now
+                )
+            }
+            for await line in lines {
+                guard let line else {
+                    clock.wake(at: nil)
+                    continue
+                }
+                statusLine.publish(line.text)
+                clock.wake(at: line.nextRefresh(after: .now))
             }
         }
     }
