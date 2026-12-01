@@ -48,7 +48,8 @@ final class StatisticsWindowController: NSWindowController, NSWindowDelegate {
             exportCSV: { [weak self] project in self?.exportCSV(project: project) },
             exportReport: { [weak self] project in self?.exportReport(project: project) },
             exportHistoryCSV: { [weak self] in self?.exportHistoryCSV() },
-            exportMonthsCSV: { [weak self] in self?.exportMonthsCSV() }
+            exportMonthsCSV: { [weak self] in self?.exportMonthsCSV() },
+            exportWorkingTimeCSV: { [weak self] project in self?.exportWorkingTimeCSV(project: project) }
         )
     }
 
@@ -106,6 +107,18 @@ final class StatisticsWindowController: NSWindowController, NSWindowDelegate {
         save(name: StatisticsReport.fileName(for: now, calendar: calendar, project: project?.title), type: .pdf) {
             try StatisticsReportPDF.data(report, calendar: calendar)
         }
+    }
+
+    /// Saves the working time of the window's 30 days per day and project
+    /// with its cost as CSV, to bill a client: like the other exports only
+    /// the project the window shows, if it shows one.
+    private func exportWorkingTimeCSV(project: ProjectFilter.Option?) {
+        let calendar = Calendar.current
+        let records = ProjectFilter.records(tokenUsage.records, of: project?.id)
+        let statistics = TokenStatistics(records: records, calendar: calendar)
+        let lines = WorkingTimeCSV.lines(workingTime: WorkingTime(records: records, statistics: statistics), statistics: statistics)
+        save(WorkingTimeCSV.make(lines, calendar: calendar),
+             name: WorkingTimeCSV.fileName(for: .now, calendar: calendar, project: project?.title))
     }
 
     /// Saves every reading of the limits' history as CSV.

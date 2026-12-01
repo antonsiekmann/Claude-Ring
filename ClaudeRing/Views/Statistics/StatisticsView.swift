@@ -15,6 +15,7 @@ struct StatisticsView: View {
     var exportReport: (ProjectFilter.Option?) -> Void = { _ in }
     var exportHistoryCSV: () -> Void = {}
     var exportMonthsCSV: () -> Void = {}
+    var exportWorkingTimeCSV: (ProjectFilter.Option?) -> Void = { _ in }
 
     static let minimumSize = CGSize(width: 560, height: 420)
     /// Where choosing a project in its card scrolls back to.
@@ -25,6 +26,7 @@ struct StatisticsView: View {
             ScrollView {
                 StatisticsContent(tokenUsage: tokenUsage, settings: settings, monitor: monitor, ledger: ledger, exportCSV: exportCSV,
                                   exportReport: exportReport, exportHistoryCSV: exportHistoryCSV, exportMonthsCSV: exportMonthsCSV,
+                                  exportWorkingTimeCSV: exportWorkingTimeCSV,
                                   scrollToTop: { proxy.scrollTo(Self.top, anchor: .top) }, incidents: incidents)
                     .padding(20)
                     // Lines of numbers get hard to follow across a wide screen.
@@ -51,6 +53,9 @@ struct StatisticsContent: View {
     var exportReport: (ProjectFilter.Option?) -> Void = { _ in }
     var exportHistoryCSV: () -> Void = {}
     var exportMonthsCSV: () -> Void = {}
+    /// Saves the working time per day and project with its cost, of all
+    /// projects or of the one shown.
+    var exportWorkingTimeCSV: (ProjectFilter.Option?) -> Void = { _ in }
     /// A day whose details show as if the pointer rested on it, for snapshot tests.
     var selectedDay: Date?
     /// How the daily bars start out split; snapshot tests show both.
@@ -85,7 +90,7 @@ struct StatisticsContent: View {
             let summary = statistics.summary(planName: monitor.planName, projectName: project?.title)
             StatisticsHeader(
                 lastScan: tokenUsage.lastScan, canExport: !statistics.isEmpty, export: { exportCSV(project) },
-                exportReport: { exportReport(project) },
+                exportReport: { exportReport(project) }, exportWorkingTime: { exportWorkingTimeCSV(project) },
                 copySummary: {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(summary, forType: .string)
@@ -119,7 +124,9 @@ struct StatisticsContent: View {
                                  grouping: grouping)
 
                 if !workingTime.isEmpty {
-                    WorkingTimeSection(workingTime: workingTime, initialSelection: selectedDay)
+                    // A chosen project would be the only row of its projects.
+                    WorkingTimeSection(workingTime: workingTime, projects: ProjectWorkingTime(workingTime: workingTime, statistics: statistics),
+                                       showsProjects: project == nil, initialSelection: selectedDay)
                 }
 
                 // The plan pays for all projects together.
@@ -232,6 +239,7 @@ private struct StatisticsHeader: View {
     let canExport: Bool
     let export: () -> Void
     var exportReport: () -> Void = {}
+    var exportWorkingTime: () -> Void = {}
     var copySummary: () -> Void = {}
     /// For sharing, as text.
     var summary = ""
@@ -249,7 +257,8 @@ private struct StatisticsHeader: View {
 
     var body: some View {
         // Side by side when there is room, else the buttons below the title,
-        // and where even they don't fit, both exports in one menu.
+        // then the exports in a row of their own, and where even they don't
+        // fit, all exports in one menu.
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .center, spacing: 12) {
                 title
@@ -262,6 +271,15 @@ private struct StatisticsHeader: View {
                 titleRow
                 HStack(spacing: 8) {
                     buttons
+                    exports(inMenu: false)
+                }
+            }
+            VStack(alignment: .leading, spacing: 10) {
+                titleRow
+                HStack(spacing: 8) {
+                    buttons
+                }
+                HStack(spacing: 8) {
                     exports(inMenu: false)
                 }
             }
@@ -363,7 +381,7 @@ private struct StatisticsHeader: View {
 
     private func exports(inMenu: Bool) -> StatisticsExportButtons {
         StatisticsExportButtons(isEnabled: canExport, isProject: project != nil, exportCSV: export, exportReport: exportReport,
-                                inMenu: inMenu)
+                                exportWorkingTime: exportWorkingTime, inMenu: inMenu)
     }
 }
 

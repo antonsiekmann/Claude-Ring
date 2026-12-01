@@ -15,6 +15,8 @@ import Foundation
 /// part of the answers, and a fixed amount would only be a guess. A burst
 /// of a single answer therefore counts nothing. A gap across midnight is
 /// split between both days, in the calendar's time zone like the days.
+/// The stretches of work are kept with their project, for the working time
+/// by project and a day's course.
 struct WorkingTime: Equatable, Sendable {
     /// A longer gap between two answers of a session is a pause.
     static let pauseLimit: TimeInterval = 5 * 60
@@ -28,6 +30,19 @@ struct WorkingTime: Equatable, Sendable {
         var id: Date { start }
     }
 
+    /// A stretch of work: from an answer of a timeline to the last one before
+    /// its next pause. Each gap counts for the project of the answer that
+    /// ends it, so a stretch also ends where a timeline's answers change
+    /// project; a session's answers normally all have its project.
+    struct Interval: Equatable, Sendable {
+        let start: Date
+        let end: Date
+        /// The key of the project's transcripts folder; empty for answers without one.
+        let project: String
+
+        var seconds: TimeInterval { end.timeIntervalSince(start) }
+    }
+
     /// Every day of the period, oldest first; the last one is today.
     let daily: [Day]
     /// Midnight after today, where the period ends.
@@ -36,6 +51,9 @@ struct WorkingTime: Equatable, Sendable {
     let total: TimeInterval
     /// What the period's answers cost, in US dollars at API list prices.
     let cost: Double
+    /// The stretches of work within the period, by start; their seconds add
+    /// up to `total`. Several can run at the same time, one per timeline.
+    let intervals: [Interval]
 
     var today: TimeInterval { daily.last?.seconds ?? 0 }
 
@@ -60,29 +78,36 @@ struct WorkingTime: Equatable, Sendable {
         let start = days.first ?? end
         // An answer further back can't reach into the period without a pause.
         let earliest = start.addingTimeInterval(-pauseLimit)
-        var timelines: [Timeline: [Date]] = [:]
+        var timelines: [Timeline: [Answer]] = [:]
         var cost = 0.0
         for record in records where record.date >= earliest {
             if record.date >= start, record.date < end {
                 cost += record.cost
             }
-            let timeline = record.sessionID.map(Timeline.session) ?? .project(record.projectKey ?? "")
-            timelines[timeline, default: []].append(record.date)
+            let project = record.projectKey ?? ""
+            let timeline = record.sessionID.map(Timeline.session) ?? .project(project)
+            timelines[timeline, default: []].append(Answer(date: record.date, project: project))
         }
 
-        var seconds = [TimeInterval](repeating: 0, count: days.count)
-        for var dates in timelines.values {
+        var intervals: [Interval] = []
+        for var answers in timelines.values {
             // Quick for the store's answers, which come in order already.
-            dates.sort()
-            for (earlier, later) in zip(dates, dates.dropFirst()) where later.timeIntervalSince(earlier) <= pauseLimit {
-                Self.add(earlier..<later, to: &seconds, days: days, end: end)
-            }
+            answers.sort { $0.date != $1.date ? $0.date < $1.date : $0.project < $1.project }
+            Self.appendStretches(of: answers, to: &intervals, from: start, to: end, pauseLimit: pauseLimit)
+        }
+        // A fixed order, so the sums don't depend on the order of the timelines.
+        intervals.sort { ($0.start, $0.end, $0.project) < ($1.start, $1.end, $1.project) }
+
+        var seconds = [TimeInterval](repeating: 0, count: days.count)
+        for interval in intervals {
+            Self.add(interval.start..<interval.end, to: &seconds, days: days, end: end)
         }
 
         daily = zip(days, seconds).map { Day(start: $0, seconds: $1) }
         self.end = end
         total = seconds.reduce(0, +)
         self.cost = cost
+        self.intervals = intervals
     }
 
     /// The same days as the statistics, so the cost per hour uses their cost.
@@ -131,8 +156,46 @@ struct WorkingTime: Equatable, Sendable {
         case project(String)
     }
 
+    /// An answer in its timeline.
+    private struct Answer {
+        let date: Date
+        /// The project's key, empty without one.
+        let project: String
+    }
+
+    /// Adds a timeline's stretches within the period, `answers` in order:
+    /// answers up to `pauseLimit` apart belong to one stretch, which ends
+    /// early where the next answer has another project.
+    private static func appendStretches(
+        of answers: [Answer], to intervals: inout [Interval], from start: Date, to end: Date, pauseLimit: TimeInterval
+    ) {
+        var stretch: Interval?
+        for (earlier, later) in zip(answers, answers.dropFirst()) {
+            guard later.date.timeIntervalSince(earlier.date) <= pauseLimit else {
+                if let stretch { append(stretch, to: &intervals, from: start, to: end) }
+                stretch = nil
+                continue
+            }
+            if let current = stretch, current.project == later.project {
+                stretch = Interval(start: current.start, end: later.date, project: current.project)
+            } else {
+                if let stretch { append(stretch, to: &intervals, from: start, to: end) }
+                stretch = Interval(start: earlier.date, end: later.date, project: later.project)
+            }
+        }
+        if let stretch { append(stretch, to: &intervals, from: start, to: end) }
+    }
+
+    /// Adds the part of `stretch` within the period, if there is one.
+    private static func append(_ stretch: Interval, to intervals: inout [Interval], from start: Date, to end: Date) {
+        let begin = max(stretch.start, start)
+        let stop = min(stretch.end, end)
+        guard begin < stop else { return }
+        intervals.append(Interval(start: begin, end: stop, project: stretch.project))
+    }
+
     /// Adds the part of `interval` within the period to the days it falls on.
-    private static func add(_ interval: Range<Date>, to seconds: inout [TimeInterval], days: [Date], end: Date) {
+    static func add(_ interval: Range<Date>, to seconds: inout [TimeInterval], days: [Date], end: Date) {
         guard let first = days.first else { return }
         var start = max(interval.lowerBound, first)
         let stop = min(interval.upperBound, end)
