@@ -38,12 +38,15 @@ enum StatusLineScript {
 
     """#
 
-    /// For a status line of one's own: added at the end of its script, it
-    /// prints Claude Ring's line below the script's own, and nothing once
-    /// the app has removed its script. The variable's name is unlikely to
-    /// be taken in someone's script.
+    /// For a status line of one's own, in a sh, bash or zsh script: added at
+    /// its end, it prints Claude Ring's line below the script's own, and
+    /// nothing once the app has removed its script. The line break before
+    /// it ends a last line printed without one, as `printf '%s'` does;
+    /// after `echo` it makes an empty line, which Claude Code leaves out
+    /// (it trims every line and drops empty ones). The variable's name is
+    /// unlikely to be taken in someone's script.
     static let snippet = #"""
     claude_ring="$HOME/Library/Application Support/ClaudeRing/claude-ring-statusline.sh"
-    if [ -x "$claude_ring" ]; then "$claude_ring"; fi
+    if [ -x "$claude_ring" ]; then printf '\n'; "$claude_ring"; fi
     """#
 }

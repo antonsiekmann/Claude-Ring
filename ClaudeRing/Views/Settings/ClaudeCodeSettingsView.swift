@@ -120,7 +120,7 @@ private struct OwnStatusLineNote: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Claude Code zeigt schon deine eigene Statuszeile, deshalb ändert Claude Ring daran nichts. Füge diese Zeilen am Ende deines Skripts ein, dann steht Claude Rings Zeile darunter:")
+            Text("Claude Code zeigt schon deine eigene Statuszeile, deshalb ändert Claude Ring daran nichts. Füge diese Zeilen am Ende deines Skripts ein (sh, bash oder zsh), dann steht Claude Rings Zeile darunter:")
                 .fixedSize(horizontal: false, vertical: true)
             Text(verbatim: StatusLineScript.snippet)
                 .font(.caption.monospaced())

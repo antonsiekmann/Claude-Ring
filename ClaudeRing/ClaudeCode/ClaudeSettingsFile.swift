@@ -2,9 +2,15 @@ import Foundation
 
 /// Claude Code's `~/.claude/settings.json` as this app edits it, for the
 /// hooks and the status line alike: read as ordered JSON, changed by a
-/// transform that keeps key order and formatting, backed up once before the
-/// first change and written atomically. A file that isn't valid JSON is
-/// never written.
+/// transform, backed up once before the first change and written
+/// atomically. A file that isn't valid JSON is never written.
+///
+/// The text keeps the file's key order, the spelling of its numbers and its
+/// layout: the indentation (any number of spaces, or tabs), LF or CRLF line
+/// breaks, a file on a single line, the spacing around colons and commas and
+/// the line break at the end. Anything else that a hand-formatted file has,
+/// such as blank lines or a short array on one line, comes out the way
+/// Claude Code writes the file.
 struct ClaudeSettingsFile: Sendable {
     let paths: HookInstaller.Paths
 
@@ -59,9 +65,10 @@ struct ClaudeSettingsFile: Sendable {
             )
         }
 
-        var text = updated.serialized()
-        if original == nil || original?.last == UInt8(ascii: "\n") {
-            text += "\n"
+        let layout = original.map(OrderedJSON.Layout.init(of:)) ?? .claudeCode
+        var text = updated.serialized(layout)
+        if layout.endsWithNewline {
+            text += layout.newline
         }
         // Claude Code may have written the file since it was read.
         guard try readIfPresent(url) == original else {

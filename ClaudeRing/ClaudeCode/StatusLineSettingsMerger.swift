@@ -4,12 +4,14 @@ import Foundation
 /// leaving every other setting exactly as it was. Claude Code has a single
 /// status line, so one that someone else set up is never replaced.
 enum StatusLineSettingsMerger {
-    /// Identifies our status line command.
-    static let marker = "ClaudeRing/claude-ring-statusline.sh"
-
     /// Runs the script only if it exists, so a deleted app leaves an empty
     /// status line instead of an error.
     static let command = #"S="$HOME/Library/Application Support/ClaudeRing/claude-ring-statusline.sh"; [ -x "$S" ] && "$S"; exit 0"#
+
+    /// The commands earlier versions of the app wrote, letter for letter, so
+    /// an update brings them up to date. None yet: this is the first. When
+    /// `command` changes, its old text goes here.
+    static let earlierCommands: [String] = []
 
     /// Claude Code runs the command on its own events only; once a minute
     /// keeps the countdown and the freshness check current while it waits
@@ -30,17 +32,19 @@ enum StatusLineSettingsMerger {
         case foreign
     }
 
-    static func state(in settings: OrderedJSON) -> State {
+    /// - Parameter earlierCommands: For tests; the commands of earlier
+    ///   versions.
+    static func state(in settings: OrderedJSON, earlierCommands: [String] = earlierCommands) -> State {
         guard let value = settings["statusLine"], value != .null else { return .none }
-        return isOurs(value) ? .ours : .foreign
+        return isOurs(value, earlierCommands: earlierCommands) ? .ours : .foreign
     }
 
     /// Adds our status line where there is none and brings the command of
     /// ours up to date; someone else's stays as it is.
-    static func installing(into settings: OrderedJSON) -> OrderedJSON {
+    static func installing(into settings: OrderedJSON, earlierCommands: [String] = earlierCommands) -> OrderedJSON {
         var settings = settings
         if case .null = settings { settings = .object([]) }
-        switch state(in: settings) {
+        switch state(in: settings, earlierCommands: earlierCommands) {
         case .foreign:
             return settings
         case .none:
@@ -56,14 +60,18 @@ enum StatusLineSettingsMerger {
     }
 
     /// Takes out our status line; any other stays.
-    static func removing(from settings: OrderedJSON) -> OrderedJSON {
-        guard state(in: settings) == .ours else { return settings }
+    static func removing(from settings: OrderedJSON, earlierCommands: [String] = earlierCommands) -> OrderedJSON {
+        guard state(in: settings, earlierCommands: earlierCommands) == .ours else { return settings }
         var result = settings
         result.set("statusLine", nil)
         return result
     }
 
-    private static func isOurs(_ value: OrderedJSON) -> Bool {
-        value["command"]?.stringValue?.contains(marker) == true
+    /// Ours only with exactly a command the app writes. A status line of
+    /// someone's own that also runs our script, for example after another
+    /// tool in the same command, is theirs: it is never changed or removed.
+    private static func isOurs(_ value: OrderedJSON, earlierCommands: [String]) -> Bool {
+        guard let command = value["command"]?.stringValue else { return false }
+        return command == Self.command || earlierCommands.contains(command)
     }
 }

@@ -92,3 +92,22 @@ final class TestDefaults {
         defaults = UserDefaults(suiteName: folder.url.appending(path: "defaults").path)!
     }
 }
+
+extension String {
+    /// This JSON text, indented by two spaces per level with LF line breaks
+    /// as Claude Code writes its settings, in another layout: `indent` per
+    /// level, `newline` between lines, and with or without a line break at
+    /// the end.
+    func relaidOut(indent: String, newline: String = "\n", endsWithNewline: Bool = true) -> String {
+        var text = components(separatedBy: "\n")
+            .map { line in
+                let spaces = line.prefix { $0 == " " }.count
+                return String(repeating: indent, count: spaces / 2) + line.dropFirst(spaces)
+            }
+            .joined(separator: newline)
+        if !endsWithNewline, text.hasSuffix(newline) {
+            text.removeLast(newline.count)
+        }
+        return text
+    }
+}

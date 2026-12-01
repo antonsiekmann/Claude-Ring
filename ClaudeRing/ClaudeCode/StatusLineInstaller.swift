@@ -103,11 +103,13 @@ final class StatusLineInstaller {
     /// Writes the line for the script, atomically, so it never reads half
     /// of it. Writes nothing while the switch is off, and an unchanged line
     /// only after a minute: written again now and then, the file stays
-    /// fresh for the script's ten minutes.
+    /// fresh for the script's ten minutes. After the clock was set back, the
+    /// last write lies ahead and the script takes the file for one from the
+    /// future, so an unchanged line is written again at once.
     func publish(_ text: String, now: Date = .now) {
         guard isOn else { return }
-        if let lastWrite, lastWrite.line == text, now.timeIntervalSince(lastWrite.date) < Self.minimumRewriteInterval,
-           fileManager.fileExists(atPath: paths.statusLineFile.path) {
+        if let lastWrite, lastWrite.line == text, fileManager.fileExists(atPath: paths.statusLineFile.path),
+           (0..<Self.minimumRewriteInterval).contains(now.timeIntervalSince(lastWrite.date)) {
             return
         }
         do {

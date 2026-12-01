@@ -236,13 +236,40 @@ struct StatusLineSettingsMergerTests {
         #expect(installed["statusLine"] == StatusLineSettingsMerger.entry)
     }
 
-    @Test func `Brings the command of its status line up to date and keeps what people changed`() throws {
-        let outdated = try parse(#"{"statusLine": {"type": "command", "command": "/old/ClaudeRing/claude-ring-statusline.sh", "padding": 1}}"#)
-        let updated = StatusLineSettingsMerger.installing(into: outdated)
+    /// People who show another tool's line put the call of Claude Ring's
+    /// script, or the lines the app offers, right into their command; the
+    /// path alone doesn't make a status line Claude Ring's.
+    @Test(arguments: [
+        #"npx -y ccusage statusline; "$HOME/Library/Application Support/ClaudeRing/claude-ring-statusline.sh""#,
+        "npx -y ccusage statusline\n" + StatusLineScript.snippet,
+        "~/.claude/statusline.sh; " + StatusLineSettingsMerger.command,
+        "/old/ClaudeRing/claude-ring-statusline.sh",
+    ])
+    func `Leaves a status line of someone's own that runs its script alone`(command: String) {
+        let own = OrderedJSON.object([
+            ("model", .string("opus")),
+            ("statusLine", .object([("type", .string("command")), ("command", .string(command))])),
+        ])
 
-        #expect(StatusLineSettingsMerger.state(in: outdated) == .ours)
+        #expect(StatusLineSettingsMerger.state(in: own) == .foreign)
+        #expect(StatusLineSettingsMerger.installing(into: own) == own)
+        #expect(StatusLineSettingsMerger.removing(from: own) == own)
+    }
+
+    /// Only an exact command of an earlier version counts as ours, so a
+    /// later version can replace it. The first version has none.
+    @Test func `Brings an earlier command of its own up to date and keeps what people changed`() {
+        let earlier = #"S="$HOME/Library/Application Support/ClaudeRing/claude-ring-statusline.sh"; "$S""#
+        let outdated = OrderedJSON.object([
+            ("statusLine", .object([("type", .string("command")), ("command", .string(earlier)), ("padding", .number("1"))])),
+        ])
+        let updated = StatusLineSettingsMerger.installing(into: outdated, earlierCommands: [earlier])
+
+        #expect(StatusLineSettingsMerger.state(in: outdated) == .foreign)
+        #expect(StatusLineSettingsMerger.state(in: outdated, earlierCommands: [earlier]) == .ours)
         #expect(updated["statusLine"]?["command"] == .string(StatusLineSettingsMerger.command))
         #expect(updated["statusLine"]?["padding"] == .number("1"))
+        #expect(StatusLineSettingsMerger.removing(from: outdated, earlierCommands: [earlier]) == .object([]))
     }
 
     @Test func `Creates the settings in an empty file and removes them again`() {
@@ -251,6 +278,31 @@ struct StatusLineSettingsMergerTests {
         #expect(installed == .object([("statusLine", StatusLineSettingsMerger.entry)]))
         #expect(StatusLineSettingsMerger.removing(from: installed) == .object([]))
     }
+}
+
+/// A layout of the settings file other than Claude Code's two spaces per
+/// level and LF line breaks.
+struct SettingsLayout: Sendable, CustomTestStringConvertible {
+    var name: String
+    var indent: String
+    var newline = "\n"
+    var endsWithNewline = true
+
+    var testDescription: String { name }
+
+    /// `text`, written like Claude Code writes its settings, in this layout.
+    func apply(to text: String) -> String {
+        text.relaidOut(indent: indent, newline: newline, endsWithNewline: endsWithNewline)
+    }
+}
+
+/// A settings file on a single line, without and with Claude Ring's status line.
+struct OneLineSettings: Sendable, CustomTestStringConvertible {
+    var name: String
+    var off: String
+    var on: String
+
+    var testDescription: String { name }
 }
 
 /// Every test works in a temporary home folder, never in the real
@@ -282,6 +334,10 @@ struct StatusLineInstallerTests {
 
     private func permissions(_ url: URL) throws -> Int {
         (try fileManager.attributesOfItem(atPath: url.path)[.posixPermissions] as? NSNumber)?.intValue ?? -1
+    }
+
+    private func modificationDate(of url: URL) throws -> Date {
+        try #require(try fileManager.attributesOfItem(atPath: url.path)[.modificationDate] as? Date)
     }
 
     @Test func `Creates Claude Code's settings with its status line where there are none`() throws {
@@ -344,6 +400,95 @@ struct StatusLineInstallerTests {
 
         #expect(installer.lastError == nil)
         #expect(try settingsText() == settingsWithOwnStatusLine)
+    }
+
+    /// Someone shows another tool's line and runs Claude Ring's script in
+    /// the same command. Switching on or off doesn't change it, and neither
+    /// does the complete removal, which takes the hooks out around it.
+    @Test func `Leaves a status line of someone's own that runs its script untouched`() throws {
+        let own = #"""
+        {
+          "model": "opus",
+          "statusLine": {
+            "type": "command",
+            "command": "npx -y ccusage statusline; \"$HOME/Library/Application Support/ClaudeRing/claude-ring-statusline.sh\""
+          }
+        }
+
+        """#
+        try writeSettings(own)
+        let installer = makeInstaller()
+        #expect(installer.state == .foreign)
+
+        installer.setEnabled(true)
+
+        #expect(installer.lastError == nil)
+        #expect(installer.state == .foreign)
+        #expect(try settingsText() == own)
+        #expect(fileManager.isExecutableFile(atPath: paths.statusLineScript.path))
+
+        installer.setEnabled(false)
+
+        #expect(installer.lastError == nil)
+        #expect(installer.state == .foreign)
+        #expect(try settingsText() == own)
+
+        let hooks = HookInstaller(paths: paths)
+        hooks.install()
+        try hooks.removeEntriesFromSettings()
+
+        #expect(try settingsText() == own)
+    }
+
+    /// A settings file written by hand or by a dotfiles tool, in a layout
+    /// other than Claude Code's own, comes back byte for byte.
+    @Test(arguments: [
+        SettingsLayout(name: "vier Leerzeichen", indent: "    "),
+        SettingsLayout(name: "Tabulatoren", indent: "\t"),
+        SettingsLayout(name: "CRLF", indent: "  ", newline: "\r\n"),
+        SettingsLayout(name: "Tabulatoren und CRLF ohne Zeilenende am Schluss", indent: "\t", newline: "\r\n", endsWithNewline: false),
+    ])
+    func `Keeps the indentation and the line breaks of the settings`(layout: SettingsLayout) throws {
+        let original = layout.apply(to: settingsWithoutStatusLine)
+        try writeSettings(original)
+        let installer = makeInstaller()
+
+        installer.setEnabled(true)
+
+        #expect(installer.lastError == nil)
+        #expect(try settingsText() == layout.apply(to: settingsWithOurStatusLine))
+
+        installer.setEnabled(false)
+
+        #expect(try settingsText() == original)
+    }
+
+    /// As `JSON.stringify(value)` or `jq -c` write it, and as Python's
+    /// `json.dumps(value)` does.
+    @Test(arguments: [
+        OneLineSettings(
+            name: "ohne Leerzeichen",
+            off: #"{"model":"opus","permissions":{"allow":["Bash(git status)"]}}"#,
+            on: #"{"model":"opus","permissions":{"allow":["Bash(git status)"]},"statusLine":{"type":"command","command":"S=\"$HOME/Library/Application Support/ClaudeRing/claude-ring-statusline.sh\"; [ -x \"$S\" ] && \"$S\"; exit 0","refreshInterval":60}}"#
+        ),
+        OneLineSettings(
+            name: "mit Leerzeichen und Zeilenende",
+            off: #"{"model": "opus", "permissions": {"allow": ["Bash(git status)"]}}"# + "\n",
+            on: #"{"model": "opus", "permissions": {"allow": ["Bash(git status)"]}, "statusLine": {"type": "command", "command": "S=\"$HOME/Library/Application Support/ClaudeRing/claude-ring-statusline.sh\"; [ -x \"$S\" ] && \"$S\"; exit 0", "refreshInterval": 60}}"# + "\n"
+        ),
+    ])
+    func `Keeps settings on a single line`(settings: OneLineSettings) throws {
+        try writeSettings(settings.off)
+        let installer = makeInstaller()
+
+        installer.setEnabled(true)
+
+        #expect(installer.lastError == nil)
+        #expect(try settingsText() == settings.on)
+
+        installer.setEnabled(false)
+
+        #expect(try settingsText() == settings.off)
     }
 
     @Test func `Leaves settings that aren't valid JSON untouched and says so`() throws {
@@ -458,14 +603,36 @@ struct StatusLineInstallerTests {
         installer.publish("Sitzung 42 %", now: start)
         try fileManager.setAttributes([.modificationDate: old], ofItemAtPath: paths.statusLineFile.path)
         installer.publish("Sitzung 42 %", now: start.addingTimeInterval(30))
-        let unchanged = try #require(try fileManager.attributesOfItem(atPath: paths.statusLineFile.path)[.modificationDate] as? Date)
+        let unchanged = try modificationDate(of: paths.statusLineFile)
         installer.publish("Sitzung 42 %", now: start.addingTimeInterval(61))
-        let rewritten = try #require(try fileManager.attributesOfItem(atPath: paths.statusLineFile.path)[.modificationDate] as? Date)
+        let rewritten = try modificationDate(of: paths.statusLineFile)
         installer.publish("Sitzung 43 %", now: start.addingTimeInterval(62))
 
         #expect(abs(unchanged.timeIntervalSince(old)) < 1)
         #expect(rewritten.timeIntervalSince(old) > 1_800)
         #expect(try String(contentsOf: paths.statusLineFile, encoding: .utf8) == "Sitzung 43 %\n")
+    }
+
+    /// The last write then lies ahead, and the script takes a file changed
+    /// more than a minute in the future for a stale one, so the status line
+    /// would stay empty until the line changes.
+    @Test func `Writes the same line again at once after the clock was set back`() throws {
+        let installer = makeInstaller()
+        installer.setEnabled(true)
+        let start: Date = .now
+        let old: Date = start.addingTimeInterval(-7_200)
+        installer.publish("Sitzung 42 %", now: start)
+        try fileManager.setAttributes([.modificationDate: old], ofItemAtPath: paths.statusLineFile.path)
+
+        installer.publish("Sitzung 42 %", now: start.addingTimeInterval(-3_600))
+        let rewritten = try modificationDate(of: paths.statusLineFile)
+        // From there on, a minute counts from the time set.
+        try fileManager.setAttributes([.modificationDate: old], ofItemAtPath: paths.statusLineFile.path)
+        installer.publish("Sitzung 42 %", now: start.addingTimeInterval(-3_570))
+        let unchanged = try modificationDate(of: paths.statusLineFile)
+
+        #expect(rewritten.timeIntervalSince(old) > 3_600)
+        #expect(abs(unchanged.timeIntervalSince(old)) < 1)
     }
 
     @Test func `Rewrites an outdated script while switched on, without touching the settings`() throws {
@@ -530,9 +697,10 @@ struct StatusLineScriptTests {
         process.standardOutput = output
         process.standardError = output
         try process.run()
-        // Never written to or closed while it runs: the script must not wait for it.
-        let deadline: Date = .now.addingTimeInterval(10)
-        while process.isRunning, Date.now < deadline {
+        // Never written to or closed while it runs: the script must not wait
+        // for it. Counted in tries, not seconds: in a full, parallel run the
+        // Mac can stall longer than any deadline.
+        for _ in 0..<3_000 where process.isRunning {
             Thread.sleep(forTimeInterval: 0.01)
         }
         let finished = !process.isRunning
@@ -621,21 +789,37 @@ struct StatusLineScriptTests {
         #expect(result.output.isEmpty)
     }
 
-    /// The lines people add to their own status line script.
-    @Test func `The snippet adds the line below a script's own`() throws {
+    /// The lines people add to their own status line script: Claude Ring's
+    /// line comes below the script's own, whether that ends with a line
+    /// break, as after `echo`, or not, as after `printf '%s'`. Once the app
+    /// has removed its script, they add nothing.
+    @Test(arguments: ["echo 'Opus · ~/project'", "printf '%s' 'Opus · ~/project'"])
+    func `The snippet adds the line below a script's own`(ownLine: String) throws {
         let installed = try makeHome(line: "Sitzung 42 %\n")
         let removed = try makeHome(line: "Sitzung 42 %\n", installsScript: false)
-        let script = "echo 'Opus · ~/project'\n" + StatusLineScript.snippet
+        let script = ownLine + "\n" + StatusLineScript.snippet
 
         let withLine = try run(script, home: home(of: installed))
         let withoutLine = try run(script, home: home(of: removed))
+        let alone = try run(ownLine, home: home(of: removed))
 
-        #expect(withLine.output == "Opus · ~/project\nSitzung 42 %\n")
+        #expect(withLine.status == 0)
+        #expect(Self.shownByClaudeCode(withLine.output) == "Opus · ~/project\nSitzung 42 %")
         #expect(withoutLine.status == 0)
-        #expect(withoutLine.output == "Opus · ~/project\n")
+        #expect(Self.shownByClaudeCode(withoutLine.output) == "Opus · ~/project")
+        #expect(withoutLine.output == alone.output)
     }
 
     private func home(of paths: HookInstaller.Paths) -> URL {
         paths.claudeSettings.deletingLastPathComponent().deletingLastPathComponent()
+    }
+
+    /// What Claude Code shows of a status line command's output: every line
+    /// trimmed and the empty ones left out, as Claude Code 2.1 does.
+    private static func shownByClaudeCode(_ output: String) -> String {
+        output.split(separator: "\n", omittingEmptySubsequences: false)
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+            .joined(separator: "\n")
     }
 }

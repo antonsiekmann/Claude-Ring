@@ -2,8 +2,9 @@ import Foundation
 
 /// A JSON value that keeps the key order of objects and the exact text of
 /// numbers, so a file can be edited without reformatting everything else.
-/// Serializes like `JSON.stringify(value, null, 2)`, which is how Claude Code
-/// writes its settings.
+/// Serializes in the layout found in a file (see `Layout`), by default like
+/// `JSON.stringify(value, null, 2)`, which is how Claude Code writes its
+/// settings.
 indirect enum OrderedJSON: Equatable, Sendable {
     case object([(key: String, value: OrderedJSON)])
     case array([OrderedJSON])
@@ -220,34 +221,62 @@ indirect enum OrderedJSON: Equatable, Sendable {
 
     // MARK: Serializing
 
-    func serialized(indent: Int = 2) -> String {
+    /// How the text of a JSON file is laid out, as far as an edit keeps it:
+    /// the indentation, the line breaks, the spacing around colons and, on a
+    /// single line, after commas, and whether the text ends with a line
+    /// break. Anything else, such as blank lines or a short array on one
+    /// line in an indented file, comes out like `JSON.stringify` writes it.
+    struct Layout: Equatable, Sendable {
+        /// One level of indentation, such as two spaces or a tab; nil puts
+        /// everything on a single line.
+        var indent: String? = "  "
+        /// "\n", or "\r\n" as on Windows.
+        var newline = "\n"
+        /// Between a key and its value, such as ": ".
+        var colon = ": "
+        /// Between the members of an object or array on a single line, such
+        /// as ", "; indented lines end with a bare comma.
+        var comma = ","
+        /// Whether the text ends with a line break.
+        var endsWithNewline = true
+
+        /// How Claude Code writes its settings: like
+        /// `JSON.stringify(value, null, 2)`, with a line break at the end.
+        static let claudeCode = Layout()
+    }
+
+    /// The text in `layout`, without the line break at its end.
+    func serialized(_ layout: Layout = .claudeCode) -> String {
         var output = ""
-        write(to: &output, level: 0, indent: indent)
+        write(to: &output, level: 0, layout: layout)
         return output
     }
 
-    private func write(to output: inout String, level: Int, indent: Int) {
-        let padding = String(repeating: " ", count: indent * (level + 1))
-        let closingPadding = String(repeating: " ", count: indent * level)
+    private func write(to output: inout String, level: Int, layout: Layout) {
+        /// Where a member at `level`, or the closing bracket before it,
+        /// starts: on a line of its own, indented, or right where the text is.
+        func start(_ level: Int) -> String {
+            guard let indent = layout.indent else { return "" }
+            return layout.newline + String(repeating: indent, count: level)
+        }
+        let comma = layout.indent == nil ? layout.comma : ","
         switch self {
         case .object(let members):
             guard !members.isEmpty else { output += "{}"; return }
-            output += "{\n"
+            output += "{"
             for (offset, member) in members.enumerated() {
-                output += padding + Self.quoted(member.key) + ": "
-                member.value.write(to: &output, level: level + 1, indent: indent)
-                output += offset < members.count - 1 ? ",\n" : "\n"
+                output += (offset > 0 ? comma : "") + start(level + 1) + Self.quoted(member.key) + layout.colon
+                member.value.write(to: &output, level: level + 1, layout: layout)
             }
-            output += closingPadding + "}"
+            output += start(level) + "}"
         case .array(let elements):
             guard !elements.isEmpty else { output += "[]"; return }
-            output += "[\n"
+            output += "["
             for (offset, element) in elements.enumerated() {
-                output += padding
-                element.write(to: &output, level: level + 1, indent: indent)
-                output += offset < elements.count - 1 ? ",\n" : "\n"
+                output += (offset > 0 ? comma : "") + start(level + 1)
+                element.write(to: &output, level: level + 1, layout: layout)
             }
-            output += closingPadding + "]"
+            output += start(level) + "]"
         case .string(let string):
             output += Self.quoted(string)
         case .number(let text):
@@ -279,5 +308,89 @@ indirect enum OrderedJSON: Equatable, Sendable {
             }
         }
         return result + "\""
+    }
+}
+
+extension OrderedJSON.Layout {
+    /// The layout of the JSON text in `data`. What the text doesn't show,
+    /// such as the indentation of `{}`, stays Claude Code's.
+    init(of data: Data) {
+        self.init()
+        let bytes = Array(data)
+        let isBlank = { (byte: UInt8) in byte == UInt8(ascii: " ") || byte == UInt8(ascii: "\t") }
+        let isLineBreak = { (byte: UInt8) in byte == UInt8(ascii: "\n") || byte == UInt8(ascii: "\r") }
+        guard let first = bytes.firstIndex(where: { !isBlank($0) && !isLineBreak($0) }),
+              let last = bytes.lastIndex(where: { !isBlank($0) && !isLineBreak($0) })
+        else { return }
+
+        endsWithNewline = bytes.last == UInt8(ascii: "\n")
+        if let lineFeed = bytes.firstIndex(of: UInt8(ascii: "\n")), lineFeed > 0, bytes[lineFeed - 1] == UInt8(ascii: "\r") {
+            newline = "\r\n"
+        }
+
+        /// The spaces and tabs after `index`; nil when a line break follows them.
+        func blanks(after index: Int) -> String? {
+            var end = index + 1
+            while end <= last, isBlank(bytes[end]) { end += 1 }
+            guard end <= last, !isLineBreak(bytes[end]) else { return nil }
+            return String(decoding: bytes[(index + 1)..<end], as: UTF8.self)
+        }
+        /// The spaces and tabs before `index`; nil when a line break comes before them.
+        func blanks(before index: Int) -> String? {
+            var start = index
+            while start > first, isBlank(bytes[start - 1]) { start -= 1 }
+            guard start > first, !isLineBreak(bytes[start - 1]) else { return nil }
+            return String(decoding: bytes[start..<index], as: UTF8.self)
+        }
+
+        var firstIndent: String?
+        var firstComma: String?
+        var hasColon = false, hasComma = false, hasMembers = false, spansLines = false
+        var index = first
+        while index <= last {
+            let byte = bytes[index]
+            switch byte {
+            case UInt8(ascii: "\""):
+                // Skips the string: a colon, comma or bracket in it is text.
+                index += 1
+                while index <= last, bytes[index] != UInt8(ascii: "\"") {
+                    index += bytes[index] == UInt8(ascii: "\\") ? 2 : 1
+                }
+            case UInt8(ascii: "{"), UInt8(ascii: "["):
+                let next = bytes[(index + 1)..<(last + 1)].first { !isBlank($0) && !isLineBreak($0) }
+                if let next, next != UInt8(ascii: "}"), next != UInt8(ascii: "]") {
+                    hasMembers = true
+                }
+            case UInt8(ascii: ":") where !hasColon:
+                hasColon = true
+                if let before = blanks(before: index), let after = blanks(after: index) {
+                    colon = before + ":" + after
+                }
+            case UInt8(ascii: ",") where !hasComma:
+                hasComma = true
+                firstComma = blanks(after: index).map { "," + $0 }
+            case UInt8(ascii: "\n"), UInt8(ascii: "\r"):
+                spansLines = true
+                // The first indented line holds the first member, one level deep.
+                if firstIndent == nil, byte == UInt8(ascii: "\n") {
+                    var end = index + 1
+                    while end <= last, isBlank(bytes[end]) { end += 1 }
+                    if end > index + 1, end <= last, !isLineBreak(bytes[end]) {
+                        firstIndent = String(decoding: bytes[(index + 1)..<end], as: UTF8.self)
+                    }
+                }
+            default:
+                break
+            }
+            index += 1
+        }
+
+        if !spansLines, hasMembers {
+            indent = nil
+            // With a single member there is no comma to go by.
+            comma = firstComma ?? (colon.hasSuffix(" ") ? ", " : ",")
+        } else if let firstIndent {
+            indent = firstIndent
+        }
     }
 }
