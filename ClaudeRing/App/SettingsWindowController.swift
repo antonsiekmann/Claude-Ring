@@ -20,6 +20,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         notifier: UsageNotifier,
         sessions: ClaudeSessionStore,
         hookInstaller: HookInstaller,
+        statusLine: StatusLineInstaller,
         uninstaller: AppUninstaller,
         updater: AppUpdater,
         openWelcome: @escaping () -> Void = {},
@@ -56,7 +57,8 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
                                 openNotifications: { [weak tabController] in tabController?.select(.notifications) },
                                 notifier: notifier),
                title: String(localized: "Kosten"), symbol: "dollarsign.circle")
-        addTab(ClaudeCodeSettingsView(settings: settings, monitor: monitor, installer: hookInstaller, sessions: sessions),
+        addTab(ClaudeCodeSettingsView(settings: settings, monitor: monitor, installer: hookInstaller, sessions: sessions,
+                                      statusLine: statusLine),
                title: String(localized: "Claude Code"), symbol: "terminal")
 
         let window = NSWindow(contentViewController: tabController)

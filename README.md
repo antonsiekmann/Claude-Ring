@@ -171,7 +171,7 @@ Willkommensfenster benutzt hat, bekommt es nach dem Update nicht zu sehen.
 | Menüleiste | Stil (Ring und Zahl, zwei Balken, nur Zahlen), Limit, Wert (übrig, genutzt, Kosten heute, Kosten der Sitzung, Reset in, Reset der Woche in, Arbeitszeit heute), Farben, Statuspunkt, Live-Vorschau |
 | Popover | Abschnitte ein- und ausblenden |
 | Mitteilungen | Warn- und kritische Schwelle (färben auch Ring und Balken), Wochenlimit, Meldung nach Sitzungs-Reset, Vorwarnung vor dem Sitzungs- und dem Wochenlimit, wartendes Claude Code, fertiges Claude Code (ab 30 Sek. bis 5 Min. Arbeit), Kontext fast voll, Claude-Status (Hinweis im Popover, Mitteilung bei neuer Störung), neue Version, Ruhezeiten |
-| Claude Code | Statusanzeige einrichten oder entfernen, weitere Protokollordner (etwa ein zweites Profil mit `CLAUDE_CONFIG_DIR`), Token-Status (Einrichten geht auch direkt im Tab Menüleiste und im Popover) |
+| Claude Code | Statusanzeige einrichten oder entfernen, Limits in der Statuszeile von Claude Code, weitere Protokollordner (etwa ein zweites Profil mit `CLAUDE_CONFIG_DIR`), Token-Status (Einrichten geht auch direkt im Tab Menüleiste und im Popover) |
 | Kosten | Tages- und Wochenbudget, Projektbudgets pro Monat, teure Sitzungen, Tagesrückblick (mit Uhrzeit), Wochen- und Monatsrückblick; wirken nur mit eingeschalteten Mitteilungen |
 | Statistik (eigenes Fenster) | Monatspreis deines Abos für den Vergleich mit den API-Preisen, ausgeblendete Karten (Menü „Karten“), Zeitraum (7 oder 30 Tage) |
 
@@ -555,6 +555,42 @@ gelb, wenn Claude Code die Berechtigung nach 6 Sekunden als unbeantwortet meldet
 einer späteren Genehmigung gelb, bis das Werkzeug fertig ist. Nach einem Abbruch mit Esc wird er erst
 nach etwa einer Minute wieder grün.
 
+## Statuszeile von Claude Code
+
+**Einstellungen ▸ Claude Code ▸ Limits in der Statuszeile zeigen** setzt Claude Rings Zeile unter die
+Eingabe von Claude Code, etwa `Sitzung 58 % (Reset in 1:23) · Woche 39 % · heute 12,40 $`. Sie zeigt
+Sitzung und Woche übrig oder genutzt wie in der Menüleiste, den Reset der Sitzung, solange die Zeile
+höchstens 60 Zeichen lang bleibt, und die Kosten von heute, wenn die App den Token-Verbrauch ohnehin
+liest. Sind die Nutzungsdaten veraltet, steht wie in der Menüleiste ein „!“ dahinter.
+
+Eingeschaltet legt die App `~/Library/Application Support/ClaudeRing/claude-ring-statusline.sh` an und
+schreibt die Zeile atomar nach `…/ClaudeRing/statusline.txt`: sobald sich Nutzung, Kosten oder die
+Einstellung „Übrig/Genutzt“ ändern, jede Minute, solange der Reset darin steht, sonst alle fünf
+Minuten, und gar nicht, solange der Schalter aus ist. Steht in `~/.claude/settings.json` noch keine
+Statuszeile, trägt die App das Skript dort als `statusLine` ein. Das geschieht mit `refreshInterval`
+60, damit der Reset auch im Leerlauf weiterzählt, und mit derselben einen Sicherung und denselben
+Regeln wie bei den Hooks: Reihenfolge und Format der Datei bleiben (Einrückung, Zeilenenden, auch eine
+einzeilige Datei), ungültiges JSON fasst die App nicht an. Das Skript braucht nur `/bin/sh`, `stat` und
+`date` und liest nichts außer dieser Datei, auch nicht die Sitzungsdaten, die Claude Code übergibt. Es
+gibt ihre erste Zeile aus, solange sie in den letzten zehn Minuten geschrieben wurde, und endet immer
+erfolgreich. Läuft Claude Ring nicht, bleibt die Zeile leer.
+
+**Eigene Statuszeile:** Steht in `~/.claude/settings.json` schon eine Statuszeile, ändert Claude Ring
+sie nicht, auch dann nicht, wenn ihr Befehl das Skript der App schon aufruft, und zeigt „Eigene
+Statuszeile vorhanden“. „Befehl kopieren“ kopiert zwei Zeilen für ein sh-, bash- oder zsh-Skript. Am
+Ende des eigenen Skripts eingefügt, steht Claude Rings Zeile unter dessen Ausgabe:
+
+```sh
+claude_ring="$HOME/Library/Application Support/ClaudeRing/claude-ring-statusline.sh"
+if [ -x "$claude_ring" ]; then printf '\n'; "$claude_ring"; fi
+```
+
+Der Zeilenumbruch davor trennt Claude Rings Zeile auch von einer letzten Zeile ohne Zeilenende, etwa
+nach `printf '%s'`; die Leerzeile, die er nach `echo` ergibt, lässt Claude Code weg. Ist die App
+entfernt, geben die beiden Zeilen nichts aus.
+
+Ausschalten nimmt nur den eigenen Eintrag heraus, dazu Skript und Zeile; „Vollständig entfernen“ ebenso.
+
 ## Updates
 
 Kurz nach dem Start und dann einmal am Tag fragt die App bei GitHub nach dem neuesten Release
@@ -606,16 +642,17 @@ Einstellungen, Hooks, die Anmeldung und die Protokolle von Claude Code bleiben u
 **Einstellungen ▸ Allgemein ▸ Claude Ring vollständig entfernen** nimmt nach einer Rückfrage alles
 wieder heraus, was die App angelegt hat, und beendet sie:
 
-- die Hook-Einträge in `~/.claude/settings.json` (alles andere darin bleibt unverändert)
-- `~/Library/Application Support/ClaudeRing` (Hook-Skript, Sitzungsdaten, Sicherung)
+- die Hook-Einträge und die Statuszeile der App in `~/.claude/settings.json` (alles andere darin bleibt
+  unverändert)
+- `~/Library/Application Support/ClaudeRing` (Hook- und Statuszeilen-Skript, Sitzungsdaten, Sicherung)
 - die Einstellungen samt Nutzungsverlauf (`~/Library/Preferences/eu.siekmann.ClaudeRing.plist`)
 - das Anmeldeobjekt, zugestellte Mitteilungen
 - Caches, HTTP-Speicher und gespeicherte Fensterzustände
 - Reste eines abgebrochenen Updates (ein noch eingehängtes Disk-Image wird vorher ausgeworfen)
 - die App selbst, wenn sie in „Programme“ liegt (in den Papierkorb)
 
-Lassen sich die Hooks nicht entfernen, etwa weil `settings.json` gerade kein gültiges JSON ist, löscht
-die App gar nichts und meldet den Grund. Claude Code und seine Anmeldung im Schlüsselbund bleiben in
+Lassen sich Hooks und Statuszeile nicht entfernen, etwa weil `settings.json` gerade kein gültiges JSON
+ist, löscht die App gar nichts und meldet den Grund. Claude Code und seine Anmeldung im Schlüsselbund bleiben in
 jedem Fall unberührt.
 
 Nicht entfernbar, weil macOS selbst sie verwaltet: der Eintrag unter Systemeinstellungen ▸ Mitteilungen,
@@ -718,7 +755,7 @@ ClaudeRing/
 ├── App/            Einstieg (AppKit), Status-Item, Popover, Einstellungs-, Willkommens-, Statistik- und Was-ist-neu-Fenster, Hauptmenü, Login-Item, globales Tastenkürzel
 ├── Model/          API-Modelle, Snapshot, Einstellungen
 ├── Usage/          Token (CredentialProvider), API-Client, Abrufplanung, Ruhezustand/Sperre, Verlauf und Vorhersage
-├── ClaudeCode/     Hook-Skript, settings.json-Editor, Installer, Sitzungen und ihre Zustände, Token-Verbrauch und seine Auswertung
+├── ClaudeCode/     Hook- und Statuszeilen-Skript, settings.json-Editor, Installer, Sitzungen und ihre Zustände, Token-Verbrauch und seine Auswertung
 ├── Intents/        Aktionen für Kurzbefehle, Spotlight und Siri
 ├── Notifications/  Schwellen-Logik und Mitteilungen
 ├── Status/         Statusseite von Anthropic (Abfrage und Stand für das Popover)

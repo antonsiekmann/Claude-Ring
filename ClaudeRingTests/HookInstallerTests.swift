@@ -99,6 +99,51 @@ struct OrderedJSONTests {
             try OrderedJSON(parsing: Data(text.utf8))
         }
     }
+
+    /// Files in the layouts that people, editors and tools write, each with
+    /// what it shows of its layout; each comes back byte for byte.
+    @Test(arguments: [
+        LayoutExample(name: "Claude Code", text: "{\n  \"a\": 1,\n  \"b\": []\n}\n", layout: .claudeCode),
+        LayoutExample(name: "vier Leerzeichen ohne Zeilenende", text: "{\n    \"a\": [\n        1\n    ]\n}", layout: .init(indent: "    ", endsWithNewline: false)),
+        LayoutExample(name: "Tabulatoren und CRLF", text: "{\r\n\t\"a\": {\r\n\t\t\"b\": true\r\n\t}\r\n}\r\n", layout: .init(indent: "\t", newline: "\r\n")),
+        LayoutExample(name: "Doppelpunkt wie bei Xcode", text: "{\n  \"a\" : 1\n}\n", layout: .init(colon: " : ")),
+        LayoutExample(name: "eine Zeile wie JSON.stringify", text: #"{"a":1,"b":[true,null],"c":{}}"#, layout: .init(indent: nil, colon: ":", comma: ",", endsWithNewline: false)),
+        LayoutExample(name: "eine Zeile wie Python", text: #"{"a": 1, "b": [true, null]}"# + "\n", layout: .init(indent: nil, comma: ", ")),
+        LayoutExample(name: "eine Zeile mit einem Eintrag", text: #"{"a": 1}"#, layout: .init(indent: nil, comma: ", ", endsWithNewline: false)),
+        LayoutExample(name: "Doppelpunkt und Komma in Texten", text: #"{"q\": v, w":"x, y","z":1}"#, layout: .init(indent: nil, colon: ":", comma: ",", endsWithNewline: false)),
+        LayoutExample(name: "leer ohne Zeilenende", text: "{}", layout: .init(endsWithNewline: false)),
+    ])
+    func `Writes a file in its own layout`(example: LayoutExample) throws {
+        let layout = OrderedJSON.Layout(of: Data(example.text.utf8))
+        let json = try OrderedJSON(parsing: Data(example.text.utf8))
+
+        #expect(layout == example.layout)
+        #expect(json.serialized(layout) + (layout.endsWithNewline ? layout.newline : "") == example.text)
+    }
+
+    /// Nothing to go by in these, so they get Claude Code's indentation.
+    @Test(arguments: ["{}\n", "{\n}\n", "[]\n", "{\n\"a\": 1\n}\n"])
+    func `Takes Claude Code's layout where a file shows none`(text: String) {
+        #expect(OrderedJSON.Layout(of: Data(text.utf8)) == .claudeCode)
+    }
+
+    @Test func `Writes with tabs and CRLF, or on a single line`() throws {
+        let json = try OrderedJSON(parsing: Data(#"{"a": 1, "b": [true, {}], "c": {"d": []}}"#.utf8))
+
+        #expect(json.serialized(.init(indent: "\t", newline: "\r\n")) == "{\r\n\t\"a\": 1,\r\n\t\"b\": [\r\n\t\ttrue,\r\n\t\t{}\r\n\t],\r\n\t\"c\": {\r\n\t\t\"d\": []\r\n\t}\r\n}")
+        #expect(json.serialized(.init(indent: nil, colon: ":", comma: ",")) == #"{"a":1,"b":[true,{}],"c":{"d":[]}}"#)
+        // The space after a comma is for a single line; indented lines end with the comma.
+        #expect(json.serialized(.init(comma: ", ")) == json.serialized())
+    }
+}
+
+/// A file's text and the layout it shows.
+struct LayoutExample: Sendable, CustomTestStringConvertible {
+    var name: String
+    var text: String
+    var layout: OrderedJSON.Layout
+
+    var testDescription: String { name }
 }
 
 struct HookSettingsMergerTests {
@@ -223,6 +268,23 @@ struct HookInstallerTests {
         #expect(installer.status == .notInstalled)
         #expect(try String(contentsOf: paths.claudeSettings, encoding: .utf8) == original)
         #expect(!fileManager.fileExists(atPath: paths.script.path))
+    }
+
+    /// Settings with tabs and Windows line breaks, as a dotfiles tool may
+    /// write them: the hooks go in and out in that layout.
+    @Test func `Keeps the indentation and the line breaks of the settings`() throws {
+        let original = realisticSettings.replacingOccurrences(of: "\\u00e4", with: "ä").relaidOut(indent: "\t", newline: "\r\n")
+        try writeSettings(original)
+        let installer = HookInstaller(paths: paths)
+
+        installer.install()
+        let installed = try String(contentsOf: paths.claudeSettings, encoding: .utf8)
+        installer.uninstall()
+
+        #expect(installer.lastError == nil)
+        let expected = HookSettingsMerger.installing(into: try OrderedJSON(parsing: Data(original.utf8))).serialized()
+        #expect(installed == expected.relaidOut(indent: "\t", newline: "\r\n") + "\r\n")
+        #expect(try String(contentsOf: paths.claudeSettings, encoding: .utf8) == original)
     }
 
     @Test func `Leaves invalid settings untouched`() throws {

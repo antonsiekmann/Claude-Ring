@@ -505,6 +505,43 @@ again after every update. Without permission, only the app comes forward. Notifi
 resets and forecasts open nothing, and the focus stays with the app that was in front; an incident
 notification opens the status page in the browser.
 
+## Claude Code status line
+
+**Settings ▸ Claude Code ▸ Show limits in the status line** puts Claude Ring's line below Claude
+Code's prompt, such as `Session 58% (resets in 1:23) · Week 39% · today $12.40`. It shows the session
+and the week, left or used as in the menu bar, the session's reset while the line stays within 60
+characters, and today's cost while the app reads the token usage anyway. When the usage data is out of
+date, a “!” follows, as in the menu bar.
+
+Switched on, the app creates `~/Library/Application Support/ClaudeRing/claude-ring-statusline.sh` and
+writes the line atomically to `…/ClaudeRing/statusline.txt`: whenever the usage, the cost or the
+left/used setting changes, every minute while it shows the reset, every five minutes otherwise, and
+not at all while the switch is off. If `~/.claude/settings.json` has no status line yet, the app adds
+the script there as `statusLine`. It sets a `refreshInterval` of 60, so the reset keeps counting while
+Claude Code is idle, and keeps the same single backup and the same rules as the hooks: the file's
+order and format stay (indentation, line endings, even a single-line file), and invalid JSON is never
+touched. The script needs only `/bin/sh`, `stat` and `date` and reads nothing but that file, not even
+the session data Claude Code passes in. It prints the file's first line while it was written within
+the last ten minutes, and always exits successfully. When Claude Ring isn't running, the line stays
+empty.
+
+**A status line of your own:** If `~/.claude/settings.json` already has a status line, Claude Ring
+leaves it unchanged, even when its command already calls the app's script, and shows “Custom status
+line present”. **Copy Command** copies two lines for a sh, bash or zsh script. Added at the end of your
+script, they put Claude Ring's line below its output:
+
+```sh
+claude_ring="$HOME/Library/Application Support/ClaudeRing/claude-ring-statusline.sh"
+if [ -x "$claude_ring" ]; then printf '\n'; "$claude_ring"; fi
+```
+
+The line break in front keeps Claude Ring's line apart even from a last line without a line break,
+such as after `printf '%s'`; Claude Code drops the empty line it leaves after `echo`. Once the app is
+removed, the two lines print nothing.
+
+Switching it off takes out only the app's own entry, plus the script and the line; so does removing the
+app completely.
+
 ## Updates
 
 Shortly after launch and then once a day, the app asks GitHub for the latest release (no account, no
@@ -527,7 +564,7 @@ the sign-in and Claude Code's transcripts stay as they are.
 ## Remove completely
 
 **Settings ▸ General ▸ Remove Claude Ring completely** removes everything the app created: the hook
-entries in `~/.claude/settings.json` (nothing else in it changes), `~/Library/Application
+entries and the app's status line in `~/.claude/settings.json` (nothing else in it changes), `~/Library/Application
 Support/ClaudeRing`, the preferences with the usage history, the login item and delivered
 notifications, caches and leftovers
 of interrupted updates, and the app itself if it is in Applications (to the Trash). Claude Code and its

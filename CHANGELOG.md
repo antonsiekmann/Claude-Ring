@@ -7,6 +7,25 @@ einem Update in einem Fenster; sie versteht `###`-Gruppen, `-`-Punkte und Markdo
 Die Überschrift enthält nur die Version (`## 1.2.5`), ohne Datum oder Zusatz; sonst bricht der
 Release-Job ab.
 
+## 1.3.2
+
+### Neu
+
+- Claude Codes Statuszeile kann Claude Rings Limits zeigen: „Limits in der Statuszeile zeigen“ unter
+  Einstellungen ▸ Claude Code setzt Sitzung und Woche (übrig oder genutzt wie in der Menüleiste), den
+  Reset der Sitzung und, wenn die App die Protokolle liest, die Kosten von heute unter die Eingabe, etwa
+  „Sitzung 58 % (Reset in 1:23) · Woche 39 % · heute 12,40 $“.
+- Ohne eigene Statuszeile trägt die App dafür ein kleines Skript in `~/.claude/settings.json` ein, mit
+  derselben einen Sicherung wie bei den Hooks. Eine eigene Statuszeile bleibt unverändert, und „Befehl
+  kopieren“ liefert zwei Zeilen, die Claude Rings Zeile darunter anhängen. Läuft die App nicht, bleibt
+  die Zeile nach zehn Minuten leer; Ausschalten und „Vollständig entfernen“ nehmen nur den eigenen
+  Eintrag heraus.
+
+### Behoben
+
+- Beim Einrichten und Entfernen der Hooks behält `~/.claude/settings.json` ihr Format: Einrückung mit
+  Leerzeichen oder Tabs, CRLF-Zeilenenden und einzeilige Dateien werden nicht mehr umformatiert.
+
 ## 1.3.1
 
 ### Statistik

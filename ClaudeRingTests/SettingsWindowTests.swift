@@ -24,6 +24,7 @@ struct SettingsWindowTests {
             notifier: notifier,
             sessions: ClaudeSessionStore(directory: folder.url.appending(path: "Sessions")),
             hookInstaller: hookInstaller,
+            statusLine: StatusLineInstaller(settings: settings, paths: .init(home: folder.url)),
             uninstaller: AppUninstaller(
                 footprint: AppFootprint(home: folder.url, bundleIdentifier: "test", executableName: "test"),
                 hookInstaller: hookInstaller, launchAtLogin: launchAtLogin, notifier: notifier
