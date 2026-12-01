@@ -40,10 +40,6 @@ struct ExpensiveAnswers: Equatable, Sendable {
         count > 0 ? cost / Double(count) : nil
     }
 
-    /// Less than a millionth of a dollar between an answer's cost and its
-    /// parts comes from adding them up in another order, not from a surcharge.
-    private static let roundingError = 0.000_001
-
     /// Ranks the answers within `period`. Of two equally expensive answers
     /// the newer comes first: its transcript is the likelier to be still
     /// there, and it tells more about how Claude Code is used now.
@@ -79,11 +75,9 @@ struct ExpensiveAnswers: Equatable, Sendable {
         self.top = top.enumerated().map { index, record in
             let key = record.projectKey ?? ""
             let costs = TokenCosts(record, pricing: APIPricing.pricing(for: record.model).pricing)
-            let rest = record.cost - costs.total
             return Answer(
                 id: index, record: record, project: TokenStatistics.projectName(key: key, folder: shortestFolder[key]),
-                model: APIPricing.displayName(for: record.model), costs: costs,
-                surcharges: rest > Self.roundingError ? rest : 0
+                model: APIPricing.displayName(for: record.model), costs: costs, surcharges: costs.surcharges(in: record.cost)
             )
         }
     }
@@ -162,7 +156,7 @@ extension ExpensiveAnswers {
 // MARK: - Cost by kind of token
 
 /// What tokens cost by kind, in US dollars at API list prices: the parts of
-/// an answer's cost, for the tooltip of its row.
+/// an answer's cost, for the tooltip of its row and the daily cost by kind.
 struct TokenCosts: Equatable, Sendable {
     var input = 0.0
     var cacheRead = 0.0
@@ -170,7 +164,14 @@ struct TokenCosts: Equatable, Sendable {
     var cacheWrite = 0.0
     var output = 0.0
 
+    /// Less than a millionth of a dollar between an answer's cost and its
+    /// parts comes from adding them up in another order, not from a surcharge.
+    private static let roundingError = 0.000_001
+
     var total: Double { input + cacheRead + cacheWrite + output }
+
+    /// Zero, to add up the parts of several answers.
+    init() {}
 
     /// `counts` at `rates`, which are per million tokens.
     init(_ counts: TokenCounts, at rates: TokenRates) {
@@ -194,10 +195,29 @@ struct TokenCosts: Equatable, Sendable {
         self += TokenCosts(long, at: longPrompt.rates)
     }
 
+    /// The rest of an answer's whole `cost` beyond these parts: the
+    /// surcharges for fast mode and US-only inference, and web searches,
+    /// which the record keeps only in its cost. Zero where the parts come to
+    /// as much or more.
+    func surcharges(in cost: Double) -> Double {
+        let rest = cost - total
+        return rest > Self.roundingError ? rest : 0
+    }
+
     static func += (lhs: inout TokenCosts, rhs: TokenCosts) {
         lhs.input += rhs.input
         lhs.cacheRead += rhs.cacheRead
         lhs.cacheWrite += rhs.cacheWrite
         lhs.output += rhs.output
+    }
+
+    /// Each part times `factor`.
+    static func * (lhs: TokenCosts, factor: Double) -> TokenCosts {
+        var costs = lhs
+        costs.input *= factor
+        costs.cacheRead *= factor
+        costs.cacheWrite *= factor
+        costs.output *= factor
+        return costs
     }
 }

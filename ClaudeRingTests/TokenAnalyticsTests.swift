@@ -205,6 +205,190 @@ struct DailyCostChartTests {
     }
 }
 
+/// The daily bars by kind of token: each answer's tokens at its model's list
+/// prices, and what it cost beyond them as surcharges.
+struct DailyCostByKindTests {
+    /// An answer priced like those in the transcripts.
+    private func priced(
+        _ usage: APIUsage, _ date: Date, model: String = "claude-opus-5-5", project: String = "-Users-me-shop"
+    ) -> TokenUsageRecord {
+        let (pricing, isEstimate) = APIPricing.pricing(for: model)
+        return TokenUsageRecord(
+            date: date, model: model, counts: usage.counts, cost: usage.cost(with: pricing), isEstimate: isEstimate,
+            projectKey: project, longRoundCounts: usage.longRoundCounts(above: APIPricing.longPromptThreshold)
+        )
+    }
+
+    /// 1,000 input and 8,000 output tokens, 20,000 tokens written to the
+    /// cache for 5 minutes and 10,000 for an hour, 600,000 read from it.
+    private var opusUsage: APIUsage {
+        var usage = APIUsage()
+        usage.inputTokens = 1_000
+        usage.outputTokens = 8_000
+        usage.cacheCreationInputTokens = 30_000
+        usage.ephemeral1hInputTokens = 10_000
+        usage.cacheReadInputTokens = 600_000
+        return usage
+    }
+
+    /// Each day's bars by kind come to what its models cost.
+    private func expectPartsAddUp(_ chart: DailyCostChart, _ stats: TokenStatistics) {
+        for day in stats.days {
+            let parts: Double = chart.bars.filter { $0.day == day }.reduce(0) { $0 + $1.cost }
+            let cost: Double = stats.daily.filter { $0.day == day }.reduce(0) { $0 + $1.cost }
+            #expect(abs(parts - cost) < 1e-12, "\(day): \(parts) instead of \(cost)")
+        }
+    }
+
+    private func expectCosts(_ bars: [DailyCostChart.Bar], _ expected: [Double]) {
+        let costs: [Double] = bars.map(\.cost)
+        #expect(costs.count == expected.count && zip(costs, expected).allSatisfy { abs($0 - $1) < 1e-12 }, "\(costs)")
+    }
+
+    @Test func `Splits each day's cost into input, cache writes, cache reads and output at list prices`() {
+        var sonnet = APIUsage()
+        sonnet.inputTokens = 2_000
+        sonnet.outputTokens = 4_000
+        sonnet.cacheReadInputTokens = 300_000
+        let records: [TokenUsageRecord] = [
+            priced(opusUsage, Berlin.date(day: 29, hour: 10)),
+            priced(opusUsage, Berlin.date(day: 30, hour: 9)),
+            priced(sonnet, Berlin.date(day: 30, hour: 11), model: "claude-sonnet-5-5"),
+        ]
+        let stats = statistics(records)
+
+        let chart = DailyCostChart.byKind(records: records, statistics: stats)
+
+        #expect(chart.series.map(\.name) == ["Eingabe", "Cache schreiben", "Cache lesen", "Ausgabe"])
+        #expect(chart.series.allSatisfy { !$0.isRemainder })
+        // Opus 5.5 in dollars per million: input 4, 5-minute writes 5,
+        // 1-hour writes 8, cache reads 0.20, output 20.
+        let yesterday: [DailyCostChart.Bar] = chart.bars.filter { $0.day == Berlin.date(day: 29, hour: 0) }
+        #expect(yesterday.map(\.series) == [0, 1, 2, 3])
+        #expect(yesterday.map(\.tokens) == [1_000, 30_000, 600_000, 8_000])
+        expectCosts(yesterday, [0.004, 0.18, 0.12, 0.16])
+        // Sonnet 5.5 adds input at 2, cache reads at 0.10 and output at 10.
+        let today: [DailyCostChart.Bar] = chart.bars.filter { $0.day == Berlin.date(day: 30, hour: 0) }
+        #expect(today.map(\.tokens) == [3_000, 30_000, 900_000, 12_000])
+        expectCosts(today, [0.008, 0.18, 0.15, 0.2])
+        expectPartsAddUp(chart, stats)
+    }
+
+    @Test func `Puts what fast mode, US-only inference and web searches added on top, in gray`() throws {
+        var fast = opusUsage
+        fast.speed = "fast"
+        var american = opusUsage
+        american.inferenceGeo = "us"
+        var searching = opusUsage
+        searching.webSearchRequests = 2
+        let records: [TokenUsageRecord] = [
+            priced(opusUsage, Berlin.date(day: 28)),
+            priced(fast, Berlin.date(day: 30, hour: 9)),
+            priced(american, Berlin.date(day: 30, hour: 10)),
+            priced(searching, Berlin.date(day: 30, hour: 11)),
+        ]
+        let stats = statistics(records)
+
+        let chart = DailyCostChart.byKind(records: records, statistics: stats)
+
+        #expect(chart.series.map(\.name) == ["Eingabe", "Cache schreiben", "Cache lesen", "Ausgabe", "Aufpreise"])
+        // The surcharges in the gray of the remainder, the kinds of token in the palette's order.
+        #expect(chart.series.map(\.isRemainder) == [false, false, false, false, true])
+        // Fast mode costs twice as much with Opus 5.5, US-only inference 1.1
+        // times and a web search 1 cent: 0.464 + 0.0464 + 0.02 dollars on
+        // top of three times 0.464 at list prices.
+        let today: [DailyCostChart.Bar] = chart.bars.filter { $0.day == Berlin.date(day: 30, hour: 0) }
+        expectCosts(today, [0.012, 0.54, 0.36, 0.48, 0.5304])
+        let surcharges = try #require(today.last)
+        #expect(surcharges.series == 4)
+        #expect(surcharges.tokens == nil)
+        // A day without surcharges has no bar for them.
+        #expect(chart.bars.filter { $0.day == Berlin.date(day: 28, hour: 0) }.map(\.series) == [0, 1, 2, 3])
+        expectPartsAddUp(chart, stats)
+    }
+
+    @Test func `Prices the long rounds of Haiku at its long-prompt rates`() {
+        // Two sampling rounds, of 51,000 and of 121,000 prompt tokens: only
+        // the second is above the threshold of 100,000.
+        var usage = APIUsage()
+        usage.inputTokens = 2_000
+        usage.outputTokens = 2_000
+        usage.cacheReadInputTokens = 170_000
+        usage.iterations = [
+            .init(type: "message", input: 1_000, output: 500, cacheRead: 50_000, cacheCreation: 0),
+            .init(type: "message", input: 1_000, output: 1_500, cacheRead: 120_000, cacheCreation: 0),
+        ]
+        let records: [TokenUsageRecord] = [priced(usage, Berlin.date(day: 30), model: "claude-haiku-5-5")]
+        let stats = statistics(records)
+
+        let chart = DailyCostChart.byKind(records: records, statistics: stats)
+
+        // Haiku 5.5 in dollars per million, below and above the threshold:
+        // input 0.10 and 0.50, cache reads 0.01 and 0.05, output 0.50 and
+        // 2.50. Nothing was written to the cache.
+        #expect(chart.series.count == 4)
+        #expect(chart.bars.map(\.series) == [0, 2, 3])
+        #expect(chart.bars.map(\.tokens) == [2_000, 170_000, 2_000])
+        expectCosts(chart.bars, [0.0006, 0.0065, 0.004])
+        expectPartsAddUp(chart, stats)
+    }
+
+    @Test func `Splits an estimated price at the list prices of the model's family`() {
+        let records: [TokenUsageRecord] = [priced(opusUsage, Berlin.date(day: 30), model: "claude-sonnet-9")]
+        let stats = statistics(records)
+
+        let chart = DailyCostChart.byKind(records: records, statistics: stats)
+
+        // Priced like Sonnet 5.5: input 2, 5-minute writes 2.50, 1-hour
+        // writes 4, cache reads 0.10, output 10 dollars per million.
+        #expect(records.allSatisfy { $0.isEstimate })
+        #expect(chart.series.count == 4)
+        expectCosts(chart.bars, [0.002, 0.09, 0.06, 0.08])
+        expectPartsAddUp(chart, stats)
+    }
+
+    @Test func `Shrinks parts priced above an answer's cost to it`() {
+        // 4 dollars of input and 2 of output at Opus 5.5's list prices, but
+        // the answer was priced at 3.
+        let records: [TokenUsageRecord] = [
+            record(Berlin.date(day: 30), cost: 3, counts: TokenCounts(input: 1_000_000, output: 100_000)),
+        ]
+        let stats = statistics(records)
+
+        let chart = DailyCostChart.byKind(records: records, statistics: stats)
+
+        #expect(chart.series.count == 4)
+        #expect(chart.bars.map(\.series) == [0, 3])
+        #expect(chart.bars.map(\.tokens) == [1_000_000, 100_000])
+        expectCosts(chart.bars, [2, 1])
+        expectPartsAddUp(chart, stats)
+    }
+
+    @Test func `Covers only the answers of the period and of the chosen project`() {
+        let records: [TokenUsageRecord] = [
+            priced(opusUsage, Berlin.date(day: 30)),
+            priced(opusUsage, Berlin.date(day: 30), project: "-Users-me-ring"),
+            // Before the first day and at midnight after today.
+            priced(opusUsage, Berlin.date(month: 10, day: 31, hour: 23)),
+            priced(opusUsage, Berlin.date(month: 12, day: 1, hour: 0)),
+        ]
+        let shop: [TokenUsageRecord] = ProjectFilter.records(records, of: "-Users-me-shop")
+        let stats = statistics(shop)
+
+        let chart = DailyCostChart.byKind(records: shop, statistics: stats)
+
+        #expect(chart.bars.allSatisfy { $0.day == Berlin.date(day: 30, hour: 0) })
+        #expect(chart.bars.map(\.tokens) == [1_000, 30_000, 600_000, 8_000])
+        #expect(abs(chart.bars.reduce(0) { $0 + $1.cost } - stats.cost) < 1e-12)
+    }
+
+    @Test func `Offers the split by project only while several projects have answers`() {
+        #expect(DailyCostSection.groupings(projectCount: 3) == [.model, .project, .kind])
+        #expect(DailyCostSection.groupings(projectCount: 1) == [.model, .kind])
+        #expect(DailyCostSection.groupings(projectCount: 0) == [.model, .kind])
+    }
+}
+
 // MARK: - Subscription
 
 struct SubscriptionValueTests {

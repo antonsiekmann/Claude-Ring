@@ -107,7 +107,8 @@ struct StatisticsContent: View {
                 .frame(maxWidth: .infinity, minHeight: 280)
             } else {
                 let chart = DailyCostChart(statistics: statistics)
-                DailyCostSection(statistics: statistics, chart: chart, initialSelection: selectedDay, grouping: grouping)
+                DailyCostSection(statistics: statistics, records: records, chart: chart, initialSelection: selectedDay,
+                                 grouping: grouping)
 
                 if !workingTime.isEmpty {
                     WorkingTimeSection(workingTime: workingTime, initialSelection: selectedDay)

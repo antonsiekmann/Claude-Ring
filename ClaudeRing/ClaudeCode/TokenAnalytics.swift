@@ -207,7 +207,7 @@ struct TokenStatistics: Equatable, Sendable {
     }
 
     /// The index of the day `date` falls on, by binary search; nil outside the period.
-    private static func dayIndex(of date: Date, in days: [Date], end: Date) -> Int? {
+    fileprivate static func dayIndex(of date: Date, in days: [Date], end: Date) -> Int? {
         guard let first = days.first, date >= first, date < end else { return nil }
         var low = 0
         var high = days.count - 1
@@ -385,7 +385,8 @@ struct CacheSavings: Equatable, Sendable {
 struct DailyCostChart: Equatable, Sendable {
     struct Series: Equatable, Sendable {
         var name: String
-        /// The series of all models after the named ones.
+        /// The series of all models after the named ones, or by kind the
+        /// surcharges: gray in the chart.
         var isRemainder = false
     }
 
@@ -395,11 +396,32 @@ struct DailyCostChart: Equatable, Sendable {
         /// Index into `series`; lower ones stack below higher ones.
         var series: Int
         var cost: Double
+        /// By kind, the day's tokens of that kind; nil for the surcharges,
+        /// which have none of their own, and by model or project.
+        var tokens: Int?
 
         var id: String { "\(day.timeIntervalSinceReferenceDate) \(series)" }
     }
 
-    /// The named models in order of their cost, then the remainder, if any.
+    /// What the chart by kind splits a day's cost into, in the order the
+    /// parts stack: the four kinds of token at the models' list prices, then
+    /// what the answers cost beyond them.
+    private enum Kind: CaseIterable {
+        case input, cacheWrite, cacheRead, output, surcharges
+
+        var name: String {
+            switch self {
+            case .input: String(localized: "Eingabe")
+            case .cacheWrite: String(localized: "Cache schreiben")
+            case .cacheRead: String(localized: "Cache lesen")
+            case .output: String(localized: "Ausgabe")
+            case .surcharges: String(localized: "Aufpreise")
+            }
+        }
+    }
+
+    /// The named models in order of their cost, then the remainder, if any;
+    /// by kind, the kinds in their order.
     let series: [Series]
     /// Ordered by day, then by series.
     let bars: [Bar]
@@ -417,6 +439,44 @@ struct DailyCostChart: Equatable, Sendable {
     ) -> DailyCostChart {
         DailyCostChart(shares: statistics.projects, daily: statistics.dailyByProject, named: namedProjects,
                        remainderName: remainderName)
+    }
+
+    /// The same chart by kind of token: what input, cache writes, cache
+    /// reads and output cost each day at the models' list prices, always in
+    /// this order, and on top what the answers cost beyond that, for fast
+    /// mode, US-only inference and web searches; that series only when there
+    /// was any. Each day's parts add up to its cost. One pass over `records`,
+    /// which are those the statistics were made of, such as one project's.
+    static func byKind(records: some Sequence<TokenUsageRecord>, statistics: TokenStatistics) -> DailyCostChart {
+        var sums = [KindSum](repeating: KindSum(), count: statistics.days.count)
+        var pricing: [String: ModelPricing] = [:]
+        for record in records {
+            guard let day = TokenStatistics.dayIndex(of: record.date, in: statistics.days, end: statistics.end) else { continue }
+            // Looking up the prices canonicalizes the id with regular
+            // expressions: once per model, not once per answer.
+            let modelPricing: ModelPricing
+            if let known = pricing[record.model] {
+                modelPricing = known
+            } else {
+                modelPricing = APIPricing.pricing(for: record.model).pricing
+                pricing[record.model] = modelPricing
+            }
+            sums[day].add(record, pricing: modelPricing)
+        }
+
+        let hasSurcharges = sums.contains { $0.surcharges > 0 }
+        let kinds = Kind.allCases.filter { $0 != .surcharges || hasSurcharges }
+        var bars: [Bar] = []
+        for (day, sum) in zip(statistics.days, sums) {
+            for (series, kind) in kinds.enumerated() {
+                let part = sum.part(kind)
+                if part.cost > 0 {
+                    bars.append(Bar(day: day, series: series, cost: part.cost, tokens: part.tokens))
+                }
+            }
+        }
+        let series = kinds.map { Series(name: $0.name, isRemainder: $0 == .surcharges) }
+        return DailyCostChart(series: series, bars: bars, seriesOfModel: [:])
     }
 
     /// Series for the first `named` shares, the most expensive first, and
@@ -450,9 +510,44 @@ struct DailyCostChart: Equatable, Sendable {
         self.seriesOfModel = seriesOfModel
     }
 
+    private init(series: [Series], bars: [Bar], seriesOfModel: [String: Int]) {
+        self.series = series
+        self.bars = bars
+        self.seriesOfModel = seriesOfModel
+    }
+
     /// The series a model's cost is part of; nil for a model of another period.
     func seriesIndex(of model: String) -> Int? {
         seriesOfModel[model]
+    }
+
+    /// What one day's answers cost by kind.
+    private struct KindSum {
+        var costs = TokenCosts()
+        var counts = TokenCounts()
+        var surcharges = 0.0
+
+        mutating func add(_ record: TokenUsageRecord, pricing: ModelPricing) {
+            var parts = TokenCosts(record, pricing: pricing)
+            surcharges += parts.surcharges(in: record.cost)
+            // Parts priced above the answer's cost, as for an answer priced
+            // at other rates, shrink to it: the bars stay as high as by model.
+            if parts.total > record.cost, parts.total > 0 {
+                parts = parts * (max(record.cost, 0) / parts.total)
+            }
+            costs += parts
+            counts += record.counts
+        }
+
+        func part(_ kind: Kind) -> (cost: Double, tokens: Int?) {
+            switch kind {
+            case .input: (costs.input, counts.input)
+            case .cacheWrite: (costs.cacheWrite, counts.cacheWrite)
+            case .cacheRead: (costs.cacheRead, counts.cacheRead)
+            case .output: (costs.output, counts.output)
+            case .surcharges: (surcharges, nil)
+            }
+        }
     }
 }
 
