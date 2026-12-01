@@ -162,7 +162,9 @@ extension AnthropicStatus {
         }
     }
 
-    private static func date(_ text: String?) -> Date? {
+    /// Reads the page's dates, with or without fractional seconds and in any
+    /// time zone; also those of the incident list.
+    static func date(_ text: String?) -> Date? {
         guard let text else { return nil }
         return (try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(text))
             ?? (try? Date.ISO8601FormatStyle().parse(text))
@@ -173,11 +175,14 @@ enum AnthropicStatusError: Error, Equatable {
     case httpStatus(Int)
 }
 
-/// Fetches the public summary of Anthropic's status page. Needs no account
-/// and sends nothing about the person.
+/// Fetches the public summary of Anthropic's status page, and for the
+/// statistics its latest incidents. Needs no account and sends nothing about
+/// the person.
 struct AnthropicStatusClient: Sendable {
     /// status.anthropic.com redirects here.
     static let summaryURL = URL(string: "https://status.claude.com/api/v2/summary.json")!
+    /// The 50 incidents changed last, resolved ones included.
+    static let incidentsURL = summaryURL.deletingLastPathComponent().appending(path: "incidents.json")
     static let shared = AnthropicStatusClient()
     /// For a request someone waits for, such as the Shortcuts action: fails
     /// right away without a connection instead of waiting for one.
@@ -204,12 +209,21 @@ struct AnthropicStatusClient: Sendable {
     }
 
     func fetch() async throws -> AnthropicStatus {
-        var request = URLRequest(url: Self.summaryURL)
+        try AnthropicStatus(summary: await data(from: Self.summaryURL))
+    }
+
+    /// The incidents the page lists, in its order.
+    func fetchIncidents() async throws -> [IncidentHistory.Incident] {
+        try IncidentHistory.incidents(from: await data(from: Self.incidentsURL))
+    }
+
+    private func data(from url: URL) async throws -> Data {
+        var request = URLRequest(url: url)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw AnthropicStatusError.httpStatus(0) }
         guard http.statusCode == 200 else { throw AnthropicStatusError.httpStatus(http.statusCode) }
-        return try AnthropicStatus(summary: data)
+        return data
     }
 }
 

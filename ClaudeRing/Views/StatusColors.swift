@@ -40,6 +40,29 @@ extension ClaudeActivity {
     }
 }
 
+extension AnthropicStatus.Indicator {
+    /// For the popover's status note and the incidents in the statistics.
+    /// Red stays reserved for a nearly used-up limit, and system yellow is
+    /// too pale on light fills, so a minor disturbance takes the amber of a
+    /// waiting session.
+    var color: Color {
+        switch self {
+        case .critical, .major: .orange
+        case .minor: ClaudeActivity.waiting.color
+        case .maintenance, .operational: .secondary
+        }
+    }
+
+    var symbolName: String {
+        switch self {
+        case .critical, .major: "exclamationmark.triangle.fill"
+        case .minor: "exclamationmark.circle.fill"
+        case .maintenance: "wrench.and.screwdriver.fill"
+        case .operational: "info.circle.fill"
+        }
+    }
+}
+
 private extension NSColor {
     /// Claude's coral, while a session works.
     static var statusCoral: NSColor {
