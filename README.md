@@ -87,15 +87,16 @@ Willkommensfenster benutzt hat, bekommt es nach dem Update nicht zu sehen.
   kommt auf Wunsch ein Tagesrückblick, standardmäßig ab 20 Uhr (einstellbar von 16 bis 23 Uhr): Kosten
   zu API-Preisen, Tokens und Arbeitszeit des Tages und, soweit der Verlauf der Limits es kennt, wie viel
   vom Wochenlimit heute genutzt wurde. Schläft der Mac zu dieser Uhrzeit, kommt er nach dem Aufwachen;
-  hat Claude Code bis dahin nichts getan, kommt keiner. Unter Mitteilungen ▸ Kosten, standardmäßig aus.
-- **Projektbudgets:** Unter Mitteilungen ▸ Kosten bekommt auf Wunsch jedes Projekt der letzten 30 Tage
+  hat Claude Code bis dahin nichts getan, kommt keiner. Unter Einstellungen ▸ Kosten, standardmäßig aus.
+- **Projektbudgets:** Unter Einstellungen ▸ Kosten bekommt auf Wunsch jedes Projekt der letzten 30 Tage
   ein eigenes Budget pro Kalendermonat. Kostet es seit dem Monatsersten zu API-Preisen mehr, kommt
   einmal im Monat „Projektbudget überschritten“ mit Projekt, Kosten und Budget; nach einer Erhöhung kann
-  sie im selben Monat wieder kommen. Ein Klick öffnet die Statistik mit dem Projekt, wo der Tooltip
-  seiner Zeile den Stand nennt, etwa „Budget: 212 von 200 $ in diesem Monat“.
+  sie im selben Monat wieder kommen. Ein Klick öffnet die Statistik mit dem Projekt; unter seinem Namen
+  steht der Stand, etwa „Budget: 212 von 200 $ in diesem Monat“, wie im Tooltip seiner Projektzeile.
 - **Teure Sitzungen:** Auf Wunsch kommt eine Mitteilung, sobald eine laufende Claude-Code-Sitzung samt
   Subagenten mehr als einen eingestellten Betrag zu API-Preisen gekostet hat, einmal pro Sitzung; ein
-  Klick holt ihr Terminal nach vorn. Braucht die Statusanzeige unter Claude Code, standardmäßig aus.
+  Klick holt ihr Terminal nach vorn. Unter Einstellungen ▸ Kosten; braucht die Statusanzeige unter
+  Claude Code, standardmäßig aus.
 - **Claude-Status:** Meldet die Statusseite von Anthropic eine Störung, zeigt das Popover einen ruhigen
   Hinweis mit dem neuesten Vorfall und einem Link zur Statusseite; auf Wunsch kommt eine Mitteilung.
   Siehe [Claude-Status](#claude-status).
@@ -116,9 +117,11 @@ Willkommensfenster benutzt hat, bekommt es nach dem Update nicht zu sehen.
   zeigt dasselbe für die Woche („Aufgebraucht voraussichtlich Mi., 14:00“). Auf Wunsch kommt etwa
   30 Minuten vorher eine Mitteilung.
 - **Tagesanteil der Woche:** Die Wochenkarte nennt, wie viel vom Wochenlimit gleichmäßig verteilt auf
-  heute käme („Gleichmäßig verteilt: heute noch etwa 9 %“): was übrig ist, geteilt durch die Zeit bis
-  zum Reset in Tagen, mindestens einen. Hat der Tag laut Verlauf schon mehr verbraucht, als ihm zu
-  Tagesbeginn zustand, steht dort „Heute schon 12 % genutzt, mehr als gleichmäßig verteilt“.
+  heute käme: Zu Tagesbeginn steht dem Tag zu, was übrig war, geteilt durch die Zeit bis zum Reset in
+  Tagen (mindestens einen); abzüglich des heutigen Verbrauchs laut Verlauf heißt das etwa „Gleichmäßig
+  verteilt: heute noch etwa 4 %“. Hat der Tag mehr verbraucht, steht dort „Heute schon 12 % genutzt,
+  mehr als gleichmäßig verteilt“. Kennt der Verlauf den heutigen Verbrauch nicht, nennt die Zeile den
+  Anteil pro Tag ab jetzt („Gleichmäßig verteilt: etwa 9 % pro Tag“).
 - **Tastenkürzel:** Auf Wunsch öffnet und schließt ⌃⌥⌘C (oder ⌃⌥⌘U, ⌃⌥⌘ Leertaste) das Popover aus
   jeder App heraus, ohne Freigabe unter Bedienungshilfen.
 - **Kurzbefehle:** Die Aktionen „Claude-Nutzung abfragen“, „API-Kosten von Claude Code“ (auf Wunsch für
@@ -132,7 +135,8 @@ Willkommensfenster benutzt hat, bekommt es nach dem Update nicht zu sehen.
   Prompt-Cache gespart hat,
   wann Claude Code arbeitet, der Wert im Vergleich zum Abo, die Störungen bei Claude der letzten 30 Tage,
   eine Zusammenfassung zum Kopieren und Teilen, als Text oder Bild, ein Export als CSV und ein Bericht als
-  PDF, für alle Projekte zusammen oder für ein einzelnes.
+  PDF, für alle Projekte zusammen oder für ein einzelnes; ein Menü springt zu einer Karte und blendet
+  Karten aus.
 - **Tempo-Marke:** Ein feiner Strich an Ring und Wochenbalken zeigt, wie viel bei gleichmäßigem
   Verbrauch bis zum Reset noch übrig wäre. Endet der Balken davor, verbrauchst du schneller als
   gleichmäßig. Abschaltbar unter Einstellungen ▸ Popover.
@@ -150,9 +154,10 @@ Willkommensfenster benutzt hat, bekommt es nach dem Update nicht zu sehen.
 | Allgemein | Bei der Anmeldung öffnen, Willkommensfenster, Tastenkürzel zum Öffnen (aus, ⌃⌥⌘C, ⌃⌥⌘U oder ⌃⌥⌘ Leertaste), Abrufintervall (1 bis 10 Min., Standard 5 Min.), Updates, gesammelte Daten löschen, vollständig entfernen |
 | Menüleiste | Stil (Ring und Zahl, zwei Balken, nur Zahlen), Limit, Wert (übrig, genutzt, Kosten heute, Kosten der Sitzung, Reset in, Reset der Woche in, Arbeitszeit heute), Farben, Statuspunkt, Live-Vorschau |
 | Popover | Abschnitte ein- und ausblenden |
-| Mitteilungen | Warn- und kritische Schwelle (färben auch Ring und Balken), Wochenlimit, Meldung nach Sitzungs-Reset, Vorwarnung vor dem Sitzungs- und dem Wochenlimit, wartendes Claude Code, fertiges Claude Code (ab 30 Sek. bis 5 Min. Arbeit), Kontext fast voll, Tages- und Wochenbudget, Projektbudgets pro Monat, Tagesrückblick (mit Uhrzeit), Wochen- und Monatsrückblick, teure Sitzungen, Claude-Status (Hinweis im Popover, Mitteilung bei neuer Störung), neue Version |
+| Mitteilungen | Warn- und kritische Schwelle (färben auch Ring und Balken), Wochenlimit, Meldung nach Sitzungs-Reset, Vorwarnung vor dem Sitzungs- und dem Wochenlimit, wartendes Claude Code, fertiges Claude Code (ab 30 Sek. bis 5 Min. Arbeit), Kontext fast voll, Claude-Status (Hinweis im Popover, Mitteilung bei neuer Störung), neue Version |
 | Claude Code | Statusanzeige einrichten oder entfernen, Token-Status (Einrichten geht auch direkt im Tab Menüleiste und im Popover) |
-| Statistik (eigenes Fenster) | Monatspreis deines Abos für den Vergleich mit den API-Preisen |
+| Kosten | Tages- und Wochenbudget, Projektbudgets pro Monat, teure Sitzungen, Tagesrückblick (mit Uhrzeit), Wochen- und Monatsrückblick; wirken nur mit eingeschalteten Mitteilungen |
+| Statistik (eigenes Fenster) | Monatspreis deines Abos für den Vergleich mit den API-Preisen, ausgeblendete Karten (Menü „Karten“) |
 
 ## Woher kommen die Daten?
 
@@ -189,7 +194,7 @@ Abos“; der von „Heute“ nennt die drei teuersten Projekte und die Arbeitsze
 Woche ihre drei teuersten Projekte und den Vergleich mit der Vorwoche bis zu diesem Zeitpunkt, etwa
 „Vorwoche bis zu diesem Zeitpunkt: 412,00 $ (+23 %)“. Der Tooltip einer Zeile
 nennt Eingabe, Ausgabe, Cache-Schreiben und Cache-Lesen sowie die Kosten pro Modell. Darunter steht
-das Tempo: was die letzte Stunde gekostet hat. Mit einem Tages- oder Wochenbudget (Mitteilungen ▸
+das Tempo: was die letzte Stunde gekostet hat. Mit einem Tages- oder Wochenbudget (Einstellungen ▸
 Kosten) zeigt je ein Balken, wie viel davon heute bzw. in der laufenden Woche verbraucht ist, ab 80 %
 orange und ab 100 % rot.
 
@@ -275,6 +280,9 @@ Protokollen, Preisen und Grenzen wie die Karte „Token-Verbrauch“ und lässt 
   Karten aus den Tagessummen sind so lange ausgeblendet, denn Abo und Tagessummen lassen sich nicht nach
   Projekt aufteilen; der Verlauf der Limits bleibt. Zusammenfassung, beide CSV-Exporte und PDF-Bericht gelten
   dann für das Projekt. Antworten ohne Projektordner zählen nur unter „Alle Projekte“.
+- **Karten:** Das Menü mit dem Listensymbol neben der Projektauswahl führt unter „Springen zu“ die
+  Karten auf, die das Fenster gerade zeigt; eine Wahl scrollt zu der Karte. Unter „Anzeigen“ blendet ein
+  Häkchen jede Karte aus oder ein, auch über einen Neustart hinweg, „Alle Karten zeigen“ holt alle zurück.
 - **Kosten pro Tag:** gestapelte Balken nach Modell, darüber die Summe der 30 Tage, heute und die
   Tokens. Die vier teuersten Modelle haben eine eigene Farbe, die übrigen stehen grau unter „Andere“.
   Der Zeiger auf einem Tag zeigt dessen Modelle mit ihren Beträgen. Der Umschalter „Modell | Projekt | Art“
@@ -283,7 +291,11 @@ Protokollen, Preisen und Grenzen wie die Karte „Token-Verbrauch“ und lässt 
   grau die Aufpreise für Fast-Modus, US-Inferenz und Websuchen. Mit einem gewählten Projekt bietet er
   „Modell | Art“. Darunter
   steht, von wann die eingebauten Listenpreise sind, etwa „Listenpreise vom 30. November 2026“;
-  „Preise ansehen“ öffnet die aktuelle Preisseite von Anthropic.
+  „Preise ansehen“ öffnet die aktuelle Preisseite von Anthropic. „Eingebaute Preise“ zeigt die Preise,
+  mit denen die App rechnet, als Tabelle: jedes Modell mit Eingabe, Ausgabe, Cache schreiben (5 Minuten
+  und 1 Stunde) und Cache lesen in US-Dollar pro Million Tokens, bei Haiku 5.5 eine zweite Zeile für
+  Prompts über 100.000 Tokens, dazu Fast-Modus, US-Inferenz, Websuchen und wie die App unbekannte
+  Modelle schätzt.
 - **Arbeitszeit:** wie lange Claude Code gearbeitet hat, in den 30 Tagen, heute und im Schnitt pro
   Arbeitstag, dazu die Kosten pro Arbeitsstunde zu API-Listenpreisen und ein Balken pro Tag. Gezählt
   werden die Abstände zwischen aufeinanderfolgenden Antworten derselben Sitzung, Subagenten

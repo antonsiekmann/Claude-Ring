@@ -2921,6 +2921,26 @@
         }
       }
     },
+    "Gleichmäßig verteilt: etwa %lld %% pro Tag" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spread evenly: about %lld%% per day"
+          }
+        }
+      }
+    },
+    "Gleichmäßig verteilt: unter 1 % pro Tag" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spread evenly: less than 1% per day"
+          }
+        }
+      }
+    },
     "Heute schon %lld %% genutzt, mehr als gleichmäßig verteilt" : {
       "localizations" : {
         "en" : {

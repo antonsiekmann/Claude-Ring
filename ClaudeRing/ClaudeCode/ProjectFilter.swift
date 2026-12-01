@@ -52,6 +52,16 @@ enum ProjectFilter {
         return options.first { $0.id == id }
     }
 
+    /// What to choose for a request from outside the window, such as a
+    /// budget notification's click: the project asked for, unless a scan
+    /// has shown it has no answers in the period. Before the first scan its
+    /// answers may still be on their way; after one, a project chosen unseen
+    /// would take over the window with its next answer.
+    static func requestedChoice(_ project: String?, in options: [Option], hasScanned: Bool) -> String? {
+        guard let project else { return nil }
+        return hasScanned && !options.contains(where: { $0.id == project }) ? nil : project
+    }
+
     /// The answers of one project, or all of them for nil.
     static func records(_ records: [TokenUsageRecord], of project: String?) -> [TokenUsageRecord] {
         guard let project else { return records }

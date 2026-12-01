@@ -69,16 +69,32 @@ struct DailyAllowance: Equatable, Sendable {
         return usedToday > todaysShare && usedToday >= 0.5
     }
 
-    /// The weekly card's line: "Gleichmäßig verteilt: heute noch etwa 9 %",
-    /// or "Heute schon 12 % genutzt, mehr als gleichmäßig verteilt".
+    /// What today's share leaves after today's use; nil where today's use
+    /// isn't known.
+    var leftToday: Double? {
+        guard let usedToday, let todaysShare else { return nil }
+        return max(0, todaysShare - usedToday)
+    }
+
+    /// The weekly card's line: "Gleichmäßig verteilt: heute noch etwa 9 %"
+    /// from today's share less today's use, "Heute schon 12 % genutzt, mehr
+    /// als gleichmäßig verteilt", or without today's use the rate from now
+    /// on, "Gleichmäßig verteilt: etwa 9 % pro Tag": that rate is no
+    /// "heute noch", a day that used its share would still read it.
     var text: String {
         if isExceeded, let usedToday {
             return String(localized: "Heute schon \(Int(usedToday.rounded())) % genutzt, mehr als gleichmäßig verteilt")
         }
+        if let leftToday {
+            let rounded = Int(leftToday.rounded())
+            return rounded >= 1
+                ? String(localized: "Gleichmäßig verteilt: heute noch etwa \(rounded) %")
+                : String(localized: "Gleichmäßig verteilt: heute noch unter 1 %")
+        }
         let rounded = Int(percent.rounded())
         return rounded >= 1
-            ? String(localized: "Gleichmäßig verteilt: heute noch etwa \(rounded) %")
-            : String(localized: "Gleichmäßig verteilt: heute noch unter 1 %")
+            ? String(localized: "Gleichmäßig verteilt: etwa \(rounded) % pro Tag")
+            : String(localized: "Gleichmäßig verteilt: unter 1 % pro Tag")
     }
 }
 

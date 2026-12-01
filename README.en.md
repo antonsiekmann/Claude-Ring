@@ -80,15 +80,15 @@ Applications. Open it again any time via **right-click ▸ Setup…** or **Setti
   summary arrives, from 8 PM by default (adjustable from 4 PM to 11 PM): the day's cost at API prices,
   its tokens and working time and, as far as the limits' history knows, how much of the weekly limit
   was used today. If the Mac is asleep at that time, it comes after waking; if Claude Code hasn't done
-  anything by then, none arrives. Under Notifications ▸ Cost, off by default.
-- **Project budgets:** under Notifications ▸ Cost, any project of the last 30 days can get a budget of
+  anything by then, none arrives. Under Settings ▸ Cost, off by default.
+- **Project budgets:** under Settings ▸ Cost, any project of the last 30 days can get a budget of
   its own per calendar month. When its cost at API prices since the first of the month passes it,
   “Project budget exceeded” comes once that month; after the budget is raised it can come again the same
-  month. Clicking it opens the statistics with the project chosen, where its row's tooltip shows the
-  month so far, such as “Budget: 212 of $200 this month”.
+  month. Clicking it opens the statistics with the project chosen; below its name stands the month so
+  far, such as “Budget: 212 of $200 this month”, as in its project row's tooltip.
 - **Expensive sessions:** optionally, a notification comes once per session when a running Claude Code
   session, subagents included, cost more than an amount you set at API prices; clicking it brings its
-  terminal forward. Needs the status display under Claude Code, off by default.
+  terminal forward. Under Settings ▸ Cost; needs the status display under Claude Code, off by default.
 - **Claude status:** when Anthropic's status page reports a problem, the popover shows a calm note
   with the newest incident and a link to the status page; a notification is optional. See
   [Claude status](#claude-status).
@@ -106,9 +106,11 @@ Applications. Open it again any time via **right-click ▸ Setup…** or **Setti
   (“Limit expected at 4:40 PM”) or that it lasts until the reset; the weekly card does the same for the
   week (“Expected to run out Wed 2:00 PM”). Optionally, a notification comes about 30 minutes ahead.
 - **Daily allowance:** the weekly card shows how much of the weekly limit today gets when the rest is
-  spread evenly (“Spread evenly: about 9% for today”): what is left, divided by the time until the
-  reset in days, at least one. If today has already used more than its share as the day began, it says
-  “Already used 12% today, more than an even spread allows”.
+  spread evenly: as the day began, it gets what was left divided by the time until the reset in days
+  (at least one); less today's use from the history, that reads like “Spread evenly: about 4% for
+  today”. If today used more, it says “Already used 12% today, more than an even spread allows”.
+  Without today's use, the line gives the share per day from now on (“Spread evenly: about 9% per
+  day”).
 - **Keyboard shortcut:** if you like, ⌃⌥⌘C (or ⌃⌥⌘U, ⌃⌥⌘ Space) opens and closes the popover from any
   app, without an Accessibility permission. Off by default; turn it on under Settings ▸ General.
 - **Shortcuts:** the actions “Get Claude Usage”, “Claude Code API Cost” (optionally for one project),
@@ -121,7 +123,7 @@ Applications. Open it again any time via **right-click ▸ Setup…** or **Setti
   saved, when Claude Code works, the
   value compared with your subscription, Claude's incidents of the last 30 days, a summary to copy and
   share, as text or as an image, a CSV export and a PDF report, for all projects together or a single
-  one.
+  one; a menu jumps to a card and hides cards.
 - **Pace mark:** a thin mark on the ring and the weekly bars shows how much would be left until the
   reset at an even pace. If the bar ends before it, you're using it faster than evenly. Can be turned
   off under Settings ▸ Popover.
@@ -168,7 +170,7 @@ three most expensive projects and its working time, the week's its three most ex
 how it compares with the week before up to this point, such as “Previous week up to this point:
 $412.00 (+23%)”. A row's tooltip lists input, output, cache writes and
 cache reads, and the cost per model. Below it stands the pace: what the last hour cost. With a daily
-or weekly budget (Notifications ▸ Cost), a bar each shows how much of it today or this week used,
+or weekly budget (Settings ▸ Cost), a bar each shows how much of it today or this week used,
 orange from 80% and red from 100%.
 
 **Per session:** the “Claude Code” card shows what each running session would have cost so far,
@@ -251,6 +253,9 @@ as the “Token usage” card, and it can be resized.
   are hidden meanwhile, as the subscription and the daily totals can't be split by project; the limits'
   history stays. The summary, both CSV exports and the PDF report then cover the project. Answers without a project
   folder count only under “All Projects”.
+- **Cards:** the menu with the list symbol next to the project picker lists the cards the window shows
+  under “Jump To”; choosing one scrolls to it. Under “Show”, a checkmark hides or shows each card, also
+  across relaunches, and “Show All Cards” brings them all back.
 - **Cost per day:** bars stacked by model, with the 30-day total, today and the tokens above them. The
   four most expensive models get a color each, the others show in gray as “Other”. Resting the pointer
   on a day lists its models with their amounts. The “Model | Project | Type” switch splits the bars by
@@ -258,7 +263,10 @@ as the “Token usage” card, and it can be resized.
   writes, cache reads and output at the model's list prices, with the surcharges for fast mode, US-only
   inference and web searches in gray on top. With a project chosen, it offers “Model | Type”. Below it stands when the built-in list
   prices are from, such as “List prices as of November 30, 2026”; “View Prices” opens Anthropic's
-  current pricing page.
+  current pricing page. “Built-in Prices” shows the prices the app uses as a table: every model with
+  input, output, cache writes (5 minutes and 1 hour) and cache reads in US dollars per million tokens,
+  a second line for Haiku 5.5's prompts over 100,000 tokens, plus fast mode, US-only inference, web
+  searches and how the app estimates unknown models.
 - **Working time:** how long Claude Code worked, in the 30 days, today and on average per working day,
   the cost per working hour at API list prices and a bar per day. It adds up the gaps between
   consecutive answers of the same session, subagents included; a gap over 5 minutes is a pause, and

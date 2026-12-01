@@ -27,15 +27,15 @@ Release-Job ab.
   Protokolle von Claude Code bleiben.
 - Popover: Die Karte „Claude Code“ nennt das Modell jeder Sitzung, wenn Platz ist, sonst im Tooltip.
 - Ein Rechtsklick auf eine Sitzung, im Popover und in der Statistik, zeigt ihr Protokoll im Finder.
-- Mitteilungen ▸ Kosten: „Wochenbudget überwachen“ meldet sich einmal pro Woche, wenn die Kosten seit dem
+- Kosten: „Wochenbudget überwachen“ meldet sich einmal pro Woche, wenn die Kosten seit dem
   Reset des Wochenlimits den Betrag übersteigen; die Token-Karte zeigt es wie das Tagesbudget.
 - Statistik: Unter „Kosten pro Tag“ steht, von wann die eingebauten Listenpreise sind, mit einem Link zur
   Preisseite von Anthropic.
 - Statistik: Die Karte „Arbeitszeit“ zeigt, wie lange Claude Code gearbeitet hat, und was eine
   Arbeitsstunde zu API-Listenpreisen gekostet hat.
-- Mitteilungen ▸ Kosten: „Teure Sitzungen melden“ meldet sich einmal pro laufender Sitzung, sobald sie
+- Kosten: „Teure Sitzungen melden“ meldet sich einmal pro laufender Sitzung, sobald sie
   samt Subagenten mehr als den eingestellten Betrag gekostet hat.
-- Mitteilungen ▸ Kosten: „Tagesrückblick am Abend“ fasst ab einer wählbaren Uhrzeit (standardmäßig
+- Kosten: „Tagesrückblick am Abend“ fasst ab einer wählbaren Uhrzeit (standardmäßig
   20 Uhr) zusammen, was Claude Code heute gekostet hat, mit Tokens, Arbeitszeit und dem Anteil am
   Wochenlimit; ein Klick öffnet die Statistik.
 - Token-Verbrauch: Der Tooltip der Zeile „Monat“ rechnet die Kosten ab dem dritten Tag beim bisherigen
@@ -70,8 +70,12 @@ Release-Job ab.
   als CSV exportieren …“ schreibt Stunden und Kosten pro Tag und Projekt, etwa für eine Abrechnung.
 - Popover: Die Wochenkarte nennt den Tagesanteil des Wochenlimits („Gleichmäßig verteilt: heute noch etwa
   9 %“); die Menüleiste kann „Arbeitszeit heute“ zeigen.
-- Mitteilungen ▸ Kosten: „Projektbudgets“ melden sich einmal im Monat, wenn ein Projekt sein Budget
+- Kosten: „Projektbudgets“ melden sich einmal im Monat, wenn ein Projekt sein Budget
   überschreitet.
+- Einstellungen: Der neue Tab „Kosten“ sammelt Budgets, teure Sitzungen und Rückblicke, die bisher unter
+  Mitteilungen standen.
+- Statistik: Das Menü „Karten“ springt zu einer Karte und blendet Karten aus.
+- Statistik: „Eingebaute Preise“ zeigt die Listenpreise aller Modelle, mit denen die App rechnet.
 
 ### Behoben
 

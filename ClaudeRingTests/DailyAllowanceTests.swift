@@ -41,9 +41,10 @@ struct DailyAllowanceTests {
         let thirds = try #require(allowance(weekly(64, resetsIn: 80)))
 
         #expect(halfDays.percent == 10)
-        #expect(halfDays.text == "Gleichmäßig verteilt: heute noch etwa 10 %")
+        // Without today's use, the rate from now on: no "heute noch".
+        #expect(halfDays.text == "Gleichmäßig verteilt: etwa 10 % pro Tag")
         #expect(abs(thirds.percent - 10.8) < 0.000_1)
-        #expect(thirds.text == "Gleichmäßig verteilt: heute noch etwa 11 %")
+        #expect(thirds.text == "Gleichmäßig verteilt: etwa 11 % pro Tag")
         #expect(halfDays.usedToday == nil)
         #expect(!halfDays.isExceeded)
     }
@@ -52,7 +53,7 @@ struct DailyAllowanceTests {
         #expect(allowance(weekly(70, resetsIn: 6))?.percent == 30)
         #expect(allowance(weekly(70, resetsIn: 24))?.percent == 30)
         #expect(allowance(weekly(70, resetsIn: 36))?.percent == 20)
-        #expect(allowance(weekly(70, resetsIn: 6))?.text == "Gleichmäßig verteilt: heute noch etwa 30 %")
+        #expect(allowance(weekly(70, resetsIn: 6))?.text == "Gleichmäßig verteilt: etwa 30 % pro Tag")
     }
 
     @Test func `Leaves the line out for a limit used up or a reset passed or unknown`() {
@@ -70,7 +71,7 @@ struct DailyAllowanceTests {
         // Today used more than the little the day began with, but not even a percent.
         let little = allowance(weekly(99.9, resetsIn: 96), usedToday: 0.3)
 
-        #expect(allowance(almostUsedUp)?.text == "Gleichmäßig verteilt: heute noch unter 1 %")
+        #expect(allowance(almostUsedUp)?.text == "Gleichmäßig verteilt: unter 1 % pro Tag")
         #expect(little?.isExceeded == false)
         #expect(little?.text == "Gleichmäßig verteilt: heute noch unter 1 %")
     }
@@ -89,7 +90,8 @@ struct DailyAllowanceTests {
         #expect(abs((more.todaysShare ?? 0) - 59 / 5.125) < 0.000_1)
         #expect(more.text == "Heute schon 14 % genutzt, mehr als gleichmäßig verteilt")
         #expect(!less.isExceeded)
-        #expect(less.text == "Gleichmäßig verteilt: heute noch etwa 10 %")
+        // Of its 10.3 points, the day used 8.
+        #expect(less.text == "Gleichmäßig verteilt: heute noch etwa 2 %")
     }
 
     /// At midnight 60 points were left for the five days to Saturday's
@@ -101,7 +103,9 @@ struct DailyAllowanceTests {
 
         #expect(exactly.todaysShare == 12)
         #expect(!exactly.isExceeded)
-        #expect(exactly.text == "Gleichmäßig verteilt: heute noch etwa 11 %")
+        // Its share is used: nothing is left for today, not the 11 a day from now on.
+        #expect(exactly.leftToday == 0)
+        #expect(exactly.text == "Gleichmäßig verteilt: heute noch unter 1 %")
         #expect(more.isExceeded)
         #expect(more.text == "Heute schon 13 % genutzt, mehr als gleichmäßig verteilt")
     }
@@ -166,7 +170,7 @@ struct DailyAllowanceTests {
         for samples in [afterGap, firstDay, []] {
             let result = try #require(DailyAllowance(window: window, samples: samples, now: Berlin.now, calendar: Berlin.calendar))
             #expect(result.usedToday == nil)
-            #expect(result.text == "Gleichmäßig verteilt: heute noch etwa 12 %")
+            #expect(result.text == "Gleichmäßig verteilt: etwa 12 % pro Tag")
         }
     }
 

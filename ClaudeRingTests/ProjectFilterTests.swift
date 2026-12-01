@@ -136,6 +136,17 @@ struct ProjectFilterTests {
         #expect(TokenUsageCSV.fileName(for: now, calendar: calendar, project: "/") == "claude-code-tokens-2026-11-30.csv")
     }
 
+    @Test func `Follows a request for a project only while its answers can still come`() {
+        let options: [ProjectFilter.Option] = [ProjectFilter.Option(id: "-Users-me-shop", name: "shop", title: "shop")]
+
+        #expect(ProjectFilter.requestedChoice("-Users-me-shop", in: options, hasScanned: true) == "-Users-me-shop")
+        // Before the first scan, its answers may still come.
+        #expect(ProjectFilter.requestedChoice("-Users-me-old", in: options, hasScanned: false) == "-Users-me-old")
+        // After one, it has none in the 30 days.
+        #expect(ProjectFilter.requestedChoice("-Users-me-old", in: options, hasScanned: true) == nil)
+        #expect(ProjectFilter.requestedChoice(nil, in: options, hasScanned: false) == nil)
+    }
+
     @Test func `Names the project in the CSV file's name`() {
         #expect(TokenUsageCSV.fileName(for: now, calendar: calendar) == "claude-code-tokens-2026-11-30.csv")
         #expect(TokenUsageCSV.fileName(for: now, calendar: calendar, project: "claude-ring")

@@ -111,6 +111,12 @@ struct StatisticsContent: View {
                 shareCard: statistics.isEmpty
                     ? nil : ShareCardContent(statistics: statistics, workingTime: workingTime, projectName: project?.title),
                 projects: projects, project: project, choose: choose,
+                // Where a budget notification's click leads: the projects
+                // card, which shows the others' budgets, is hidden then.
+                projectBudget: project.flatMap { chosen in
+                    ProjectBudget.usageTexts(settings.projectBudgets.filter { $0.project == chosen.id }, records: records,
+                                             now: .now, calendar: calendar)[chosen.id]
+                },
                 cardsMenu: StatisticsCardsMenu(shown: shownCards, settings: settings, scrollTo: scrollTo)
             )
 
@@ -247,8 +253,15 @@ struct StatisticsContent: View {
             // Only a new request: the window may appear again after following one.
             guard let projectRequest, count > followedRequests else { return }
             followedRequests = count
-            choose(projectRequest.project)
+            choose(ProjectFilter.requestedChoice(projectRequest.project, in: projects, hasScanned: tokenUsage.lastScan != nil))
             scrollToTop()
+        }
+        .onChange(of: tokenUsage.lastScan) { _, lastScan in
+            // A project asked for before the first scan that has no answers
+            // after it: back to all projects, for good.
+            if lastScan != nil, hasChosen, chosenProject != nil, project == nil {
+                choose(nil)
+            }
         }
     }
 
@@ -274,6 +287,8 @@ private struct StatisticsHeader: View {
     var projects: [ProjectFilter.Option] = []
     var project: ProjectFilter.Option?
     var choose: (String?) -> Void = { _ in }
+    /// The chosen project's budget this month, if it has one.
+    var projectBudget: String?
     /// Jumps to a card and hides cards; beside the project picker, as both
     /// choose what the window shows.
     let cardsMenu: StatisticsCardsMenu
@@ -356,6 +371,9 @@ private struct StatisticsHeader: View {
                 // would wrap at the window's minimum width.
                 if let project {
                     Text("Projekt „\(project.title)“")
+                }
+                if let projectBudget {
+                    Text(projectBudget)
                 }
                 if let lastScan {
                     Text("Letzte 30 Tage zu API-Listenpreisen, Stand \(lastScan, format: .dateTime.hour().minute())")
