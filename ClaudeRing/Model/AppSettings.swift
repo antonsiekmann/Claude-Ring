@@ -298,10 +298,26 @@ final class AppSettings {
     var notificationsPausedUntil: Date? {
         didSet { defaults.set(notificationsPausedUntil, forKey: Key.notificationsPausedUntil) }
     }
+    /// No notifications every day from `quietHoursStart` to `quietHoursEnd`;
+    /// see `QuietHours`.
+    var quietHoursEnabled: Bool {
+        didSet { defaults.set(quietHoursEnabled, forKey: Key.quietHoursEnabled) }
+    }
+    /// Minutes after midnight on the clock.
+    var quietHoursStart: Int {
+        didSet { defaults.set(quietHoursStart, forKey: Key.quietHoursStart) }
+    }
+    /// Minutes after midnight on the clock; earlier than the start for quiet
+    /// hours across midnight.
+    var quietHoursEnd: Int {
+        didSet { defaults.set(quietHoursEnd, forKey: Key.quietHoursEnd) }
+    }
 
-    /// Whether notifications are paused right now.
-    func notificationsArePaused(at now: Date = .now) -> Bool {
-        notificationsPausedUntil.map { $0 > now } ?? false
+    /// Whether notifications are held right now: paused from the status
+    /// item's menu, or within the quiet hours.
+    func notificationsArePaused(at now: Date = .now, calendar: Calendar = .current) -> Bool {
+        if let notificationsPausedUntil, notificationsPausedUntil > now { return true }
+        return quietPeriod(at: now, calendar: calendar) != nil
     }
 
     @ObservationIgnored private let defaults: UserDefaults
@@ -361,6 +377,13 @@ final class AppSettings {
         // An hour the picker doesn't offer would leave it without a selection.
         let digestHour = defaults.object(forKey: Key.dailyDigestHour) as? Int ?? DailyDigest.defaultHour
         dailyDigestHour = DailyDigest.hours.contains(digestHour) ? digestHour : DailyDigest.defaultHour
+        quietHoursEnabled = defaults.bool(forKey: Key.quietHoursEnabled, default: false)
+        // A minute outside the day would leave the pickers without a time.
+        let minutes = 0..<QuietHours.minutesPerDay
+        let quietStart = defaults.object(forKey: Key.quietHoursStart) as? Int ?? QuietHours.standard.start
+        quietHoursStart = minutes.contains(quietStart) ? quietStart : QuietHours.standard.start
+        let quietEnd = defaults.object(forKey: Key.quietHoursEnd) as? Int ?? QuietHours.standard.end
+        quietHoursEnd = minutes.contains(quietEnd) ? quietEnd : QuietHours.standard.end
         notificationsPausedUntil = defaults.object(forKey: Key.notificationsPausedUntil) as? Date
     }
 
@@ -404,6 +427,9 @@ final class AppSettings {
         static let notifiesDailyDigest = "notifiesDailyDigest"
         static let dailyDigestHour = "dailyDigestHour"
         static let notificationsPausedUntil = "notificationsPausedUntil"
+        static let quietHoursEnabled = "quietHoursEnabled"
+        static let quietHoursStart = "quietHoursStart"
+        static let quietHoursEnd = "quietHoursEnd"
         static let notifiesWhenDone = "notifiesWhenDone"
         static let doneAlertMinimum = "doneAlertMinimum"
         static let checksAnthropicStatus = "checksAnthropicStatus"

@@ -5791,6 +5791,86 @@
         }
       }
     },
+    "Ruhezeiten" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quiet Hours"
+          }
+        }
+      }
+    },
+    "Keine Mitteilungen in der Ruhezeit" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No notifications during quiet hours"
+          }
+        }
+      }
+    },
+    "Täglich" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every day"
+          }
+        }
+      }
+    },
+    "Von" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From"
+          }
+        }
+      }
+    },
+    "bis" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "to"
+          }
+        }
+      }
+    },
+    "Bis" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To"
+          }
+        }
+      }
+    },
+    "Wie in einer Pause kommen Budgets, teure Sitzungen sowie Tages- und Monatsrückblick danach, wenn sie dann noch gelten; die übrigen Mitteilungen entfallen. Währenddessen nennen Popover und Rechtsklick-Menü das Ende der Ruhezeit." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As during a pause, budgets, expensive sessions and the daily and monthly digests come afterwards if they still apply; other notifications are dropped. Meanwhile the popover and the right-click menu show when quiet hours end."
+          }
+        }
+      }
+    },
+    "Ruhezeit bis %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quiet hours until %@"
+          }
+        }
+      }
+    },
     "Teuerstes Projekt: %@ (%@)" : {
       "localizations" : {
         "en" : {

@@ -35,7 +35,7 @@ struct UsagePopoverView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            PopoverHeader(planName: monitor.planName)
+            PopoverHeader(planName: monitor.planName, settings: settings)
 
             // On a small screen the cards scroll; header and footer stay.
             ScrollView {
@@ -143,20 +143,49 @@ final class PopoverLayout {
 
 private struct PopoverHeader: View {
     let planName: String?
+    /// For a line below the title while notifications are held back.
+    let settings: AppSettings
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text("Claude-Nutzung")
-                .font(.headline)
-            Spacer()
-            if let planName {
-                Text(planName)
-                    .font(.caption.weight(.medium))
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(.fill.tertiary, in: .capsule)
+        // Each minute, so the line goes when the pause or the quiet hours end.
+        TimelineView(.everyMinute) { context in
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Claude-Nutzung")
+                        .font(.headline)
+                    Spacer()
+                    if let planName {
+                        Text(planName)
+                            .font(.caption.weight(.medium))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(.fill.tertiary, in: .capsule)
+                    }
+                }
+                if let hold = settings.notificationHold(at: context.date) {
+                    NotificationHoldLabel(hold: hold, now: context.date)
+                }
             }
         }
+    }
+}
+
+/// "Ruhezeit bis 7:00" or "Pausiert bis 8:00": why no notifications come.
+private struct NotificationHoldLabel: View {
+    let hold: NotificationHold
+    let now: Date
+
+    var body: some View {
+        Group {
+            switch hold {
+            case .paused(let end):
+                Label("Pausiert bis \(StatusItemController.pauseEndText(end, now: now))", systemImage: "bell.slash")
+            case .quietHours(let end):
+                Label(StatusItemController.quietHoursText(until: end), systemImage: "moon.zzz")
+            }
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
     }
 }
 
