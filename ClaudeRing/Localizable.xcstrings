@@ -1659,6 +1659,26 @@
         }
       }
     },
+    "Mitteilungen sind ausgeschaltet." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifications are off."
+          }
+        }
+      }
+    },
+    "Mitteilungen einschalten …" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn On Notifications…"
+          }
+        }
+      }
+    },
     "Modell-Wochenlimits" : {
       "localizations" : {
         "en" : {
@@ -5341,6 +5361,16 @@
         }
       }
     },
+    "Budgets" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Budgets"
+          }
+        }
+      }
+    },
     "Tagesbudget überwachen" : {
       "localizations" : {
         "en" : {
@@ -6511,12 +6541,12 @@
         }
       }
     },
-    "Beträge zu API-Listenpreisen, nur Claude Code auf diesem Mac; dafür liest die App die Protokolle von Claude Code, nur die Zähler. Das Tagesbudget meldet sich höchstens einmal am Tag. Der Wochenrückblick kommt nach dem Reset des Wochenlimits, mit seinem Höchststand, den Tokens und den Kosten der Woche; der Monatsrückblick am Monatsersten, mit dem Vormonat im Vergleich zum Abo." : {
+    "Rückblicke" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Amounts at API list prices, Claude Code on this Mac only; for this the app reads Claude Code's transcripts, only the counters. The daily budget notifies at most once a day. The weekly summary comes after the weekly limit resets, with its peak, the week’s tokens and cost; the monthly summary on the first of the month, with the month before next to the subscription."
+            "value" : "Summaries"
           }
         }
       }
@@ -6551,22 +6581,12 @@
         }
       }
     },
-    "Der Tagesrückblick kommt einmal am Tag ab der gewählten Uhrzeit: Kosten, Tokens und Arbeitszeit des Tages und, soweit der Verlauf es kennt, wie viel vom Wochenlimit heute genutzt wurde. Hat Claude Code bis dahin nichts getan, kommt keiner." : {
+    "Der Tagesrückblick kommt ab der gewählten Uhrzeit mit Kosten, Tokens und Arbeitszeit des Tages und, soweit bekannt, wie viel vom Wochenlimit heute genutzt wurde; hat Claude Code bis dahin nichts getan, kommt keiner. Der Wochenrückblick kommt nach dem Reset des Wochenlimits mit Höchststand, Tokens und Kosten der Woche, der Monatsrückblick am Monatsersten mit dem Vormonat im Vergleich zum Abo." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The daily summary arrives once a day from the chosen time: the day’s cost, tokens and working time and, as far as the history knows, how much of the weekly limit was used today. If Claude Code hasn’t done anything by then, none arrives."
-          }
-        }
-      }
-    },
-    "Ein Projekt mit Budget meldet sich einmal im Kalendermonat, sobald es seit dem Monatsersten mehr als den eingestellten Betrag gekostet hat, nach einer Erhöhung auch erneut; ein Klick zeigt es in der Statistik, wo der Tooltip seiner Zeile unter „Projekte“ den Stand nennt. Zur Auswahl stehen die Projekte, in denen Claude Code in den letzten 30 Tagen gearbeitet hat." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A project with a budget notifies once per calendar month as soon as it has cost more than the amount set since the first of the month, and again after the amount was raised; clicking it shows the project in the statistics, where the tooltip of its row under “Projects” tells how far along it is. You can choose from the projects Claude Code worked in during the last 30 days."
+            "value" : "The daily summary arrives from the chosen time with the day’s cost, tokens and working time and, where known, how much of the weekly limit was used today; if Claude Code hasn’t done anything by then, none arrives. The weekly summary comes after the weekly limit resets, with the week’s peak, tokens and cost, the monthly summary on the first of the month with the month before next to the subscription."
           }
         }
       }
@@ -7051,12 +7071,12 @@
         }
       }
     },
-    "Beträge zu API-Listenpreisen, nur Claude Code auf diesem Mac; dafür liest die App die Protokolle von Claude Code, nur die Zähler. Das Tagesbudget meldet sich höchstens einmal am Tag, das Wochenbudget einmal pro Woche, gezählt ab dem letzten Reset des Wochenlimits. Eine laufende Claude-Code-Sitzung meldet sich einmal, sobald sie samt Subagenten mehr als den eingestellten Betrag gekostet hat (braucht die Statusanzeige unter Claude Code); ein Klick holt ihr Terminal nach vorn, nach ihrem Ende die Statistik. Der Wochenrückblick kommt nach dem Reset des Wochenlimits, mit seinem Höchststand, den Tokens und den Kosten der Woche; der Monatsrückblick am Monatsersten, mit dem Vormonat im Vergleich zum Abo." : {
+    "Beträge zu API-Listenpreisen, nur Claude Code auf diesem Mac und nur aus den Zählern seiner Protokolle; das Tagesbudget meldet sich höchstens einmal am Tag, das Wochenbudget einmal pro Woche, gezählt ab dem letzten Reset des Wochenlimits. Ein Projekt der letzten 30 Tage meldet sich einmal im Kalendermonat, nach einer Erhöhung erneut; ein Klick zeigt es in der Statistik, wo der Tooltip seiner Zeile den Stand nennt." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Amounts at API list prices, Claude Code on this Mac only; for this the app reads Claude Code's transcripts, only the counters. The daily budget notifies at most once a day, the weekly budget once a week, counted from the weekly limit’s last reset. A running Claude Code session notifies once as soon as it has cost more than the amount set, subagents included (needs the status display under Claude Code); clicking it brings its terminal to the front, or the statistics once it has ended. The weekly summary comes after the weekly limit resets, with its peak, the week’s tokens and cost; the monthly summary on the first of the month, with the month before next to the subscription."
+            "value" : "Amounts at API list prices, for Claude Code on this Mac only and only from the counters in its transcripts; the daily budget notifies at most once a day, the weekly budget once a week, counted from the weekly limit’s last reset. A project of the last 30 days notifies once per calendar month, and again after its budget was raised; clicking it shows the project in the statistics, where its row’s tooltip tells how far along it is."
           }
         }
       }
@@ -7227,6 +7247,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Expensive from"
+          }
+        }
+      }
+    },
+    "Eine laufende Sitzung meldet sich einmal, sobald sie samt Subagenten mehr als den eingestellten Betrag gekostet hat; ein Klick holt ihr Terminal nach vorn, nach ihrem Ende die Statistik. Braucht die Statusanzeige unter Claude Code." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A running session notifies once as soon as it has cost more than the amount set, subagents included; clicking it brings its terminal to the front, or the statistics once it has ended. Needs the status display under Claude Code."
           }
         }
       }

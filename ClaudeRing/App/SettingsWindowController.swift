@@ -6,8 +6,9 @@ import SwiftUI
 /// app switcher, like any other window people work with.
 @MainActor
 final class SettingsWindowController: NSWindowController, NSWindowDelegate {
+    /// The tabs in the order of the toolbar; the raw value is a tab's place.
     enum Tab: Int {
-        case general, menuBar, popover, notifications, claudeCode
+        case general, menuBar, popover, notifications, costs, claudeCode
     }
 
     private let tabController: SettingsTabViewController
@@ -47,8 +48,13 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
                title: String(localized: "Menüleiste"), symbol: "menubar.rectangle")
         addTab(PopoverSettingsView(settings: settings),
                title: String(localized: "Popover"), symbol: "rectangle.stack")
-        addTab(NotificationSettingsView(settings: settings, notifier: notifier, tokenUsage: tokenUsage),
+        addTab(NotificationSettingsView(settings: settings, notifier: notifier),
                title: String(localized: "Mitteilungen"), symbol: "bell.badge")
+        // Budgets and summaries need the switch in the Mitteilungen tab; while
+        // it is off, the tab's note leads there.
+        addTab(CostSettingsView(settings: settings, tokenUsage: tokenUsage,
+                                openNotifications: { [weak tabController] in tabController?.select(.notifications) }),
+               title: String(localized: "Kosten"), symbol: "dollarsign.circle")
         addTab(ClaudeCodeSettingsView(monitor: monitor, installer: hookInstaller, sessions: sessions),
                title: String(localized: "Claude Code"), symbol: "terminal")
 
@@ -72,7 +78,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
 
     func show(tab: Tab? = nil) {
         if let tab {
-            tabController.selectedTabViewItemIndex = tab.rawValue
+            tabController.select(tab)
         }
         AppActivation.windowWillShow()
         if window?.isVisible == false {
@@ -111,7 +117,8 @@ final class SettingsLayout {
 }
 
 /// A settings tab at the window's width and at most the height that fits.
-private struct SettingsTabContent<Content: View>: View {
+/// Internal for tests.
+struct SettingsTabContent<Content: View>: View {
     let layout: SettingsLayout
     let content: Content
 
@@ -270,5 +277,11 @@ final class SettingsTabViewController: NSTabViewController {
     @objc private func selectTab(_ sender: NSToolbarItem) {
         guard let index = itemIdentifiers.firstIndex(of: sender.itemIdentifier) else { return }
         selectedTabViewItemIndex = index
+    }
+
+    /// Switches to `tab` like a click on its toolbar item, for a notification
+    /// or a button that leads there.
+    func select(_ tab: SettingsWindowController.Tab) {
+        selectedTabViewItemIndex = tab.rawValue
     }
 }

@@ -428,7 +428,7 @@ struct TokenUsageCard: View {
     let windows: [TokenUsageWindow]?
     /// The pace: what the last hour cost.
     var lastHourCost: Double?
-    /// From Settings ▸ Notifications ▸ Cost; shown against today when set.
+    /// From Settings ▸ Kosten; shown against today when set.
     var dailyBudget: Double?
     /// Likewise, shown against the week's row ("Woche" or "7 Tage").
     var weeklyBudget: Double?

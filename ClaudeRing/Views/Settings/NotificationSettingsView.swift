@@ -4,56 +4,9 @@ import UserNotifications
 struct NotificationSettingsView: View {
     @Bindable var settings: AppSettings
     let notifier: UsageNotifier
-    /// Offers the projects for a budget; nil offers none.
-    var tokenUsage: TokenUsageStore?
 
     private static let warningOptions = [50, 60, 70, 75, 80, 85, 90]
     fileprivate static let criticalOptions = [80, 85, 90, 95, 98]
-
-    /// The daily budget is on while it has a value; switching it on starts at 100 dollars.
-    private var budgetEnabled: Binding<Bool> {
-        Binding(
-            get: { settings.dailyBudget != nil },
-            set: { settings.dailyBudget = $0 ? (settings.dailyBudget ?? 100) : nil }
-        )
-    }
-
-    private var budget: Binding<Double> {
-        Binding(
-            get: { settings.dailyBudget ?? 100 },
-            set: { settings.dailyBudget = max(1, $0) }
-        )
-    }
-
-    /// Like the daily budget; switching it on starts at 500 dollars.
-    private var weeklyBudgetEnabled: Binding<Bool> {
-        Binding(
-            get: { settings.weeklyBudget != nil },
-            set: { settings.weeklyBudget = $0 ? (settings.weeklyBudget ?? 500) : nil }
-        )
-    }
-
-    private var weeklyBudget: Binding<Double> {
-        Binding(
-            get: { settings.weeklyBudget ?? 500 },
-            set: { settings.weeklyBudget = max(1, $0) }
-        )
-    }
-
-    /// Like the budgets; switching it on starts at 50 dollars per session.
-    private var expensiveSessionsEnabled: Binding<Bool> {
-        Binding(
-            get: { settings.expensiveSessionAmount != nil },
-            set: { settings.expensiveSessionAmount = $0 ? (settings.expensiveSessionAmount ?? 50) : nil }
-        )
-    }
-
-    private var expensiveSessionAmount: Binding<Double> {
-        Binding(
-            get: { settings.expensiveSessionAmount ?? 50 },
-            set: { settings.expensiveSessionAmount = max(1, $0) }
-        )
-    }
 
     var body: some View {
         Form {
@@ -158,42 +111,6 @@ struct NotificationSettingsView: View {
             .disabled(!settings.notificationsEnabled)
 
             Section {
-                Toggle("Tagesbudget überwachen", isOn: budgetEnabled)
-                if settings.dailyBudget != nil {
-                    BudgetAmountField(title: "Höchstens pro Tag", amount: budget)
-                }
-                Toggle("Wochenbudget überwachen", isOn: weeklyBudgetEnabled)
-                if settings.weeklyBudget != nil {
-                    BudgetAmountField(title: "Höchstens pro Woche", amount: weeklyBudget)
-                }
-                ProjectBudgetRows(settings: settings, tokenUsage: tokenUsage)
-                Toggle("Teure Sitzungen melden", isOn: expensiveSessionsEnabled)
-                if settings.expensiveSessionAmount != nil {
-                    BudgetAmountField(title: "Teuer ab", amount: expensiveSessionAmount)
-                }
-                Toggle("Tagesrückblick am Abend", isOn: $settings.notifiesDailyDigest)
-                if settings.notifiesDailyDigest {
-                    Picker("Uhrzeit", selection: $settings.dailyDigestHour) {
-                        ForEach(DailyDigest.hours, id: \.self) { hour in
-                            Text(DailyDigest.hourText(hour)).tag(hour)
-                        }
-                    }
-                }
-                Toggle("Wochenrückblick nach dem Reset", isOn: $settings.notifiesWeeklyDigest)
-                Toggle("Monatsrückblick am Monatsanfang", isOn: $settings.notifiesMonthlyDigest)
-            } header: {
-                Text("Kosten")
-            } footer: {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Beträge zu API-Listenpreisen, nur Claude Code auf diesem Mac; dafür liest die App die Protokolle von Claude Code, nur die Zähler. Das Tagesbudget meldet sich höchstens einmal am Tag, das Wochenbudget einmal pro Woche, gezählt ab dem letzten Reset des Wochenlimits. Eine laufende Claude-Code-Sitzung meldet sich einmal, sobald sie samt Subagenten mehr als den eingestellten Betrag gekostet hat (braucht die Statusanzeige unter Claude Code); ein Klick holt ihr Terminal nach vorn, nach ihrem Ende die Statistik. Der Wochenrückblick kommt nach dem Reset des Wochenlimits, mit seinem Höchststand, den Tokens und den Kosten der Woche; der Monatsrückblick am Monatsersten, mit dem Vormonat im Vergleich zum Abo.")
-                    Text("Der Tagesrückblick kommt einmal am Tag ab der gewählten Uhrzeit: Kosten, Tokens und Arbeitszeit des Tages und, soweit der Verlauf es kennt, wie viel vom Wochenlimit heute genutzt wurde. Hat Claude Code bis dahin nichts getan, kommt keiner.")
-                    Text("Ein Projekt mit Budget meldet sich einmal im Kalendermonat, sobald es seit dem Monatsersten mehr als den eingestellten Betrag gekostet hat, nach einer Erhöhung auch erneut; ein Klick zeigt es in der Statistik, wo der Tooltip seiner Zeile unter „Projekte“ den Stand nennt. Zur Auswahl stehen die Projekte, in denen Claude Code in den letzten 30 Tagen gearbeitet hat.")
-                }
-                .foregroundStyle(.secondary)
-            }
-            .disabled(!settings.notificationsEnabled)
-
-            Section {
                 Toggle("Störungen bei Claude anzeigen", isOn: $settings.checksAnthropicStatus)
                 Toggle("Bei einer neuen Störung melden", isOn: $settings.notifiesAboutIncidents)
                     .disabled(!settings.notificationsEnabled || !settings.checksAnthropicStatus)
@@ -222,109 +139,6 @@ struct NotificationSettingsView: View {
         .formStyle(.grouped)
         .task { await notifier.refreshAuthorization() }
         .notificationPermissionRequest(settings: settings, notifier: notifier)
-    }
-}
-
-/// An amount in US dollars below its toggle: a budget, or from where a
-/// session counts as expensive.
-private struct BudgetAmountField: View {
-    let title: LocalizedStringKey
-    @Binding var amount: Double
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Text(title)
-            Spacer(minLength: 12)
-            TextField(title, value: $amount, format: .number.precision(.fractionLength(0...2)))
-                .labelsHidden()
-                .multilineTextAlignment(.trailing)
-                .frame(width: 90)
-            Text("US-Dollar")
-                .foregroundStyle(.secondary)
-        }
-    }
-}
-
-/// The projects' monthly budgets in the cost section: a row with a menu to
-/// add one of the projects of the last 30 days, named like in the
-/// statistics' project menu, then a row per budget.
-private struct ProjectBudgetRows: View {
-    let settings: AppSettings
-    let tokenUsage: TokenUsageStore?
-
-    var body: some View {
-        let options = tokenUsage.map { ProjectFilter.options(in: $0) } ?? []
-        let budgeted = Set(settings.projectBudgets.map(\.project))
-        let addable = options.filter { !budgeted.contains($0.id) }
-        LabeledContent("Projektbudgets") {
-            Menu("Projekt hinzufügen") {
-                ForEach(addable) { option in
-                    Button(option.title) { add(option) }
-                }
-            }
-            .fixedSize()
-            .disabled(addable.isEmpty)
-        }
-        .task(id: settings.notificationsEnabled) {
-            // Nothing else may have read the transcripts yet, such as with
-            // the token card switched off.
-            guard settings.notificationsEnabled, let tokenUsage, tokenUsage.lastScan == nil else { return }
-            await tokenUsage.scan()
-        }
-        ForEach(settings.projectBudgets) { budget in
-            // The menu's title while the project has answers, which tells namesakes apart.
-            ProjectBudgetRow(title: options.first { $0.id == budget.project }?.title ?? budget.name,
-                             amount: amount(of: budget.project), remove: { remove(budget.project) })
-        }
-    }
-
-    private func add(_ option: ProjectFilter.Option) {
-        settings.projectBudgets.append(ProjectBudget(project: option.id, name: option.title, amount: ProjectBudget.defaultAmount))
-    }
-
-    private func remove(_ project: String) {
-        settings.projectBudgets.removeAll { $0.project == project }
-    }
-
-    private func amount(of project: String) -> Binding<Double> {
-        Binding(
-            get: { settings.projectBudgets.first { $0.project == project }?.amount ?? ProjectBudget.defaultAmount },
-            set: { amount in
-                guard let index = settings.projectBudgets.firstIndex(where: { $0.project == project }) else { return }
-                settings.projectBudgets[index].amount = max(1, amount)
-            }
-        )
-    }
-}
-
-/// A project's monthly budget: the project, its amount and a button to
-/// remove it.
-private struct ProjectBudgetRow: View {
-    let title: String
-    @Binding var amount: Double
-    let remove: () -> Void
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Text(verbatim: title)
-                .lineLimit(1)
-                .truncationMode(.middle)
-                .help(title)
-            Spacer(minLength: 12)
-            TextField("Monatsbudget für „\(title)“", value: $amount, format: .number.precision(.fractionLength(0...2)))
-                .labelsHidden()
-                .multilineTextAlignment(.trailing)
-                .frame(width: 90)
-            Text("US-Dollar pro Monat")
-                .foregroundStyle(.secondary)
-            Button(action: remove) {
-                Image(systemName: "minus.circle.fill")
-            }
-            .buttonStyle(.borderless)
-            .foregroundStyle(.secondary)
-            .help("Budget entfernen")
-            .accessibilityLabel(Text("Budget für „\(title)“ entfernen"))
-        }
     }
 }
 
