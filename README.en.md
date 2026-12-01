@@ -109,7 +109,8 @@ Applications. Open it again any time via **right-click ▸ Setup…** or **Setti
 - **Statistics (right-click ▸ Statistics…):** a window with Claude Code's last 30 days: cost per day by
   model, projects and models with their share, the most expensive sessions, what the prompt cache
   saved, when Claude Code works, the
-  value compared with your subscription, a summary to copy, and a CSV export.
+  value compared with your subscription, a summary to copy, and a CSV export, for all projects
+  together or a single one.
 - **Pace mark:** a thin mark on the ring and the weekly bars shows how much would be left until the
   reset at an even pace. If the bar ends before it, you're using it faster than evenly. Can be turned
   off under Settings ▸ Popover.
@@ -152,7 +153,9 @@ cost on the API: for the current session (the same 5-hour window as the ring), t
 (up to the weekly reset), the calendar month so far and the last 30 days; the month's tooltip compares
 it with the subscription and, from the third day on, projects it to the whole month at the pace so far,
 such as “Projected for the month: about $1,900, 19 times your subscription”; today's names the day's
-three most expensive projects. A row's tooltip lists input, output, cache writes and
+three most expensive projects and its working time, the week's its three most expensive projects and
+how it compares with the week before up to this point, such as “Previous week up to this point:
+$412.00 (+23%)”. A row's tooltip lists input, output, cache writes and
 cache reads, and the cost per model. Below it stands the pace: what the last hour cost. With a daily
 or weekly budget (Notifications ▸ Cost), a bar each shows how much of it today or this week used,
 orange from 80% and red from 100%.
@@ -230,6 +233,13 @@ account switch the history starts over, and so it does after “Delete Collected
 opens a window with the last 30 days, today included. It uses the same transcripts, prices and limits
 as the “Token usage” card, and it can be resized.
 
+- **Project:** the menu next to the title (“All Projects”, then the 30 days' projects, the most
+  expensive first) limits the window to one project; clicking a row of the “Projects” card chooses it
+  as well. Cost per day, working time, models, “What if…”, sessions, prompt cache and the heat map then
+  show only its answers. “Projects”, “Your subscription's value” and the cards from the daily totals
+  are hidden meanwhile, as the subscription and the daily totals can't be split by project; the limits'
+  history stays. The summary and the CSV export then cover the project. Answers without a project
+  folder count only under “All Projects”.
 - **Cost per day:** bars stacked by model, with the 30-day total, today and the tokens above them. The
   four most expensive models get a color each, the others show in gray as “Other”. Resting the pointer
   on a day lists its models with their amounts. The “Model | Project” switch splits the bars by project
@@ -244,14 +254,23 @@ as the “Token usage” card, and it can be resized.
   subscription”. You enter the monthly price in US dollars in the window. Without one, the list price
   of Pro ($20), Max 5x ($100) or Max 20x ($200) applies; for other plans the comparison appears once
   you enter a price.
-- **Weeks:** cost and tokens of the last up to 8 calendar weeks from the same daily totals; a week
-  starts on the first weekday set in System Settings.
+- **Weeks:** cost and tokens of the last up to 8 calendar weeks from the same daily totals, each with
+  its change against the week before in small type (“+23%”, “−12%”; the tooltip names its amount). The
+  current week compares with as many days of the week before; without cost in the week before, or
+  while either week isn't fully recorded, the change is left out. A week starts on the first weekday
+  set in System Settings.
 - **Months:** cost and tokens of the last up to 12 months. For this, Claude Ring keeps each day's totals
   in `~/Library/Application Support/ClaudeRing/daily-costs.json`, whether or not Claude Code has
   deleted its transcripts since. A day keeps its highest value; the current month says “so far” and,
   from its third day, what the whole month comes to at that pace (“Projected: about $1,900”) when all
   of its days are recorded; one known only in part says “incomplete”. “Export Months as CSV…” saves all recorded months with cost,
   tokens and whether the month is over and fully recorded.
+- **Year overview:** the last 53 weeks from the same daily totals as a calendar, a column per week and
+  a row per weekday. The stronger a day, the more it cost; the four steps split the days with Claude
+  Code into quarters, so a single expensive day doesn't fade all the others. Days without Claude Code
+  are light gray, days not recorded only outlined. Above it: the days with Claude Code, the longest and
+  the current streak of consecutive days with a cost, and the most expensive day; a day not recorded
+  ends a streak. Resting the pointer on a day shows its date and cost.
 - **Projects and models:** cost, tokens and share, the most expensive first. A project is named after
   the folder Claude Code was started in (the shortest working folder in its transcripts); the tooltip
   shows the path and the tokens by kind.

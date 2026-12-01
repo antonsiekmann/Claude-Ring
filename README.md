@@ -119,7 +119,7 @@ Willkommensfenster benutzt hat, bekommt es nach dem Update nicht zu sehen.
   Kosten pro Tag nach Modell, Projekte und Modelle mit ihrem Anteil, die teuersten Sitzungen, was der
   Prompt-Cache gespart hat,
   wann Claude Code arbeitet, der Wert im Vergleich zum Abo, eine Zusammenfassung zum Kopieren und ein
-  Export als CSV.
+  Export als CSV, für alle Projekte zusammen oder für ein einzelnes.
 - **Tempo-Marke:** Ein feiner Strich an Ring und Wochenbalken zeigt, wie viel bei gleichmäßigem
   Verbrauch bis zum Reset noch übrig wäre. Endet der Balken davor, verbrauchst du schneller als
   gleichmäßig. Abschaltbar unter Einstellungen ▸ Popover.
@@ -172,7 +172,9 @@ sie über die API gekostet hätten: für die laufende Sitzung (dasselbe 5-Stunde
 heute, die laufende Woche (bis zum Wochen-Reset), den laufenden Kalendermonat und die letzten 30 Tage;
 der Tooltip des Monats vergleicht ihn mit dem Abo und rechnet ihn ab dem dritten Tag beim bisherigen
 Tempo auf den ganzen Monat hoch, etwa „Hochgerechnet auf den Monat: etwa 1.900 $, das 19-Fache deines
-Abos“; der von „Heute“ nennt die drei teuersten Projekte des Tages. Der Tooltip einer Zeile
+Abos“; der von „Heute“ nennt die drei teuersten Projekte und die Arbeitszeit des Tages, der der
+Woche ihre drei teuersten Projekte und den Vergleich mit der Vorwoche bis zu diesem Zeitpunkt, etwa
+„Vorwoche bis zu diesem Zeitpunkt: 412,00 $ (+23 %)“. Der Tooltip einer Zeile
 nennt Eingabe, Ausgabe, Cache-Schreiben und Cache-Lesen sowie die Kosten pro Modell. Darunter steht
 das Tempo: was die letzte Stunde gekostet hat. Mit einem Tages- oder Wochenbudget (Mitteilungen ▸
 Kosten) zeigt je ein Balken, wie viel davon heute bzw. in der laufenden Woche verbraucht ist, ab 80 %
@@ -253,6 +255,13 @@ Daten löschen …“.
 öffnet ein Fenster mit den letzten 30 Tagen, heute eingeschlossen. Es rechnet mit denselben
 Protokollen, Preisen und Grenzen wie die Karte „Token-Verbrauch“ und lässt sich größer ziehen.
 
+- **Projekt:** Das Menü rechts neben dem Titel („Alle Projekte“, dann die Projekte der 30 Tage, die
+  teuersten zuerst) beschränkt das Fenster auf ein Projekt; ein Klick auf eine Zeile der Karte
+  „Projekte“ wählt es ebenso. Kosten pro Tag, Arbeitszeit, Modelle, „Was wäre, wenn …“, Sitzungen,
+  Prompt-Cache und die Heatmap zeigen dann nur dessen Antworten. „Projekte“, „Wert deines Abos“ und die
+  Karten aus den Tagessummen sind so lange ausgeblendet, denn Abo und Tagessummen lassen sich nicht nach
+  Projekt aufteilen; der Verlauf der Limits bleibt. Zusammenfassung und CSV-Export gelten dann für das
+  Projekt. Antworten ohne Projektordner zählen nur unter „Alle Projekte“.
 - **Kosten pro Tag:** gestapelte Balken nach Modell, darüber die Summe der 30 Tage, heute und die
   Tokens. Die vier teuersten Modelle haben eine eigene Farbe, die übrigen stehen grau unter „Andere“.
   Der Zeiger auf einem Tag zeigt dessen Modelle mit ihren Beträgen. Der Umschalter „Modell | Projekt“
@@ -267,7 +276,10 @@ Protokollen, Preisen und Grenzen wie die Karte „Token-Verbrauch“ und lässt 
   Monatspreis in US-Dollar trägst du im Fenster ein. Ohne Eintrag gilt der Listenpreis von Pro (20 $),
   Max 5x (100 $) oder Max 20x (200 $); bei anderen Plänen erscheint der Vergleich erst mit einem Preis.
 - **Wochen:** Kosten und Tokens der letzten bis zu 8 Kalenderwochen aus denselben Tagessummen, etwa
-  „KW 48 · 23.–29. Nov.“; eine Woche beginnt mit dem ersten Wochentag aus den Systemeinstellungen.
+  „KW 48 · 23.–29. Nov.“, dazu klein die Veränderung zur Vorwoche („+23 %“, „−12 %“; der Tooltip nennt
+  ihren Betrag). Die laufende Woche vergleicht mit ebenso vielen Tagen der Vorwoche; ohne Kosten in der
+  Vorwoche oder solange eine der Wochen nicht ganz erfasst ist, fehlt der Vergleich. Eine Woche beginnt
+  mit dem ersten Wochentag aus den Systemeinstellungen.
 - **Monate:** Kosten und Tokens der letzten bis zu 12 Monate. Dafür sammelt Claude Ring die Summen
   jedes Tages dauerhaft in `~/Library/Application Support/ClaudeRing/daily-costs.json`, unabhängig
   davon, dass Claude Code seine Protokolle nach einiger Zeit löscht. Ein Tag behält seinen höchsten
@@ -276,6 +288,12 @@ Protokollen, Preisen und Grenzen wie die Karte „Token-Verbrauch“ und lässt 
   ein erst teilweise erfasster Monat heißt „unvollständig“. „Monate als
   CSV exportieren …“ sichert alle erfassten Monate mit Kosten, Tokens und ob der Monat abgeschlossen
   und vollständig erfasst ist.
+- **Jahresübersicht:** die letzten 53 Wochen aus denselben Tagessummen als Kalender, eine Spalte pro
+  Woche und eine Zeile pro Wochentag. Je kräftiger ein Tag, desto mehr hat er gekostet; die vier Stufen
+  teilen die Tage mit Claude Code in Viertel, sodass ein einzelner teurer Tag die übrigen nicht verblassen
+  lässt. Tage ohne Claude Code sind hellgrau, nicht erfasste nur umrandet. Darüber stehen die Tage mit
+  Claude Code, die längste und die aktuelle Serie aufeinanderfolgender Tage mit Kosten und der teuerste
+  Tag; ein nicht erfasster Tag beendet eine Serie. Der Zeiger auf einem Tag zeigt Datum und Kosten.
 - **Projekte und Modelle:** Kosten, Tokens und Anteil, die teuersten zuerst. Ein Projekt heißt nach dem
   Ordner, in dem Claude Code gestartet wurde (der kürzeste Arbeitsordner in seinen Protokollen); der
   Tooltip nennt den Pfad und die Tokens nach Art.

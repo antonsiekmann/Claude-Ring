@@ -42,6 +42,13 @@ Release-Job ab.
   Tempo auf den ganzen Monat hoch; die Statistik zeigt die Hochrechnung unter dem laufenden Monat.
 - Statistik: „Wochenlimit pro Tag“ unter dem Verlauf der Limits zeigt, wie viel vom Wochenlimit jeder
   der letzten 7 Tage verbraucht hat.
+- Statistik: Ein Menü neben dem Titel beschränkt das Fenster auf ein Projekt, ebenso ein Klick auf eine
+  Zeile der Karte „Projekte“; Zusammenfassung und CSV-Export gelten dann für das Projekt.
+- Statistik: Die Karte „Jahresübersicht“ zeigt die letzten 53 Wochen als Kalender, je kräftiger ein Tag,
+  desto teurer; darüber die Tage mit Claude Code, die längste und die aktuelle Serie und der teuerste Tag.
+- Statistik: Die Karte „Wochen“ zeigt bei jeder Woche die Veränderung zur Vorwoche.
+- Token-Verbrauch: Der Tooltip der Zeile „Woche“ vergleicht mit der Vorwoche bis zu diesem Zeitpunkt und
+  nennt die drei teuersten Projekte der Woche; der von „Heute“ nennt die Arbeitszeit des Tages.
 
 ### Behoben
 
