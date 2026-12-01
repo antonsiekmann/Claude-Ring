@@ -22,6 +22,13 @@ Release-Job ab.
   Eintrag heraus.
 - Ein Klick auf eine Sitzung im Popover holt in iTerm2 und Terminal auch Fenster und Tab der Sitzung
   nach vorn, wie ein Klick auf ihre Mitteilung.
+- Sitzungen in tmux führen zu ihrem Terminal: Ein Klick auf ihre Zeile im Popover oder auf ihre
+  Mitteilung holt das Terminal nach vorn, das die Sitzung zeigt, in iTerm2 und Terminal mit Fenster und
+  Tab, und tmux schaltet dort auf Fenster und Pane der Sitzung um. Der Tooltip nennt das Terminal; zeigen
+  mehrere Terminals die Sitzung, gewinnt das zuletzt benutzte.
+- Zeigt kein Terminal die Sitzung (`tmux detach`), bleibt ihre Zeile wie bisher nicht anklickbar, und ihre
+  Mitteilung öffnet das Popover. Ist der Pane nach der Mitteilung geschlossen worden, führt ihr Klick zum
+  Tab des Terminals, das ihn zeigte.
 
 ### Behoben
 

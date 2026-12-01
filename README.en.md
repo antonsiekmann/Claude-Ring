@@ -482,8 +482,18 @@ In the popover, clicking a session brings the app it runs in, its terminal or ed
 closes the popover; the tooltip names the app. In iTerm2 and Terminal the session's window and tab come
 forward too, as for a click on a notification, with the same question from macOS the first time. As with
 the notification, Claude Ring first checks that the process ID still belongs to the session, since macOS
-reuses them. Background sessions and sessions inside tmux don't run in such an app, so their rows can't
-be clicked.
+reuses them. Background sessions don't run in such an app, so their rows can't be clicked.
+
+Sessions inside tmux run under the tmux server rather than in the terminal. For them, Claude Ring asks
+the session's server through its socket, never the default server, which terminal shows the session right
+now. That terminal comes forward, in iTerm2 and Terminal with its window and tab, and tmux switches it to
+the session's window and pane. If several terminals show the session, the one used last wins; if none
+does, say after `tmux detach`, its row can't be clicked. Claude Ring tells that a session runs in tmux by
+the `TMUX` and `TMUX_PANE` variables tmux gives the process and looks at no other environment variables.
+It asks a server only through a socket you own in a folder nobody else may write to, and only while the
+process behind it is your tmux. It runs the `tmux` the server runs on, otherwise the one in
+`/opt/homebrew/bin`, `/usr/local/bin`, `/usr/bin` or `/opt/local/bin`, and only if the program and its
+folder belong to root or you and nobody else may change them.
 
 **Done notification:** when a session goes from working back to idle after working at least the time
 set (1 minute by default), “Claude Code is done” names the project folder and how long it worked;
@@ -497,16 +507,18 @@ or for work that was already running when the app started. It comes 5 seconds af
 answer that goes on right away (say, because of a Stop hook) sends none, and it leaves Notification
 Center once the session works again or ends.
 
-**Clicking a notification:** for “Claude Code is waiting for you”, “Claude Code is done”, “Context
-nearly full” and an expensive session that still runs, a click brings the session's terminal or
-editor to the front, even after the session ended while its tab is still open; Claude Ring itself
-stays in the background. In iTerm2 and Terminal the session's window and tab come forward too. For
-that, macOS asks on the first click whether Claude Ring may control iTerm2 or Terminal (later under
-System Settings ▸ Privacy & Security ▸ Automation); Claude Ring only selects the window and tab there.
-As the app is only ad-hoc signed, macOS doesn't recognize a new version as the same app and asks
-again after every update. Without permission, only the app comes forward. Notifications about limits,
-resets and forecasts open nothing, and the focus stays with the app that was in front; an incident
-notification opens the status page in the browser.
+**Clicking a notification:** for “Claude Code is waiting for you”, “Claude Code is done”, “Context nearly
+full” and an expensive session that still runs, a click brings the session's terminal or editor to the
+front, even after the session ended while its tab is still open; Claude Ring itself stays in the
+background. In iTerm2 and Terminal the session's window and tab come forward too. For a session inside
+tmux, that's the terminal that shows it, and tmux switches to its window and pane; once the pane has
+closed, the tab of the terminal that showed it when the notification came comes forward, and if no
+terminal shows the session, the click opens the popover. To select the tab, macOS asks on the first click
+whether Claude Ring may control iTerm2 or Terminal (later under System Settings ▸ Privacy & Security ▸
+Automation); Claude Ring only selects the window and tab there. As the app is only ad-hoc signed, macOS
+doesn't recognize a new version as the same app and asks again after every update. Without permission,
+only the app comes forward. Notifications about limits, resets and forecasts open nothing, and the focus
+stays with the app that was in front; an incident notification opens the status page in the browser.
 
 ## Claude Code status line
 

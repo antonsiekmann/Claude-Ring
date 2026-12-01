@@ -525,8 +525,20 @@ Im Popover holt ein Klick auf eine Sitzung die App nach vorn, in der sie läuft,
 ihren Editor, und schließt das Popover; der Tooltip nennt die App. In iTerm2 und Terminal kommen wie beim
 Klick auf eine Mitteilung auch Fenster und Tab der Sitzung nach vorn, mit derselben Frage von macOS beim
 ersten Mal. Wie bei der Mitteilung prüft Claude Ring vorher, ob die Prozess-ID noch zur Sitzung gehört,
-denn macOS vergibt sie neu. Hintergrundsitzungen und Sitzungen in tmux laufen in keiner solchen App, ihre
-Zeile lässt sich nicht anklicken.
+denn macOS vergibt sie neu. Hintergrundsitzungen laufen in keiner solchen App, ihre Zeile lässt sich
+nicht anklicken.
+
+Sitzungen in tmux laufen unter dem tmux-Server statt im Terminal. Für sie fragt Claude Ring den Server
+der Sitzung über dessen Socket, nie den Standard-Server, welches Terminal die Sitzung gerade zeigt.
+Dieses kommt nach vorn, in iTerm2 und Terminal mit Fenster und Tab, und tmux schaltet dort auf Fenster
+und Pane der Sitzung um. Zeigen mehrere Terminals die Sitzung, gewinnt das zuletzt benutzte; zeigt keins
+sie, etwa nach `tmux detach`, lässt sich ihre Zeile nicht anklicken. Dass eine Sitzung in tmux läuft,
+erkennt Claude Ring an den Variablen `TMUX` und `TMUX_PANE`, die tmux dem Prozess mitgibt; andere
+Umgebungsvariablen wertet es nicht aus. Claude Ring fragt einen Server nur über einen Socket, der dir
+gehört und in einem Ordner liegt, in den sonst niemand schreiben darf, und nur, solange der Prozess
+dahinter dein tmux ist. Es startet das `tmux`, mit dem der Server läuft, sonst das aus
+`/opt/homebrew/bin`, `/usr/local/bin`, `/usr/bin` oder `/opt/local/bin`, und das nur, wenn Programm und
+Ordner root oder dir gehören und niemand sonst sie ändern darf.
 
 **Fertig-Mitteilung:** Geht eine Sitzung vom Arbeiten zurück auf frei, nachdem sie mindestens die
 eingestellte Zeit gearbeitet hat (Standard 1 Minute), kommt „Claude Code ist fertig“ mit Projektordner
@@ -540,16 +552,18 @@ dem Start der App lief. Sie kommt 5 Sekunden nach dem Ende, damit eine Antwort, 
 (etwa wegen eines Stop-Hooks), keine auslöst, und verschwindet, sobald die Sitzung weiterarbeitet oder
 endet.
 
-**Klick auf eine Mitteilung:** Bei „Claude Code wartet auf dich“, „Claude Code ist fertig“, „Kontext
-fast voll“ und einer teuren Sitzung, die noch läuft, holt ein Klick das Terminal oder den Editor der
-Sitzung nach vorn, auch wenn sie inzwischen geendet hat und ihr Tab noch offen ist; Claude Ring selbst
-bleibt im Hintergrund. In iTerm2 und Terminal kommen auch Fenster und Tab der Sitzung nach vorn. Dafür
-fragt macOS beim ersten Klick, ob Claude Ring iTerm2 bzw. Terminal steuern darf (später unter
-Systemeinstellungen ▸ Datenschutz & Sicherheit ▸ Automation); Claude Ring wählt dort nur Fenster und
-Tab aus. Weil die App nur ad-hoc signiert ist, erkennt macOS eine neue Version nicht als dieselbe App
-und fragt nach jedem Update erneut. Ohne Erlaubnis kommt nur die App nach vorn. Mitteilungen zu
-Limits, Resets und Vorhersagen öffnen nichts, der Fokus bleibt bei der App, die vorher vorn war; eine
-Störungsmeldung öffnet die Statusseite im Browser.
+**Klick auf eine Mitteilung:** Bei „Claude Code wartet auf dich“, „Claude Code ist fertig“, „Kontext fast
+voll“ und einer teuren Sitzung, die noch läuft, holt ein Klick das Terminal oder den Editor der Sitzung
+nach vorn, auch wenn sie inzwischen geendet hat und ihr Tab noch offen ist; Claude Ring selbst bleibt im
+Hintergrund. In iTerm2 und Terminal kommen auch Fenster und Tab der Sitzung nach vorn. Bei einer Sitzung
+in tmux ist es das Terminal, das sie zeigt, und tmux schaltet auf ihr Fenster und ihren Pane um; ist der
+Pane inzwischen zu, kommt der Tab des Terminals nach vorn, das ihn zeigte, als die Mitteilung kam. Zeigt
+kein Terminal die Sitzung, öffnet der Klick das Popover. Dafür fragt macOS beim ersten Klick, ob Claude
+Ring iTerm2 bzw. Terminal steuern darf (später unter Systemeinstellungen ▸ Datenschutz & Sicherheit ▸
+Automation); Claude Ring wählt dort nur Fenster und Tab aus. Weil die App nur ad-hoc signiert ist,
+erkennt macOS eine neue Version nicht als dieselbe App und fragt nach jedem Update erneut. Ohne Erlaubnis
+kommt nur die App nach vorn. Mitteilungen zu Limits, Resets und Vorhersagen öffnen nichts, der Fokus
+bleibt bei der App, die vorher vorn war; eine Störungsmeldung öffnet die Statusseite im Browser.
 
 Grenzen: Für das Genehmigen einer Berechtigung gibt es kein Ereignis. Deshalb wird der Punkt erst
 gelb, wenn Claude Code die Berechtigung nach 6 Sekunden als unbeantwortet meldet, und bleibt nach
