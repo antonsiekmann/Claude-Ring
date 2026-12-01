@@ -704,8 +704,7 @@ struct ClaudeSessionsCard: View {
 
     /// Looks the app up again: it may have quit since the row was drawn.
     private func show(_ session: ClaudeSession) {
-        guard let app = HostApp.of(session) else { return }
-        HostApp.activate(app)
+        guard SessionRowAction.show(session) else { return }
         didShowSession()
     }
 }

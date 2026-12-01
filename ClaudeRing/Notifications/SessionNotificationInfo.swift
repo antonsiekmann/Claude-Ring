@@ -78,4 +78,23 @@ struct SessionLocator {
         guard let bundleID = info.hostBundleID, let app = runningApp(bundleID) else { return nil }
         return SessionLocation(app: app, tty: info.tty.flatMap { isHeld($0, date) ? $0 : nil })
     }
+
+    /// A session in the popover, only while it runs: nil once its pid
+    /// belongs to another program or it has no app.
+    func locate(_ session: ClaudeSession) -> SessionLocation? {
+        guard isAlive(session.pid, session.since), let app = hostApp(session.pid) else { return nil }
+        return SessionLocation(app: app, tty: terminal(session.pid))
+    }
+}
+
+/// What a click on a session in the popover does. The app delegate points it
+/// at `NotificationFocus.showSession(_:)`, which also selects the tab; true
+/// when something came forward.
+@MainActor
+enum SessionRowAction {
+    static var show: (ClaudeSession) -> Bool = { session in
+        guard let app = HostApp.of(session) else { return false }
+        HostApp.activate(app)
+        return true
+    }
 }

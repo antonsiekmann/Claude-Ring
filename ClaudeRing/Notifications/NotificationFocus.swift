@@ -189,6 +189,14 @@ final class NotificationFocus {
         selectTab(of: location)
     }
 
+    /// A click on a session in the popover: like `showTerminal(_:)`, but with
+    /// no hand-over armed for later, as usernoted brings nothing forward.
+    func showSession(_ location: SessionLocation) {
+        cancelPendingHandOver()
+        activator.handOver(to: location.app)
+        selectTab(of: location)
+    }
+
     /// After a click that opened nothing: back to the app that was in front,
     /// as Claude Ring has no window to show. A window of Claude Ring that was
     /// in use before the click keeps the focus.

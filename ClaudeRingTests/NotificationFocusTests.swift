@@ -228,6 +228,29 @@ struct NotificationFocusTests {
         #expect(activator.handOvers.first == iTermTarget)
     }
 
+    /// A click on a session in the popover: usernoted brings nothing
+    /// forward, so nothing waits for Claude Ring's activation.
+    @Test func `Shows a session from the popover with its tab and arms no second hand-over`() async throws {
+        let runner = RecordingScriptRunner()
+        let focus = makeFocus(runner)
+        focus.showSession(SessionLocation(app: iTermTarget, tty: "/dev/ttys001"))
+        try await waitForFocus { !runner.calls.isEmpty }
+
+        #expect(runner.calls.first?.arguments == ["/dev/ttys001"])
+        #expect(runner.calls.first?.source == TerminalTab.script(forBundleID: TerminalTab.iTermBundleID))
+        becomeActive()
+        #expect(activator.handOvers == [iTermTarget])
+    }
+
+    @Test func `Cancels a notification click's pending hand-over when a session is shown from the popover`() {
+        let focus = makeFocus()
+        focus.showTerminal(SessionLocation(app: terminalTarget, tty: nil))
+        focus.showSession(SessionLocation(app: iTermTarget, tty: nil))
+        becomeActive()
+
+        #expect(activator.handOvers == [terminalTarget, iTermTarget])
+    }
+
     @Test func `Selects the session's tab in Terminal`() async throws {
         let runner = RecordingScriptRunner()
         let focus = makeFocus(runner)
@@ -491,6 +514,25 @@ struct SessionLocatorTests {
         let found = locator(alive: true, host: iTermTarget, terminal: "/dev/ttys001").locate(stored, deliveredAt: delivered)
 
         #expect(found == SessionLocation(app: iTermTarget, tty: "/dev/ttys001"))
+    }
+
+    private func session(pid: Int32 = 15_014) -> ClaudeSession {
+        ClaudeSession(id: "s", pid: pid, projectName: "claude-ring", workingFolderName: nil,
+                      isBackground: false, activity: .working, since: delivered)
+    }
+
+    @Test func `Finds a running session's terminal and tab for the popover`() {
+        let found = locator(alive: true, host: iTermTarget, terminal: "/dev/ttys001").locate(session())
+
+        #expect(found == SessionLocation(app: iTermTarget, tty: "/dev/ttys001"))
+    }
+
+    /// The popover lists running sessions; one whose pid another program got
+    /// meanwhile, or one without an app, leads nowhere.
+    @Test func `Finds nothing for a session that isn't running or has no app`() {
+        #expect(locator(alive: false, host: iTermTarget, terminal: "/dev/ttys001").locate(session()) == nil)
+        #expect(locator(alive: true, host: nil, terminal: "/dev/ttys001").locate(session()) == nil)
+        #expect(locator(alive: true, host: ghosttyTarget, terminal: nil).locate(session()) == SessionLocation(app: ghosttyTarget, tty: nil))
     }
 
     @Test func `Finds the tab of a session that ended by what its notification stored`() {

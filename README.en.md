@@ -102,12 +102,13 @@ Applications. Open it again any time via **right-click ▸ Setup…** or **Setti
   Code sessions. Next to each session stands what it would have cost at API prices so far and how full
   its context is, in orange when it will be compacted soon; before the cost stands the model of its
   latest answer when the project name leaves room. Clicking a session brings its terminal or editor to
-  the front, right-clicking shows its transcript in Finder. In the popover, ⌘R refreshes, ⌘, opens the
-  settings and Esc closes it; the buttons' tooltips name the shortcuts. When it opens, the popover has
-  the keyboard right away without bringing Claude Ring to the front; a click elsewhere closes it, also on
-  another menu bar item or in another Claude Ring window. The first button in the footer opens the
-  statistics. Dragged away from the menu bar, the popover stays open as a small window above the others;
-  it closes with its close button, a click on the icon or the shortcut.
+  the front, in iTerm2 and Terminal with its window and tab, right-clicking shows its transcript in
+  Finder. In the popover, ⌘R refreshes, ⌘, opens the settings and Esc closes it; the buttons' tooltips
+  name the shortcuts. When it opens, the popover has the keyboard right away without bringing Claude Ring
+  to the front; a click elsewhere closes it, also on another menu bar item or in another Claude Ring
+  window. The first button in the footer opens the statistics. Dragged away from the menu bar, the
+  popover stays open as a small window above the others; it closes with its close button, a click on the
+  icon or the shortcut.
 - **Forecast:** below the session ring, when the limit will likely be reached at the pace so far
   (“Limit expected at 4:40 PM”) or that it lasts until the reset; the weekly card does the same for the
   week (“Expected to run out Wed 2:00 PM”). Optionally, a notification comes about 30 minutes ahead.
@@ -478,9 +479,11 @@ code of an aborted answer and the session kind, never any input or content. It p
 always exits successfully, so it can't disturb Claude Code. “Remove” takes everything out again.
 
 In the popover, clicking a session brings the app it runs in, its terminal or editor, to the front and
-closes the popover; the tooltip names the app. As with the notification, Claude Ring first checks that
-the process ID still belongs to the session, since macOS reuses them. Background sessions and sessions
-inside tmux don't run in such an app, so their rows can't be clicked.
+closes the popover; the tooltip names the app. In iTerm2 and Terminal the session's window and tab come
+forward too, as for a click on a notification, with the same question from macOS the first time. As with
+the notification, Claude Ring first checks that the process ID still belongs to the session, since macOS
+reuses them. Background sessions and sessions inside tmux don't run in such an app, so their rows can't
+be clicked.
 
 **Done notification:** when a session goes from working back to idle after working at least the time
 set (1 minute by default), “Claude Code is done” names the project folder and how long it worked;

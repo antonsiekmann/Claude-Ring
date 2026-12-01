@@ -63,6 +63,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Before the delegate is set: a click may have launched the app.
         notifier.onResponse = { [reopenGate] in reopenGate.noteNotificationResponse() }
         AppActivation.willShowOwnUI = { [notifier] in notifier.focus.cancelPendingHandOver() }
+        // A session in the popover leads to its tab, like its notification.
+        SessionRowAction.show = { [notifier] session in
+            guard let location = SessionLocator().locate(session) else { return false }
+            notifier.focus.showSession(location)
+            return true
+        }
         notifier.activate()
         notifier.removeAnnouncement(ifInstalled: updater.currentVersion)
         // Leftovers of an update that a crash or power loss cut short.

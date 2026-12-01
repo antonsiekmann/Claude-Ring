@@ -112,13 +112,13 @@ Willkommensfenster benutzt hat, bekommt es nach dem Update nicht zu sehen.
   Hinweis „Hintergrund“. Neben jeder Sitzung steht, was sie bisher zu API-Preisen gekostet hätte, davor
   das Modell ihrer letzten Antwort, wenn der Projektname Platz dafür lässt, und wie voll ihr Kontext ist,
   in Orange, wenn er bald komprimiert wird. Ein Klick auf eine Sitzung holt ihr Terminal oder ihren
-  Editor nach vorn, ein Rechtsklick zeigt ihr Protokoll im Finder. Im Popover aktualisiert ⌘R, ⌘, öffnet
-  die Einstellungen und Esc schließt es; die Tooltips der Knöpfe nennen die Kürzel. Beim Öffnen hat das
-  Popover gleich die Tastatur, ohne Claude Ring nach vorn zu holen; ein Klick daneben schließt es, auch
-  auf ein anderes Symbol der Menüleiste oder in ein anderes Fenster von Claude Ring. Der erste Knopf der
-  Fußleiste öffnet die Statistik. Von der Menüleiste weggezogen, bleibt das Popover als kleines Fenster
-  über den anderen offen; es schließt mit seinem Schließknopf, einem Klick aufs Symbol oder dem
-  Tastenkürzel.
+  Editor nach vorn, in iTerm2 und Terminal mit Fenster und Tab, ein Rechtsklick zeigt ihr Protokoll im
+  Finder. Im Popover aktualisiert ⌘R, ⌘, öffnet die Einstellungen und Esc schließt es; die Tooltips der
+  Knöpfe nennen die Kürzel. Beim Öffnen hat das Popover gleich die Tastatur, ohne Claude Ring nach vorn
+  zu holen; ein Klick daneben schließt es, auch auf ein anderes Symbol der Menüleiste oder in ein anderes
+  Fenster von Claude Ring. Der erste Knopf der Fußleiste öffnet die Statistik. Von der Menüleiste
+  weggezogen, bleibt das Popover als kleines Fenster über den anderen offen; es schließt mit seinem
+  Schließknopf, einem Klick aufs Symbol oder dem Tastenkürzel.
 - **Vorhersage:** Unter dem Sitzungsring steht, wann das Limit beim bisherigen Tempo voraussichtlich
   erreicht ist („Limit voraussichtlich um 16:40“) oder dass es bis zum Reset reicht; die Wochenkarte
   zeigt dasselbe für die Woche („Aufgebraucht voraussichtlich Mi., 14:00“). Auf Wunsch kommt etwa
@@ -521,11 +521,12 @@ heraus.
 Die Hooks nutzen Ereignisse, die es in aktuellen Claude-Code-Versionen gibt (getestet mit 2.1.294).
 Mit deutlich älteren Versionen, etwa über geteilte Dotfiles, besser nicht einrichten.
 
-Im Popover holt ein Klick auf eine Sitzung die App nach vorn, in der sie läuft, also ihr Terminal
-oder ihren Editor, und schließt das Popover; der Tooltip nennt die App. Wie bei der Mitteilung prüft
-Claude Ring vorher, ob die Prozess-ID noch zur Sitzung gehört, denn macOS vergibt sie neu.
-Hintergrundsitzungen und Sitzungen in tmux laufen in keiner solchen App, ihre Zeile lässt sich nicht
-anklicken.
+Im Popover holt ein Klick auf eine Sitzung die App nach vorn, in der sie läuft, also ihr Terminal oder
+ihren Editor, und schließt das Popover; der Tooltip nennt die App. In iTerm2 und Terminal kommen wie beim
+Klick auf eine Mitteilung auch Fenster und Tab der Sitzung nach vorn, mit derselben Frage von macOS beim
+ersten Mal. Wie bei der Mitteilung prüft Claude Ring vorher, ob die Prozess-ID noch zur Sitzung gehört,
+denn macOS vergibt sie neu. Hintergrundsitzungen und Sitzungen in tmux laufen in keiner solchen App, ihre
+Zeile lässt sich nicht anklicken.
 
 **Fertig-Mitteilung:** Geht eine Sitzung vom Arbeiten zurück auf frei, nachdem sie mindestens die
 eingestellte Zeit gearbeitet hat (Standard 1 Minute), kommt „Claude Code ist fertig“ mit Projektordner

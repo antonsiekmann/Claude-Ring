@@ -20,6 +20,8 @@ Release-Job ab.
   kopieren“ liefert zwei Zeilen, die Claude Rings Zeile darunter anhängen. Läuft die App nicht, bleibt
   die Zeile nach zehn Minuten leer; Ausschalten und „Vollständig entfernen“ nehmen nur den eigenen
   Eintrag heraus.
+- Ein Klick auf eine Sitzung im Popover holt in iTerm2 und Terminal auch Fenster und Tab der Sitzung
+  nach vorn, wie ein Klick auf ihre Mitteilung.
 
 ### Behoben
 
