@@ -3151,6 +3151,16 @@
         }
       }
     },
+    "Arbeitszeit als CSV exportieren …" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export Working Time as CSV…"
+          }
+        }
+      }
+    },
     "Bericht als PDF sichern …" : {
       "localizations" : {
         "en" : {
@@ -3191,6 +3201,26 @@
         }
       }
     },
+    "Die Arbeitszeit pro Tag und Projekt mit ihren Kosten als Tabelle sichern, etwa um sie einem Kunden in Rechnung zu stellen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save the working time per day and project with its cost as a spreadsheet, for example to bill a client"
+          }
+        }
+      }
+    },
+    "Die Arbeitszeit dieses Projekts pro Tag mit ihren Kosten als Tabelle sichern, etwa um sie einem Kunden in Rechnung zu stellen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save this project’s working time per day with its cost as a spreadsheet, for example to bill a client"
+          }
+        }
+      }
+    },
     "Die 30 Tage als PDF-Bericht sichern, mit Kosten, Modellen, Projekten und den teuersten Sitzungen, etwa für eine Spesenabrechnung" : {
       "localizations" : {
         "en" : {
@@ -3211,12 +3241,12 @@
         }
       }
     },
-    "Die Tagesdaten als CSV-Tabelle oder die 30 Tage als PDF-Bericht sichern" : {
+    "Die Tagesdaten oder die Arbeitszeit als CSV-Tabelle oder die 30 Tage als PDF-Bericht sichern" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Save the daily rows as a CSV spreadsheet or the 30 days as a PDF report"
+            "value" : "Save the daily rows or the working time as a CSV spreadsheet or the 30 days as a PDF report"
           }
         }
       }
@@ -5307,6 +5337,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The time between the answers of the same session, its subagents included. Pauses of more than %lld minutes don’t count, and sessions running at the same time each count on their own. The average covers the days Claude Code worked."
+          }
+        }
+      }
+    },
+    "Tagesverlauf heute" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Today’s timeline"
+          }
+        }
+      }
+    },
+    "Tagesverlauf am %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timeline of %@"
+          }
+        }
+      }
+    },
+    "Tagesverlauf" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timeline of the day"
+          }
+        }
+      }
+    },
+    "Nach Projekt" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "By project"
           }
         }
       }

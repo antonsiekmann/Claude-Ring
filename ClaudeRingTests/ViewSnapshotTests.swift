@@ -631,11 +631,13 @@ struct ViewSnapshotTests {
     @Test(.enabled(if: directory != nil))
     func `Render the working time of the statistics`() throws {
         let records = Self.workingTimeRecords()
-        let workingTime = WorkingTime(records: records, statistics: TokenStatistics(records: records))
-        try Self.write(WorkingTimeSection(workingTime: workingTime).padding(20)
+        let statistics = TokenStatistics(records: records)
+        let workingTime = WorkingTime(records: records, statistics: statistics)
+        let projects = ProjectWorkingTime(workingTime: workingTime, statistics: statistics)
+        try Self.write(WorkingTimeSection(workingTime: workingTime, projects: projects).padding(20)
             .frame(width: StatisticsView.minimumSize.width), name: "statistics-working-time-narrow")
         let busiest = workingTime.daily.max { $0.seconds < $1.seconds }?.start
-        try Self.write(WorkingTimeSection(workingTime: workingTime, initialSelection: busiest).padding(20)
+        try Self.write(WorkingTimeSection(workingTime: workingTime, projects: projects, initialSelection: busiest).padding(20)
             .frame(width: 720), name: "statistics-working-time")
 
         let settings = AppSettings(defaults: store.defaults)
@@ -643,6 +645,40 @@ struct ViewSnapshotTests {
         tokens.showPreview(records: records)
         try Self.write(StatisticsContent(tokenUsage: tokens, settings: settings, monitor: UsageMonitor(settings: settings))
             .padding(20).frame(width: 720), name: "statistics-working-time-window")
+    }
+
+    /// The working time by project in four weeks of eight projects, two of
+    /// them namesakes and one with a long folder name: at the window's
+    /// minimum width with today's course, wider with the busiest day under
+    /// the pointer, then one project alone without the list, and the window
+    /// with the header's exports, wide and narrow. Built step by step for the
+    /// CI's compiler.
+    @Test(.enabled(if: directory != nil))
+    func `Render the working time per project and a day's course`() throws {
+        let records: [TokenUsageRecord] = Self.projectWorkingTimeRecords()
+        let statistics = TokenStatistics(records: records)
+        let workingTime = WorkingTime(records: records, statistics: statistics)
+        let projects = ProjectWorkingTime(workingTime: workingTime, statistics: statistics)
+        try Self.write(WorkingTimeSection(workingTime: workingTime, projects: projects).padding(20)
+            .frame(width: StatisticsView.minimumSize.width), name: "statistics-working-time-projects-narrow")
+        let busiest: Date? = workingTime.daily.max { $0.seconds < $1.seconds }?.start
+        try Self.write(WorkingTimeSection(workingTime: workingTime, projects: projects, initialSelection: busiest).padding(20)
+            .frame(width: 720), name: "statistics-working-time-projects")
+
+        let projectRecords: [TokenUsageRecord] = ProjectFilter.records(records, of: "-Users-me-claude-ring")
+        let projectStatistics = TokenStatistics(records: projectRecords)
+        let projectTime = WorkingTime(records: projectRecords, statistics: projectStatistics)
+        let oneProject = ProjectWorkingTime(workingTime: projectTime, statistics: projectStatistics)
+        try Self.write(WorkingTimeSection(workingTime: projectTime, projects: oneProject, showsProjects: false).padding(20)
+            .frame(width: StatisticsView.minimumSize.width), name: "statistics-working-time-one-project-narrow")
+
+        let settings = AppSettings(defaults: store.defaults)
+        let tokens = TokenUsageStore(directory: FileManager.default.temporaryDirectory.appending(path: "statistics-\(UUID())"))
+        tokens.showPreview(records: records)
+        try Self.write(StatisticsContent(tokenUsage: tokens, settings: settings, monitor: UsageMonitor(settings: settings))
+            .padding(20).frame(width: 720), name: "statistics-working-time-projects-window")
+        try Self.write(StatisticsContent(tokenUsage: tokens, settings: settings, monitor: UsageMonitor(settings: settings))
+            .padding(20).frame(width: StatisticsView.minimumSize.width), name: "statistics-working-time-projects-window-narrow")
     }
 
     /// The note about a disturbance at Anthropic, and the settings for it and
@@ -1372,6 +1408,49 @@ struct ViewSnapshotTests {
                         ))
                     }
                     time += Double(50 + (step * 37) % 120)
+                    step += 1
+                }
+            }
+        }
+        return records
+    }
+
+    /// Four weeks of work on eight projects: claude-ring every working day,
+    /// beside it shop-app or Ticketverkauf, starting while claude-ring still
+    /// runs, in the afternoon one of two folders named "website" or one with
+    /// a long name, and on some days dotfiles or notes at the end. A weekend
+    /// only now and then. Built step by step for the CI's compiler.
+    private static func projectWorkingTimeRecords(now: Date = .now) -> [TokenUsageRecord] {
+        let calendar = Calendar.current
+        let today: Date = calendar.startOfDay(for: now)
+        let starts: [Int] = [8 * 60 + 30, 9 * 60 + 15, 13 * 60 + 30, 16 * 60]
+        let afternoon: [String] = [
+            "/Users/me/website", "/Users/me/kunden/website", "/Users/me/ein-projekt-mit-einem-wirklich-sehr-langen-ordnernamen",
+        ]
+        var records: [TokenUsageRecord] = []
+        for offset in 0..<30 {
+            guard let day: Date = calendar.date(byAdding: .day, value: -offset, to: today) else { continue }
+            let weekday: Int = calendar.component(.weekday, from: day)
+            let isWeekend: Bool = weekday == 1 || weekday == 7
+            if isWeekend && offset % 3 != 0 { continue }
+            let sessions: Int = isWeekend ? 1 : (offset % 3 == 0 ? 4 : 3)
+            let beside: String = offset % 2 == 0 ? "/Users/me/shop-app" : "/Users/me/Ticketverkauf"
+            let evening: String = offset % 2 == 0 ? "/Users/me/dotfiles" : "/Users/me/notes"
+            let folders: [String] = ["/Users/me/claude-ring", beside, afternoon[offset % 3], evening]
+            for index in 0..<sessions {
+                let folder: String = folders[index]
+                let key: String = folder.replacing("/", with: "-")
+                let start: Date = day.addingTimeInterval(Double((starts[index] + (offset % 4) * 20) * 60))
+                let length: Double = Double(35 + (offset * 13 + index * 29) % 100) * 60
+                var time: Double = 0
+                var step: Int = 0
+                while time <= length {
+                    records.append(TokenUsageRecord(
+                        date: start.addingTimeInterval(time), model: "claude-opus-5-5",
+                        counts: TokenCounts(input: 600, output: 3_000, cacheWrite5m: 9_000, cacheRead: 250_000),
+                        cost: 0.8, sessionID: "\(offset)-\(index)", projectKey: key, cwd: folder
+                    ))
+                    time += Double(45 + (step * 41) % 140)
                     step += 1
                 }
             }
