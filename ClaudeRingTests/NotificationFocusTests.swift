@@ -4,14 +4,73 @@ import Testing
 @testable import ClaudeRing
 
 /// Records hand-overs instead of activating apps; the test host is never
-/// active, so the tests say whether Claude Ring is.
+/// active, so the tests say whether Claude Ring is and whether one of its
+/// windows has the keyboard focus.
 @MainActor
 final class RecordingActivator: AppActivating {
     var isActive = false
+    var hasKeyWindow = false
     private(set) var handOvers: [AppTarget] = []
 
     func handOver(to app: AppTarget) {
         handOvers.append(app)
+    }
+}
+
+/// Records pages instead of opening them; the test says which browser runs
+/// and when it has the page.
+@MainActor
+final class RecordingPageOpener: PageOpening {
+    /// The browser that runs already; nil while it still has to launch.
+    var browser: AppTarget?
+    private(set) var opened: [URL] = []
+    private var completions: [@MainActor @Sendable (AppTarget?) -> Void] = []
+
+    init(browser: AppTarget? = nil) {
+        self.browser = browser
+    }
+
+    func runningBrowser(for url: URL) -> AppTarget? {
+        browser
+    }
+
+    func open(_ url: URL, opened completion: @escaping @MainActor @Sendable (AppTarget?) -> Void) {
+        opened.append(url)
+        completions.append(completion)
+    }
+
+    /// What Launch Services reports once the browser has the page.
+    func finish(with app: AppTarget?) {
+        let pending = completions
+        completions = []
+        for completion in pending {
+            completion(app)
+        }
+    }
+}
+
+/// Holds every script until the test lets it end, as macOS's question
+/// holds the first one: tests never send Apple Events.
+final class HeldScriptRunner: ScriptRunning, @unchecked Sendable {
+    private let lock = NSLock()
+    private var held: [CheckedContinuation<String?, Never>] = []
+
+    var waiting: Int { lock.withLock { held.count } }
+
+    func run(_ source: String, arguments: [String], timeout: Duration) async -> String? {
+        await withCheckedContinuation { continuation in
+            lock.withLock { held.append(continuation) }
+        }
+    }
+
+    func finish(with result: String?) {
+        let continuations = lock.withLock {
+            defer { held = [] }
+            return held
+        }
+        for continuation in continuations {
+            continuation.resume(returning: result)
+        }
     }
 }
 
@@ -64,17 +123,25 @@ let chromeTarget = AppTarget(processIdentifier: 54_774, bundleIdentifier: "com.g
 @MainActor
 struct NotificationFocusTests {
     private let activator = RecordingActivator()
+    private let opener = RecordingPageOpener()
     private let center = NotificationCenter()
     private let clock = FocusClock()
+    private let page = URL(string: "https://status.claude.com")!
 
-    private func makeFocus(_ runner: RecordingScriptRunner = RecordingScriptRunner()) -> NotificationFocus {
+    private func makeFocus(_ runner: any ScriptRunning = RecordingScriptRunner()) -> NotificationFocus {
         let clock = clock
-        return NotificationFocus(activator: activator, runner: runner, center: center, now: { clock.now })
+        return NotificationFocus(activator: activator, runner: runner, opener: opener, center: center, now: { clock.now })
     }
 
     /// What AppKit posts when usernoted brings Claude Ring to the front.
     private func becomeActive() {
         center.post(name: NSApplication.didBecomeActiveNotification, object: nil)
+    }
+
+    /// Claude Ring is active, brought forward at the clock's time.
+    private func broughtForward(_ focus: NotificationFocus) {
+        focus.history.noteActivation(of: AppTarget(processIdentifier: getpid(), bundleIdentifier: nil), isOwn: true, at: clock.now)
+        activator.isActive = true
     }
 
     @Test func `Hands the focus to the terminal at once and again when Claude Ring is brought forward`() {
@@ -92,13 +159,40 @@ struct NotificationFocusTests {
         #expect(activator.handOvers == [ghosttyTarget, ghosttyTarget])
     }
 
-    @Test func `Leaves an activation after two seconds alone`() {
+    @Test func `Leaves an activation after the click's window alone`() {
         let focus = makeFocus()
         focus.showTerminal(SessionLocation(app: ghosttyTarget, tty: nil))
-        clock.advance(2.5)
+        clock.advance(NotificationFocus.window + 0.5)
         becomeActive()
 
         #expect(activator.handOvers == [ghosttyTarget])
+    }
+
+    /// usernoted was faster than the response: nothing is left to undo, so
+    /// a click on the torn-off popover right after keeps the focus.
+    @Test func `Arms no second hand-over when usernoted brought Claude Ring forward first`() {
+        let focus = makeFocus()
+        broughtForward(focus)
+        clock.advance(0.01)
+        focus.showTerminal(SessionLocation(app: ghosttyTarget, tty: nil))
+        #expect(activator.handOvers == [ghosttyTarget])
+
+        clock.advance(0.5)
+        becomeActive()
+        #expect(activator.handOvers == [ghosttyTarget])
+    }
+
+    /// A window of Claude Ring was in use before the click, so usernoted's
+    /// bring-front is still to come.
+    @Test func `Hands over again when Claude Ring was in use long before the click`() {
+        let focus = makeFocus()
+        broughtForward(focus)
+        clock.advance(60)
+        focus.showTerminal(SessionLocation(app: ghosttyTarget, tty: nil))
+        clock.advance(0.007)
+        becomeActive()
+
+        #expect(activator.handOvers == [ghosttyTarget, ghosttyTarget])
     }
 
     @Test func `Leaves a window that Claude Ring opens on purpose alone`() {
@@ -179,6 +273,36 @@ struct NotificationFocusTests {
         #expect(activator.handOvers == [iTermTarget, iTermTarget])
     }
 
+    /// macOS's question held the script; meanwhile people turned to the
+    /// statistics window, which answering it or the timeout leaves alone.
+    @Test func `Leaves a window of Claude Ring alone that people turned to while the script waited`() async throws {
+        let runner = HeldScriptRunner()
+        let focus = makeFocus(runner)
+        focus.showTerminal(SessionLocation(app: iTermTarget, tty: "/dev/ttys001"))
+        try await waitForFocus { runner.waiting == 1 }
+
+        activator.isActive = true
+        activator.hasKeyWindow = true
+        runner.finish(with: nil)
+        await focus.scriptTask?.value
+
+        #expect(runner.waiting == 0)
+        #expect(activator.handOvers == [iTermTarget])
+    }
+
+    @Test func `Hands the focus over after macOS's question when Claude Ring holds it without a window`() async throws {
+        let runner = HeldScriptRunner()
+        let focus = makeFocus(runner)
+        focus.showTerminal(SessionLocation(app: iTermTarget, tty: "/dev/ttys001"))
+        try await waitForFocus { runner.waiting == 1 }
+
+        activator.isActive = true
+        runner.finish(with: "found")
+        await focus.scriptTask?.value
+
+        #expect(activator.handOvers == [iTermTarget, iTermTarget])
+    }
+
     @Test func `Leaves the focus alone after the script while Claude Ring doesn't hold it`() async throws {
         let runner = RecordingScriptRunner()
         let focus = makeFocus(runner)
@@ -223,14 +347,108 @@ struct NotificationFocusTests {
         #expect(activator.handOvers.isEmpty)
     }
 
-    @Test func `Lets the browser keep the focus after opening the status page`() {
+    @Test func `Lets the browser keep the focus after opening a page`() {
         let focus = makeFocus()
-        focus.keepFocusAway()
+        opener.browser = chromeTarget
+        focus.openPage(page)
         // The browser became active, then usernoted brought Claude Ring forward.
         focus.history.noteActivation(of: chromeTarget, isOwn: false, at: clock.now)
         becomeActive()
 
+        #expect(opener.opened == [page])
         #expect(activator.handOvers == [chromeTarget])
+    }
+
+    /// usernoted's bring-front lands before the browser's activation counts:
+    /// the focus goes to the browser, not to the terminal in front before.
+    @Test func `Hands the focus to the browser when usernoted is faster than the browser`() {
+        let focus = makeFocus()
+        focus.history.noteActivation(of: iTermTarget, isOwn: false, at: clock.now)
+        opener.browser = chromeTarget
+        focus.openPage(page)
+        #expect(activator.handOvers.isEmpty)
+
+        clock.advance(0.019)
+        becomeActive()
+        focus.history.noteActivation(of: chromeTarget, isOwn: false, at: clock.now)
+        opener.finish(with: chromeTarget)
+
+        #expect(activator.handOvers == [chromeTarget])
+    }
+
+    /// The browser still launches when usernoted brings Claude Ring forward;
+    /// the app in front before must not get the focus meanwhile.
+    @Test func `Hands the focus to a browser that still launched once it has the page`() {
+        let focus = makeFocus()
+        focus.history.noteActivation(of: iTermTarget, isOwn: false, at: clock.now)
+        focus.openPage(page)
+        clock.advance(0.019)
+        becomeActive()
+        #expect(activator.handOvers.isEmpty)
+
+        activator.isActive = true
+        clock.advance(1.5)
+        opener.finish(with: chromeTarget)
+
+        #expect(activator.handOvers == [chromeTarget])
+    }
+
+    @Test func `Leaves a window of Claude Ring alone that people turned to while the browser launched`() {
+        let focus = makeFocus()
+        focus.openPage(page)
+        activator.isActive = true
+        activator.hasKeyWindow = true
+        opener.finish(with: chromeTarget)
+
+        #expect(activator.handOvers.isEmpty)
+    }
+
+    /// The browser had the page before usernoted's bring-front landed.
+    @Test func `Hands a later bring-front to the browser once it has the page`() {
+        let focus = makeFocus()
+        focus.history.noteActivation(of: iTermTarget, isOwn: false, at: clock.now)
+        focus.openPage(page)
+        opener.finish(with: chromeTarget)
+        #expect(activator.handOvers.isEmpty)
+
+        becomeActive()
+        #expect(activator.handOvers == [chromeTarget])
+    }
+
+    @Test func `Gives the focus back when the page didn't open`() {
+        let focus = makeFocus()
+        focus.history.noteActivation(of: iTermTarget, isOwn: false, at: clock.now)
+        focus.openPage(page)
+        becomeActive()
+        activator.isActive = true
+        opener.finish(with: nil)
+
+        #expect(activator.handOvers == [iTermTarget])
+    }
+
+    @Test func `Arms no second hand-over for a page when usernoted brought Claude Ring forward first`() {
+        let focus = makeFocus()
+        opener.browser = chromeTarget
+        broughtForward(focus)
+        clock.advance(0.01)
+        focus.openPage(page)
+        // The browser came to the front; later people click a window of Claude Ring.
+        activator.isActive = false
+        opener.finish(with: chromeTarget)
+        clock.advance(0.5)
+        becomeActive()
+
+        #expect(activator.handOvers.isEmpty)
+    }
+
+    @Test func `Leaves a later click's focus to that click`() {
+        let focus = makeFocus()
+        focus.openPage(page)
+        focus.showTerminal(SessionLocation(app: ghosttyTarget, tty: nil))
+        activator.isActive = true
+        opener.finish(with: chromeTarget)
+
+        #expect(activator.handOvers == [ghosttyTarget])
     }
 }
 

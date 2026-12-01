@@ -67,14 +67,16 @@ struct WaitingNotificationClickTests {
     private let store = TestDefaults()
     private let activator = RecordingActivator()
     private let runner = RecordingScriptRunner()
+    private let opener = RecordingPageOpener()
     private let center = NotificationCenter()
     private let clock = FocusClock()
 
-    /// A notifier whose clicks hand the focus to a recorder, never to a real app.
+    /// A notifier whose clicks hand the focus to a recorder, never to a real
+    /// app, and open no browser.
     private func makeNotifier(locator: SessionLocator = SessionLocator()) -> UsageNotifier {
         let notifier = UsageNotifier(settings: AppSettings(defaults: store.defaults), defaults: store.defaults)
         let clock = clock
-        notifier.focus = NotificationFocus(activator: activator, runner: runner, center: center, now: { clock.now })
+        notifier.focus = NotificationFocus(activator: activator, runner: runner, opener: opener, center: center, now: { clock.now })
         notifier.locator = locator
         return notifier
     }
@@ -162,16 +164,18 @@ struct WaitingNotificationClickTests {
         #expect(activator.handOvers.isEmpty)
     }
 
+    /// In the order of the log: the response, then usernoted's bring-front
+    /// before the browser's activation counts.
     @Test func `Leaves the browser in front after opening the status page`() {
         let notifier = makeNotifier()
-        var opened: [URL] = []
-        notifier.openURL = { opened.append($0) }
+        opener.browser = chromeTarget
+        notifier.focus.history.noteActivation(of: iTermTarget, isOwn: false, at: clock.now)
 
         notifier.handle(click("incident-abc"))
-        notifier.focus.history.noteActivation(of: chromeTarget, isOwn: false, at: clock.now)
+        clock.advance(0.019)
         becomeActive()
 
-        #expect(opened == [AnthropicStatus.pageURL])
+        #expect(opener.opened == [AnthropicStatus.pageURL])
         #expect(activator.handOvers == [chromeTarget])
     }
 

@@ -338,15 +338,10 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
              body: incident.name, threadIdentifier: "status")
     }
 
-    /// Opens the status page; tests collect the address instead. Internal
-    /// for tests.
-    @ObservationIgnored var openURL: @MainActor (URL) -> Void = { NSWorkspace.shared.open($0) }
-
-    /// The browser takes the focus itself; usernoted's bring-front of Claude
-    /// Ring must not take it back.
+    /// In the browser, which keeps the focus also when usernoted brings
+    /// Claude Ring forward before the browser is in front.
     private func openStatusPage() {
-        openURL(AnthropicStatus.pageURL)
-        focus.keepFocusAway()
+        focus.openPage(AnthropicStatus.pageURL)
     }
 
     // MARK: Context, budget and weekly digest

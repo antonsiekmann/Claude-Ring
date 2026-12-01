@@ -328,7 +328,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = "Claude Ring";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
 				INFOPLIST_KEY_LSUIElement = YES;
-				INFOPLIST_KEY_NSAppleEventsUsageDescription = "Nach einem Klick auf eine Mitteilung holt Claude Ring das Fenster und den Tab der Claude-Code-Sitzung in iTerm2 oder Terminal nach vorn. Es wählt dort nur Fenster und Tab aus.";
+				INFOPLIST_KEY_NSAppleEventsUsageDescription = "Nach einem Klick auf eine Mitteilung holt Claude Ring das Fenster und den Tab der Claude-Code-Sitzung in iTerm2 oder Terminal nach vorn. Es wählt dort nur Fenster und Tab aus. Da Claude Ring nur ad-hoc signiert ist, fragt macOS nach einem Update erneut.";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "© 2026 Anton Siekmann. GPL-3.0. Inoffiziell, nicht mit Anthropic verbunden.";
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks";
 				MARKETING_VERSION = 1.0.0;
@@ -357,7 +357,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = "Claude Ring";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
 				INFOPLIST_KEY_LSUIElement = YES;
-				INFOPLIST_KEY_NSAppleEventsUsageDescription = "Nach einem Klick auf eine Mitteilung holt Claude Ring das Fenster und den Tab der Claude-Code-Sitzung in iTerm2 oder Terminal nach vorn. Es wählt dort nur Fenster und Tab aus.";
+				INFOPLIST_KEY_NSAppleEventsUsageDescription = "Nach einem Klick auf eine Mitteilung holt Claude Ring das Fenster und den Tab der Claude-Code-Sitzung in iTerm2 oder Terminal nach vorn. Es wählt dort nur Fenster und Tab aus. Da Claude Ring nur ad-hoc signiert ist, fragt macOS nach einem Update erneut.";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "© 2026 Anton Siekmann. GPL-3.0. Inoffiziell, nicht mit Anthropic verbunden.";
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks";
 				MARKETING_VERSION = 1.0.0;

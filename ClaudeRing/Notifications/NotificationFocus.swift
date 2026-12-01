@@ -18,6 +18,10 @@ extension AppTarget {
 protocol AppActivating {
     /// Whether Claude Ring is the active app.
     var isActive: Bool { get }
+    /// Whether a window of Claude Ring takes the keystrokes, as when people
+    /// work in it. usernoted's bring-front leaves none while no window of
+    /// Claude Ring is open.
+    var hasKeyWindow: Bool { get }
     func handOver(to app: AppTarget)
 }
 
@@ -29,6 +33,7 @@ protocol AppActivating {
 @MainActor
 struct SystemActivator: AppActivating {
     var isActive: Bool { NSApp.isActive }
+    var hasKeyWindow: Bool { NSApp.keyWindow != nil }
 
     func handOver(to target: AppTarget) {
         guard !AppEnvironment.isRunningTests,
@@ -36,6 +41,37 @@ struct SystemActivator: AppActivating {
               app.bundleIdentifier == target.bundleIdentifier, !app.isTerminated
         else { return }
         HostApp.activate(app)
+    }
+}
+
+/// Opens web pages in the browser; tests record them instead.
+@MainActor
+protocol PageOpening {
+    /// The browser that shows `url`, if it runs already.
+    func runningBrowser(for url: URL) -> AppTarget?
+    /// Opens `url`; `opened` gets the browser once it has the page, nil if
+    /// that failed.
+    func open(_ url: URL, opened: @escaping @MainActor @Sendable (AppTarget?) -> Void)
+}
+
+/// The default browser, through Launch Services.
+@MainActor
+struct WorkspacePageOpener: PageOpening {
+    func runningBrowser(for url: URL) -> AppTarget? {
+        guard let appURL = NSWorkspace.shared.urlForApplication(toOpen: url),
+              let bundleID = Bundle(url: appURL)?.bundleIdentifier
+        else { return nil }
+        return NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first { !$0.isTerminated }.map(AppTarget.init)
+    }
+
+    func open(_ url: URL, opened: @escaping @MainActor @Sendable (AppTarget?) -> Void) {
+        // Tests never open a browser.
+        guard !AppEnvironment.isRunningTests else { return }
+        // A browser that isn't running yet is known once it has launched.
+        NSWorkspace.shared.open(url, configuration: NSWorkspace.OpenConfiguration()) { app, _ in
+            let browser = app.map(AppTarget.init)
+            Task { @MainActor in opened(browser) }
+        }
     }
 }
 
@@ -67,12 +103,13 @@ struct FocusHistory: Equatable {
 /// Claude Ring to the front for every click, before or after the delegate
 /// hears of it (in the log 7 ms after Claude Ring had handed the focus to
 /// iTerm2), so a hand-over happens at once and once more if Claude Ring
-/// becomes active shortly after.
+/// becomes active shortly after; not when usernoted was first.
 @MainActor
 final class NotificationFocus {
-    /// How long after a click Claude Ring's activation still counts as
-    /// usernoted bringing it forward for that click.
-    static let window: TimeInterval = 2
+    /// How close to a click Claude Ring's activation still counts as
+    /// usernoted bringing it forward for that click. In the log it came
+    /// 19 ms after the response; a later one is people's own.
+    static let window: TimeInterval = 1
     /// The first script waits for people to answer macOS's question.
     static let scriptTimeout: Duration = .seconds(60)
     /// Shows in the unified log next to usernoted's lines for a click.
@@ -80,13 +117,15 @@ final class NotificationFocus {
 
     private let activator: any AppActivating
     private let runner: any ScriptRunning
+    private let opener: any PageOpening
     private let center: NotificationCenter
     private let now: () -> Date
     /// Internal for tests.
     var history = FocusHistory()
     private var pendingObserver: NSObjectProtocol?
     private var pendingExpiry: Task<Void, Never>?
-    private var scriptTask: Task<Void, Never>?
+    /// Selects the tab of the latest click. Internal for tests.
+    private(set) var scriptTask: Task<Void, Never>?
     /// Counts clicks and Claude Ring's own windows: a follow-up of an
     /// earlier click then does nothing.
     private var generation = 0
@@ -97,11 +136,13 @@ final class NotificationFocus {
     init(
         activator: any AppActivating = SystemActivator(),
         runner: any ScriptRunning = OSAScriptRunner(),
+        opener: any PageOpening = WorkspacePageOpener(),
         center: NotificationCenter = .default,
         now: @escaping () -> Date = Date.init
     ) {
         self.activator = activator
         self.runner = runner
+        self.opener = opener
         self.center = center
         self.now = now
     }
@@ -139,10 +180,12 @@ final class NotificationFocus {
     /// active right after. In iTerm2 and Terminal the session's tab comes
     /// forward too; without permission, or if the tab is gone, the app alone.
     func showTerminal(_ location: SessionLocation) {
-        cancelPendingHandOver()
+        let broughtForward = beginClick()
         let app = location.app
         activator.handOver(to: app)
-        handOverOnActivation { app }
+        if !broughtForward {
+            handOverOnActivation { app }
+        }
         selectTab(of: location)
     }
 
@@ -150,21 +193,34 @@ final class NotificationFocus {
     /// as Claude Ring has no window to show. A window of Claude Ring that was
     /// in use before the click keeps the focus.
     func returnFocus() {
-        cancelPendingHandOver()
+        let broughtForward = beginClick()
         guard activator.isActive else {
             handOverOnActivation { [weak self] in self?.history.previous }
             return
         }
-        guard history.becameActiveRecently(before: now(), within: Self.window), let previous = history.previous else { return }
+        guard broughtForward, let previous = history.previous else { return }
         activator.handOver(to: previous)
     }
 
-    /// After a click that opened a page in the browser, which takes the
-    /// focus itself: if usernoted brings Claude Ring forward afterwards, the
-    /// focus goes back to the app before it.
-    func keepFocusAway() {
-        cancelPendingHandOver()
-        handOverOnActivation { [weak self] in self?.history.previous }
+    /// A page in the browser, which takes the focus itself. usernoted may
+    /// bring Claude Ring forward before the browser has come to the front,
+    /// so the focus then goes to the browser, not to the app in front before
+    /// the click; a browser that still launches gets it once it has the page.
+    func openPage(_ url: URL) {
+        let broughtForward = beginClick()
+        let generation = generation
+        let browser = PageBrowser(opener.runningBrowser(for: url))
+        if !broughtForward {
+            handOverOnActivation { browser.app }
+        }
+        opener.open(url) { [weak self] app in
+            guard let self, self.generation == generation else { return }
+            // Nothing opened: back to the app in front before, as after a
+            // click that opens nothing.
+            guard let target = app ?? self.history.previous else { return }
+            browser.app = target
+            self.handOverIfStillInFront(to: target, generation: generation)
+        }
     }
 
     /// For each click, and when Claude Ring shows a window or the popover on
@@ -172,6 +228,15 @@ final class NotificationFocus {
     func cancelPendingHandOver() {
         generation += 1
         removePendingObserver()
+    }
+
+    /// Ends what an earlier click left pending. True when usernoted brought
+    /// Claude Ring forward for this click already, before its response came:
+    /// then no bring-front is left to undo, and a one-shot would only take
+    /// the focus from a window of Claude Ring people click right after.
+    private func beginClick() -> Bool {
+        cancelPendingHandOver()
+        return activator.isActive && history.becameActiveRecently(before: now(), within: Self.window)
     }
 
     /// One-shot, gone after use or after `window`.
@@ -185,7 +250,11 @@ final class NotificationFocus {
             MainActor.assumeIsolated {
                 guard let self, self.generation == generation else { return }
                 self.removePendingObserver()
-                guard self.now().timeIntervalSince(armedAt) <= Self.window, let app = target() else { return }
+                guard self.now().timeIntervalSince(armedAt) <= Self.window else { return }
+                guard let app = target() else {
+                    Self.logger.info("Brought forward after the click; the app to hand over to isn't known yet")
+                    return
+                }
                 Self.logger.info("Brought forward after the click; handing over again to \(app.bundleIdentifier ?? "?", privacy: .public)")
                 self.activator.handOver(to: app)
             }
@@ -195,6 +264,16 @@ final class NotificationFocus {
             guard !Task.isCancelled, let self, self.generation == generation else { return }
             self.removePendingObserver()
         }
+    }
+
+    /// After a script or a browser that took a while: the focus goes on
+    /// only while Claude Ring holds it with no window, as usernoted's
+    /// bring-front or macOS's question leave it. A window of Claude Ring
+    /// that people turned to meanwhile keeps it.
+    private func handOverIfStillInFront(to app: AppTarget, generation: Int) {
+        guard self.generation == generation, activator.isActive, !activator.hasKeyWindow else { return }
+        Self.logger.info("Still in front without a window; handing over to \(app.bundleIdentifier ?? "?", privacy: .public)")
+        activator.handOver(to: app)
     }
 
     private func removePendingObserver() {
@@ -220,8 +299,19 @@ final class NotificationFocus {
             Self.logger.notice("Tab in \(app.bundleIdentifier ?? "?", privacy: .public): \(result ?? "script failed", privacy: .public)")
             // Found or not: if usernoted or macOS's question left the focus
             // with Claude Ring meanwhile, the terminal gets it.
-            guard !Task.isCancelled, let self, self.generation == generation, self.activator.isActive else { return }
-            self.activator.handOver(to: app)
+            guard !Task.isCancelled, let self else { return }
+            self.handOverIfStillInFront(to: app, generation: generation)
         }
+    }
+}
+
+/// The browser of a page click: known at once while it runs, otherwise once
+/// it has the page.
+@MainActor
+private final class PageBrowser {
+    var app: AppTarget?
+
+    init(_ app: AppTarget?) {
+        self.app = app
     }
 }

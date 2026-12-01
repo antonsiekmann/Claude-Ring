@@ -63,7 +63,8 @@ Applications. Open it again any time via **right-click ▸ Setup…** or **Setti
   answer or approval, a notification names its project folder. Claude Code itself reports an open
   approval only after 6 seconds, so for approvals the notification comes about 16 seconds after the
   prompt. It leaves Notification Center as soon as the session continues. Clicking it brings the
-  session's terminal or editor to the front (for background sessions it opens the popover). Can be
+  session's terminal or editor to the front, in iTerm2 and Terminal with its window and tab (see
+  [Claude Code status](#claude-code-status)); for background sessions it opens the popover. Can be
   turned off under Notifications ▸ Claude Code.
 - **Notification when Claude Code is done:** when a session is done after working at least a minute
   (adjustable from 30 seconds to 5 minutes), a notification names its project folder and how long it
@@ -489,7 +490,18 @@ notification says “Claude Code hit the usage limit” or “Claude Code was in
 you interrupt with Esc (Claude Code reports that as idle only a minute later), for background sessions,
 or for work that was already running when the app started. It comes 5 seconds after the end, so an
 answer that goes on right away (say, because of a Stop hook) sends none, and it leaves Notification
-Center once the session works again or ends. Clicking it brings the terminal or editor to the front.
+Center once the session works again or ends.
+
+**Clicking a notification:** for “Claude Code is waiting for you”, “Claude Code is done”, “Context
+nearly full” and an expensive session that still runs, a click brings the session's terminal or
+editor to the front, even after the session ended while its tab is still open; Claude Ring itself
+stays in the background. In iTerm2 and Terminal the session's window and tab come forward too. For
+that, macOS asks on the first click whether Claude Ring may control iTerm2 or Terminal (later under
+System Settings ▸ Privacy & Security ▸ Automation); Claude Ring only selects the window and tab there.
+As the app is only ad-hoc signed, macOS doesn't recognize a new version as the same app and asks
+again after every update. Without permission, only the app comes forward. Notifications about limits,
+resets and forecasts open nothing, and the focus stays with the app that was in front; an incident
+notification opens the status page in the browser.
 
 ## Updates
 
@@ -517,7 +529,8 @@ entries in `~/.claude/settings.json` (nothing else in it changes), `~/Library/Ap
 Support/ClaudeRing`, the preferences with the usage history, the login item and delivered
 notifications, caches and leftovers
 of interrupted updates, and the app itself if it is in Applications (to the Trash). Claude Code and its
-sign-in are never touched.
+sign-in are never touched. macOS itself manages the entry under System Settings ▸ Notifications and
+the permission under Privacy & Security ▸ Automation, so they stay.
 
 ## Development
 
