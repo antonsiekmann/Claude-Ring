@@ -252,10 +252,12 @@ private struct DailyCostPlot: View {
     }
 }
 
-/// Which prices all amounts of the window are at, and a link to the current
-/// ones: the table built into the app gets older, Anthropic's page doesn't.
+/// Which prices all amounts of the window are at, a link to the current
+/// ones, as the table built into the app gets older and Anthropic's page
+/// doesn't, and the built-in table in a popover.
 private struct PricesAsOfCaption: View {
     @Environment(\.locale) private var locale
+    @State private var showsPriceList = false
 
     var body: some View {
         HStack(spacing: 8) {
@@ -265,6 +267,12 @@ private struct PricesAsOfCaption: View {
                 Link("Preise ansehen", destination: url)
                     .help("Die aktuellen API-Preise auf der Website von Anthropic öffnen")
             }
+            Button("Eingebaute Preise") { showsPriceList = true }
+                .buttonStyle(.link)
+                .help("Die Listenpreise aller Modelle zeigen, mit denen die App rechnet")
+                .popover(isPresented: $showsPriceList) {
+                    PriceListPopover()
+                }
         }
         .font(.caption)
     }

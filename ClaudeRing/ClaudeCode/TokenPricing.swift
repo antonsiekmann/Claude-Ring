@@ -102,6 +102,32 @@ enum APIPricing {
         "claude-3-5-haiku": ModelPricing(standard: haiku35),
     ]
 
+    /// A family of models, recognized by a name in the model id.
+    struct Family: Equatable, Sendable {
+        /// Names in the id, such as `opus`; Fable and Mythos are one family.
+        let names: [String]
+        /// The listed model whose prices an unlisted one of the family gets:
+        /// the newest of the family.
+        let standIn: String
+    }
+
+    /// The most capable family first, which is also the order of the price
+    /// table in the statistics.
+    static let families = [
+        Family(names: ["fable", "mythos"], standIn: "claude-fable-5-2"),
+        Family(names: ["opus"], standIn: "claude-opus-5-5"),
+        Family(names: ["sonnet"], standIn: "claude-sonnet-5-5"),
+        Family(names: ["haiku"], standIn: "claude-haiku-5-5"),
+    ]
+
+    /// Claude Code's own default for a model of no known family.
+    static let unknownFamily = ModelPricing(standard: tier5_25)
+
+    /// The family a model id names, if any.
+    static func family(of id: String) -> Family? {
+        families.first { family in family.names.contains { id.contains($0) } }
+    }
+
     /// The prices for a model id as Claude Code logs it. `isEstimate` when
     /// the model isn't listed and the newest model of its family stands in,
     /// or Claude Code's own default when not even the family is known.
@@ -110,11 +136,10 @@ enum APIPricing {
         if let pricing = models[id] {
             return (pricing, false)
         }
-        if id.contains("fable") || id.contains("mythos") { return (fable52, true) }
-        if id.contains("opus") { return (opus55, true) }
-        if id.contains("sonnet") { return (sonnet55, true) }
-        if id.contains("haiku") { return (haiku, true) }
-        return (ModelPricing(standard: tier5_25), true)
+        if let standIn = family(of: id)?.standIn, let pricing = models[standIn] {
+            return (pricing, true)
+        }
+        return (unknownFamily, true)
     }
 
     /// Models with a context window of 200,000 tokens; the newer ones have 1M.

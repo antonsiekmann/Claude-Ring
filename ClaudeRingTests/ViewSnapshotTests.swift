@@ -1375,6 +1375,14 @@ struct ViewSnapshotTests {
             .padding(20).frame(width: StatisticsView.minimumSize.width), name: "statistics-daily-cost-kind-project-narrow")
     }
 
+    /// The built-in list prices as the popover of "Eingebaute Preise" below
+    /// the daily cost shows them, in full and scrolling on a low screen.
+    @Test(.enabled(if: directory != nil))
+    func `Render the built-in prices`() throws {
+        try Self.write(PriceListView(list: PriceList()), name: "statistics-price-list")
+        try Self.write(PriceListPopover(maxHeight: 420), name: "statistics-price-list-low-screen")
+    }
+
     /// The months card on the afternoon of 20 November: the running month
     /// shows what it comes to at its pace so far below its name, at the
     /// window's minimum width and wider. Built step by step for the CI's compiler.
