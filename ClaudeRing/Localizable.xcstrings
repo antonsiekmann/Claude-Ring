@@ -5531,6 +5531,56 @@
         }
       }
     },
+    "Eingabe" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Input"
+          }
+        }
+      }
+    },
+    "Cache schreiben" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cache writes"
+          }
+        }
+      }
+    },
+    "Cache lesen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cache reads"
+          }
+        }
+      }
+    },
+    "Ausgabe" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Output"
+          }
+        }
+      }
+    },
+    "Aufpreise" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Surcharges"
+          }
+        }
+      }
+    },
     "Geschätzter Preis für ein unbekanntes Modell." : {
       "localizations" : {
         "en" : {
@@ -5781,12 +5831,32 @@
         }
       }
     },
-    "Die Balken nach Modell oder nach Projekt aufteilen" : {
+    "Art" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Split the bars by model or by project"
+            "value" : "Type"
+          }
+        }
+      }
+    },
+    "Die Balken nach Modell, Projekt oder Art der Tokens aufteilen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Split the bars by model, project or type of token"
+          }
+        }
+      }
+    },
+    "Die Balken nach Modell oder nach Art der Tokens aufteilen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Split the bars by model or by type of token"
           }
         }
       }

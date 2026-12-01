@@ -1020,6 +1020,45 @@ struct ViewSnapshotTests {
             .padding(20).frame(width: 720), name: "statistics-loading")
     }
 
+    /// The daily cost by kind of token in the busy month of the other
+    /// renders, priced by its tokens like the transcripts, now and then in
+    /// fast mode or with US-only inference: wide and at the window's minimum
+    /// width with a day of fast mode under the pointer, then for one project,
+    /// whose switch offers no projects. Built step by step for the CI's compiler.
+    @Test(.enabled(if: directory != nil))
+    func `Render the daily cost by kind of token`() throws {
+        let calendar: Calendar = .current
+        let today: Date = calendar.startOfDay(for: .now)
+        var records: [TokenUsageRecord] = Self.statisticsRecords()
+        for index in records.indices {
+            let pricing: ModelPricing = APIPricing.pricing(for: records[index].model).pricing
+            let listPrice: Double = TokenCosts(records[index], pricing: pricing).total
+            let day: Date = calendar.startOfDay(for: records[index].date)
+            let daysAgo: Int = calendar.dateComponents([.day], from: day, to: today).day ?? 0
+            // Fast mode costs twice the list prices with Opus 5.5, US-only inference 1.1 times them.
+            let isFast: Bool = records[index].model == "claude-opus-5-5" && daysAgo % 6 == 2
+            let fastFactor: Double = isFast ? 2 : 1
+            let regionFactor: Double = daysAgo % 4 == 0 ? APIPricing.usInferenceFactor : 1
+            records[index].cost = listPrice * fastFactor * regionFactor
+        }
+        let twoDaysAgo: Date? = calendar.date(byAdding: .day, value: -2, to: today)
+        let statistics = TokenStatistics(records: records)
+        let chart = DailyCostChart(statistics: statistics)
+        try Self.write(DailyCostSection(statistics: statistics, records: records, chart: chart, initialSelection: twoDaysAgo,
+                                        grouping: .kind)
+            .padding(20).frame(width: StatisticsView.minimumSize.width), name: "statistics-daily-cost-kind-narrow")
+        try Self.write(DailyCostSection(statistics: statistics, records: records, chart: chart, initialSelection: twoDaysAgo,
+                                        grouping: .kind)
+            .padding(20).frame(width: 720), name: "statistics-daily-cost-kind")
+
+        let projectRecords: [TokenUsageRecord] = ProjectFilter.records(records, of: "-Users-me-claude-ring")
+        let projectStatistics = TokenStatistics(records: projectRecords)
+        let projectChart = DailyCostChart(statistics: projectStatistics)
+        try Self.write(DailyCostSection(statistics: projectStatistics, records: projectRecords, chart: projectChart,
+                                        initialSelection: twoDaysAgo, grouping: .kind)
+            .padding(20).frame(width: StatisticsView.minimumSize.width), name: "statistics-daily-cost-kind-project-narrow")
+    }
+
     /// The months card on the afternoon of 20 November: the running month
     /// shows what it comes to at its pace so far below its name, at the
     /// window's minimum width and wider. Built step by step for the CI's compiler.
