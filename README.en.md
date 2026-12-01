@@ -117,7 +117,7 @@ Applications. Open it again any time via **right-click ▸ Setup…** or **Setti
   “Claude Code Working Time”, “Claude Code Daily Summary”, “Get Claude Status”, “Open Claude Ring
   Statistics” and “Pause Claude Ring Notifications” are available in the Shortcuts app, in Spotlight
   and for Siri, for example to pause notifications during a meeting.
-- **Statistics (right-click ▸ Statistics…):** a window with Claude Code's last 30 days: cost per day by
+- **Statistics (right-click ▸ Statistics…):** a window with Claude Code's last 7 or 30 days: cost per day by
   model, project or type of token, projects, git branches and models with their share, the most expensive sessions and answers
   with their course, the weekly limit per week, what the prompt cache
   saved, when Claude Code works, the
@@ -128,9 +128,15 @@ Applications. Open it again any time via **right-click ▸ Setup…** or **Setti
   reset at an even pace. If the bar ends before it, you're using it faster than evenly. Can be turned
   off under Settings ▸ Popover.
 - **Pause notifications (right-click):** for 1 hour, 4 hours or until 8 o'clock tomorrow; every
-  notification also offers “Pause for 1 Hour”. What comes
-  up during the pause is dropped, not delivered later; the test notification still comes. The settings
-  show the pause with a button to resume.
+  notification also offers “Pause for 1 Hour”. Budgets, expensive sessions and the daily and monthly
+  summaries come after the pause if they still apply; everything else that comes up during the pause
+  is dropped. The test notification still comes. The popover shows the pause below its title, and the
+  settings show it with a button to resume.
+- **Quiet hours:** under Settings ▸ Notifications ▸ Quiet Hours you can turn off notifications at a
+  fixed time every day, by default from 10 PM to 7 AM, to the minute and also across midnight. As during
+  a pause, budgets, expensive sessions and summaries come afterwards if they still apply, so a weekly
+  budget passed at 11 PM is reported at 7 AM. The popover and the right-click menu show “Quiet hours
+  until 7:00 AM”. Off by default.
 - **Menu (right-click):** Settings…, Statistics…, Refresh Now, Check for Updates…, Setup…, Pause
   Notifications (with notifications on), Quit.
 
@@ -243,9 +249,15 @@ account switch the history starts over, and so it does after “Delete Collected
 ### Statistics
 
 **Right-click ▸ Statistics…** (or **Window ▸ Statistics…** while one of the app's windows is open)
-opens a window with the last 30 days, today included. It uses the same transcripts, prices and limits
+opens a window with the last 30 or 7 days, today included. It uses the same transcripts, prices and limits
 as the “Token usage” card, and it can be resized.
 
+- **Period:** the “7 days | 30 days” switch next to the project picker sets how far back the cards
+  from the transcripts reach; the subtitle, the summary, the image, both CSV exports and the PDF report
+  follow it and name the period, the files also in their names. Months, weeks, the year overview, the
+  limits' history, the weekly limit per week and the incidents keep their own spans; “Your
+  subscription's value” always compares the last 30 days with the monthly price and says so with “7
+  days”. The choice is kept across relaunches.
 - **Project:** the menu next to the title (“All Projects”, then the 30 days' projects, the most
   expensive first) limits the window to one project; clicking a row of the “Projects” card chooses it
   as well. Cost per day, working time, branches, models, “What if…”, sessions, most expensive answers, prompt cache and the heat map then
@@ -283,7 +295,10 @@ as the “Token usage” card, and it can be resized.
   current week compares with as many days of the week before; without cost in the week before, or
   while either week isn't fully recorded, the change is left out. A week starts on the first weekday
   set in System Settings.
-- **Months:** cost and tokens of the last up to 12 months. For this, Claude Ring keeps each day's totals
+- **Months:** cost and tokens of the last up to 12 months, each with its change against the month
+  before in small type (“+23%”, “−12%”; the tooltip names its amount). The current month compares with
+  the month before up to the same day and time of day; without cost in the month before, or while
+  either month isn't fully recorded, the change is left out. For this, Claude Ring keeps each day's totals
   in `~/Library/Application Support/ClaudeRing/daily-costs.json`, whether or not Claude Code has
   deleted its transcripts since. A day keeps its highest value; the current month says “so far” and,
   from its third day, what the whole month comes to at that pace (“Projected: about $1,900”) when all
@@ -293,8 +308,8 @@ as the “Token usage” card, and it can be resized.
   a row per weekday. The stronger a day, the more it cost; the four steps split the days with Claude
   Code into quarters, so a single expensive day doesn't fade all the others. Days without Claude Code
   are light gray, days not recorded only outlined. Above it: the days with Claude Code, the longest and
-  the current streak of consecutive days with a cost, and the most expensive day; a day not recorded
-  ends a streak. Resting the pointer on a day shows its date and cost.
+  the current streak of consecutive days with a cost, the most expensive day, and the total of all
+  recorded days, such as “$9,876 · Total since Feb 2”; a day not recorded ends a streak. Resting the pointer on a day shows its date and cost.
 - **Projects and models:** cost, tokens and share, the most expensive first. A project is named after
   the folder Claude Code was started in (the shortest working folder in its transcripts); the tooltip
   shows the path and the tokens by kind, and for a project with a budget how much of it this month has

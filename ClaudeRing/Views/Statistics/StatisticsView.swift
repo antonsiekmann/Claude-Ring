@@ -124,7 +124,7 @@ struct StatisticsContent: View {
             )
 
             if tokenUsage.lastScan == nil {
-                StatisticsCard(.dailyCost) {
+                StatisticsCard(.dailyCost, isPlaceholder: true) {
                     HStack(spacing: 8) {
                         ProgressView()
                             .controlSize(.small)
@@ -142,13 +142,19 @@ struct StatisticsContent: View {
                 .frame(maxWidth: .infinity, minHeight: 280)
             } else {
                 let chart = DailyCostChart(statistics: statistics)
-                DailyCostSection(statistics: statistics, records: records, chart: chart, initialSelection: selectedDay,
-                                 grouping: grouping)
+                // Split by kind, the bars price every answer again.
+                ShownStatisticsCard(.dailyCost) {
+                    DailyCostSection(statistics: statistics, records: records, chart: chart, initialSelection: selectedDay,
+                                     grouping: grouping)
+                }
 
                 if !workingTime.isEmpty {
-                    // A chosen project would be the only row of its projects.
-                    WorkingTimeSection(workingTime: workingTime, projects: ProjectWorkingTime(workingTime: workingTime, statistics: statistics),
-                                       showsProjects: project == nil, initialSelection: selectedDay)
+                    ShownStatisticsCard(.workingTime) {
+                        // A chosen project would be the only row of its projects.
+                        WorkingTimeSection(workingTime: workingTime,
+                                           projects: ProjectWorkingTime(workingTime: workingTime, statistics: statistics),
+                                           showsProjects: project == nil, initialSelection: selectedDay)
+                    }
                 }
 
                 // The plan pays for all projects together, by the month: 30
@@ -161,33 +167,43 @@ struct StatisticsContent: View {
 
                 // The daily totals behind these cards don't know the projects.
                 if project == nil, let ledger, !ledger.days.isEmpty {
-                    MonthsSection(months: ledger.months(calendar: calendar), coveredSince: ledger.coveredSinceDate(calendar: calendar),
-                                  comparisons: ledger.monthComparisons(calendar: calendar) { tokenUsage.cost(in: $0) },
-                                  export: exportMonthsCSV)
-                    WeeksSection(weeks: ledger.weeks(calendar: calendar),
-                                 comparisons: ledger.weekComparisons(calendar: calendar) { tokenUsage.cost(in: $0) })
-                    YearOverviewSection(days: ledger.days, coveredSince: ledger.coveredSinceDate(calendar: calendar))
+                    ShownStatisticsCard(.months) {
+                        MonthsSection(months: ledger.months(calendar: calendar), coveredSince: ledger.coveredSinceDate(calendar: calendar),
+                                      comparisons: ledger.monthComparisons(calendar: calendar) { tokenUsage.cost(in: $0) },
+                                      export: exportMonthsCSV)
+                    }
+                    ShownStatisticsCard(.weeks) {
+                        WeeksSection(weeks: ledger.weeks(calendar: calendar),
+                                     comparisons: ledger.weekComparisons(calendar: calendar) { tokenUsage.cost(in: $0) })
+                    }
+                    ShownStatisticsCard(.yearOverview) {
+                        YearOverviewSection(days: ledger.days, coveredSince: ledger.coveredSinceDate(calendar: calendar))
+                    }
                 }
 
                 // A chosen project would be its only row.
                 if project == nil {
-                    UsageShareSection(
-                        card: .projects,
-                        entries: UsageShare.top(statistics.projects, limit: Self.rowLimit) { String(localized: "\($0) weitere Projekte") },
-                        choice: .init(ids: Set(projects.map(\.id)), help: String(localized: "Ein Klick zeigt nur dieses Projekt.")) {
-                            choose($0.id)
-                            scrollToTop()
-                        },
-                        // How much of its monthly budget a project has used.
-                        extraHelp: ProjectBudget.usageTexts(settings.projectBudgets, records: records, now: .now,
-                                                            calendar: calendar)
-                    )
+                    ShownStatisticsCard(.projects) {
+                        UsageShareSection(
+                            card: .projects,
+                            entries: UsageShare.top(statistics.projects, limit: Self.rowLimit) { String(localized: "\($0) weitere Projekte") },
+                            choice: .init(ids: Set(projects.map(\.id)), help: String(localized: "Ein Klick zeigt nur dieses Projekt.")) {
+                                choose($0.id)
+                                scrollToTop()
+                            },
+                            // How much of its monthly budget a project has used.
+                            extraHelp: ProjectBudget.usageTexts(settings.projectBudgets, records: records, now: .now,
+                                                                calendar: calendar)
+                        )
+                    }
                 }
 
-                // With all projects, a branch is named with its project.
-                let branches = BranchCosts(records: records, statistics: statistics, namesProjects: project == nil)
-                if !branches.isEmpty {
-                    BranchesSection(branches: branches, limit: Self.rowLimit)
+                ShownStatisticsCard(.branches) {
+                    // With all projects, a branch is named with its project.
+                    let branches = BranchCosts(records: records, statistics: statistics, namesProjects: project == nil)
+                    if !branches.isEmpty {
+                        BranchesSection(branches: branches, limit: Self.rowLimit)
+                    }
                 }
 
                 UsageShareSection(
@@ -198,16 +214,20 @@ struct StatisticsContent: View {
                 )
 
                 if statistics.counts.total > 0 {
-                    WhatIfSection(comparison: ModelComparison(records: records, statistics: statistics))
+                    ShownStatisticsCard(.whatIf) {
+                        WhatIfSection(comparison: ModelComparison(records: records, statistics: statistics))
+                    }
                 }
 
                 if statistics.sessionCount > 0 {
                     SessionsSection(statistics: statistics, records: records, projects: tokenUsage.directory)
                 }
 
-                let answers = ExpensiveAnswers(records: records, statistics: statistics)
-                if !answers.top.isEmpty {
-                    ExpensiveAnswersSection(answers: answers, projects: tokenUsage.directory, dayCount: period.dayCount)
+                ShownStatisticsCard(.expensiveAnswers) {
+                    let answers = ExpensiveAnswers(records: records, statistics: statistics)
+                    if !answers.top.isEmpty {
+                        ExpensiveAnswersSection(answers: answers, projects: tokenUsage.directory, dayCount: period.dayCount)
+                    }
                 }
 
                 if statistics.cache.promptTokens > 0 {
@@ -238,9 +258,11 @@ struct StatisticsContent: View {
                 }
                 // The limits are the account's, so the weeks stay with a project chosen.
                 if let weeklyPeaks = monitor.weeklyPeaks {
-                    WeeklyLimitPerWeekSection(perWeek: WeeklyLimitPerWeek(recorded: weeklyPeaks.weeks, samples: history.samples,
-                                                                         planSince: weeklyPeaks.currentPlanSince),
-                                              thresholds: settings.thresholds, planName: monitor.planName)
+                    ShownStatisticsCard(.weeklyLimitPerWeek) {
+                        WeeklyLimitPerWeekSection(perWeek: WeeklyLimitPerWeek(recorded: weeklyPeaks.weeks, samples: history.samples,
+                                                                             planSince: weeklyPeaks.currentPlanSince),
+                                                  thresholds: settings.thresholds, planName: monitor.planName)
+                    }
                 }
             }
 
@@ -504,15 +526,19 @@ private struct StatisticsPeriodPicker: View {
 /// scrolls to it.
 struct StatisticsCard<Content: View>: View {
     let card: StatisticsCardID
+    /// Drawn whatever is hidden and left out of the header's menu, like the
+    /// first scan's spinner, which stands in for the whole window.
+    var isPlaceholder = false
     @ViewBuilder var content: Content
 
-    init(_ card: StatisticsCardID, @ViewBuilder content: () -> Content) {
+    init(_ card: StatisticsCardID, isPlaceholder: Bool = false, @ViewBuilder content: () -> Content) {
         self.card = card
+        self.isPlaceholder = isPlaceholder
         self.content = content()
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        let frame = VStack(alignment: .leading, spacing: 12) {
             Text(card.title)
                 .font(.headline)
                 .accessibilityAddTraits(.isHeader)
@@ -521,7 +547,11 @@ struct StatisticsCard<Content: View>: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.fill.quaternary, in: .rect(cornerRadius: 12))
-        .modifier(StatisticsCardPresence(card: card))
+        if isPlaceholder {
+            frame
+        } else {
+            frame.modifier(StatisticsCardPresence(card: card))
+        }
     }
 }
 

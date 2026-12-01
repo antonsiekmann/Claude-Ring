@@ -7231,12 +7231,12 @@
         }
       }
     },
-    "Beträge zu API-Listenpreisen, nur Claude Code auf diesem Mac und nur aus den Zählern seiner Protokolle; das Tagesbudget meldet sich höchstens einmal am Tag, das Wochenbudget einmal pro Woche, gezählt ab dem letzten Reset des Wochenlimits. Ein Projekt der letzten 30 Tage meldet sich einmal im Kalendermonat, nach einer Erhöhung erneut; ein Klick zeigt es in der Statistik, wo der Tooltip seiner Zeile den Stand nennt." : {
+    "Beträge zu API-Listenpreisen, nur Claude Code auf diesem Mac und nur aus den Zählern seiner Protokolle; das Tagesbudget meldet sich höchstens einmal am Tag, das Wochenbudget einmal pro Woche, gezählt ab dem letzten Reset des Wochenlimits. Ein Projekt mit Budget meldet sich einmal im Kalendermonat, sobald es seit dem Monatsersten mehr gekostet hat, nach einer Erhöhung erneut; ein Klick zeigt es in der Statistik, wo unter seinem Namen der Stand steht. Zur Auswahl stehen die Projekte der letzten 30 Tage." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Amounts at API list prices, for Claude Code on this Mac only and only from the counters in its transcripts; the daily budget notifies at most once a day, the weekly budget once a week, counted from the weekly limit’s last reset. A project of the last 30 days notifies once per calendar month, and again after its budget was raised; clicking it shows the project in the statistics, where its row’s tooltip tells how far along it is."
+            "value" : "Amounts at API list prices, only Claude Code on this Mac and only from the counts in its transcripts; the daily budget notifies at most once a day, the weekly budget once a week, counted from the weekly limit’s last reset. A project with a budget notifies once per calendar month as soon as it has cost more since the first of the month, again after the budget is raised; clicking it shows the project in the statistics, with the month so far below its name. The projects of the last 30 days are offered."
           }
         }
       }

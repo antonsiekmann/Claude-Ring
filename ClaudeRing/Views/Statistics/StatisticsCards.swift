@@ -80,6 +80,27 @@ struct StatisticsCardPresence: ViewModifier {
     }
 }
 
+/// Builds a card only while it is shown. The window draws all its cards
+/// after every scan; a hidden card's numbers would be worked out just to be
+/// dropped by `StatisticsCardPresence`. The closure runs here, so what it
+/// computes is skipped for a hidden card, and a toggle redraws only this.
+struct ShownStatisticsCard<Content: View>: View {
+    let card: StatisticsCardID
+    let content: () -> Content
+    @Environment(\.hiddenStatisticsCards) private var hiddenCards
+
+    init(_ card: StatisticsCardID, @ViewBuilder content: @escaping () -> Content) {
+        self.card = card
+        self.content = content
+    }
+
+    var body: some View {
+        if !hiddenCards.contains(card) {
+            content()
+        }
+    }
+}
+
 extension AppSettings {
     /// Whether the statistics window asks the status page for Claude's
     /// incidents: only for their card, while it is shown and the status

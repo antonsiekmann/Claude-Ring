@@ -53,7 +53,8 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         // Budgets and summaries need the switch in the Mitteilungen tab; while
         // it is off, the tab's note leads there.
         addTab(CostSettingsView(settings: settings, tokenUsage: tokenUsage,
-                                openNotifications: { [weak tabController] in tabController?.select(.notifications) }),
+                                openNotifications: { [weak tabController] in tabController?.select(.notifications) },
+                                notifier: notifier),
                title: String(localized: "Kosten"), symbol: "dollarsign.circle")
         addTab(ClaudeCodeSettingsView(monitor: monitor, installer: hookInstaller, sessions: sessions),
                title: String(localized: "Claude Code"), symbol: "terminal")

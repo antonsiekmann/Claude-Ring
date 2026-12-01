@@ -73,6 +73,16 @@ struct StatisticsCardSettingsTests {
 
 /// A hidden card draws nothing, takes no room and isn't in the header's
 /// menu; the others are listed in the window's order.
+/// Counts how often a card's content was built.
+@MainActor
+private final class BuildCounter {
+    private(set) var value = 0
+
+    func count() {
+        value += 1
+    }
+}
+
 @MainActor
 struct StatisticsCardVisibilityTests {
     private let store = TestDefaults()
@@ -99,6 +109,44 @@ struct StatisticsCardVisibilityTests {
     private func height(of cards: [StatisticsCardID], hiding hidden: Set<StatisticsCardID>) -> CGFloat {
         NSHostingController(rootView: CardStack(cards: cards).environment(\.hiddenStatisticsCards, hidden))
             .sizeThatFits(in: CGSize(width: 400, height: CGFloat.greatestFiniteMagnitude)).height
+    }
+
+    /// The window draws after every scan: a hidden card's numbers would be
+    /// worked out only to be dropped.
+    @Test func `Works out a card's numbers only while it is shown`() async throws {
+        let settings = AppSettings(defaults: store.defaults)
+        settings.hiddenStatisticsCards = [.whatIf]
+        let shown = ShownStatisticsCards()
+        let counter = BuildCounter()
+        let stack = VStack {
+            ShownStatisticsCard(.whatIf) {
+                let _ = counter.count()
+                StatisticsCard(.whatIf) { Text(verbatim: "numbers") }
+            }
+            StatisticsCard(.models) { Text(verbatim: "models") }
+        }
+        let window = show(stack.statisticsCards(hiddenIn: settings, shownIn: shown))
+        defer { window.orderOut(nil) }
+
+        try await waitUntil { !shown.cards.isEmpty }
+        #expect(shown.cards == [.models])
+        #expect(counter.value == 0)
+
+        settings.hiddenStatisticsCards = []
+        try await waitUntil { shown.cards.count == 2 }
+        #expect(counter.value > 0)
+    }
+
+    @Test func `Draws the first scan's spinner also with its card hidden`() {
+        let hidden: Set<StatisticsCardID> = [.dailyCost]
+        let size = CGSize(width: 400, height: CGFloat.greatestFiniteMagnitude)
+        let placeholder = NSHostingController(rootView: StatisticsCard(.dailyCost, isPlaceholder: true) { Text(verbatim: "…") }
+            .environment(\.hiddenStatisticsCards, hidden))
+        let card = NSHostingController(rootView: StatisticsCard(.dailyCost) { Text(verbatim: "…") }
+            .environment(\.hiddenStatisticsCards, hidden))
+
+        #expect(placeholder.sizeThatFits(in: size).height > 0)
+        #expect(card.sizeThatFits(in: size).height == 0)
     }
 
     @Test func `Draws nothing for a hidden card, not even room`() async throws {

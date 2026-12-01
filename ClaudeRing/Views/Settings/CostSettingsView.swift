@@ -1,4 +1,5 @@
 import SwiftUI
+import UserNotifications
 
 /// Settings ▸ Kosten: budgets, expensive sessions and summaries of what
 /// Claude Code costs at API list prices. All of them arrive as notifications,
@@ -10,6 +11,8 @@ struct CostSettingsView: View {
     var tokenUsage: TokenUsageStore?
     /// Switches to the Mitteilungen tab, which has the switch for notifications.
     var openNotifications: () -> Void = {}
+    /// Tells whether macOS lets the notifications through; nil leaves that out.
+    var notifier: UsageNotifier?
 
     /// The daily budget is on while it has a value; switching it on starts at 100 dollars.
     private var budgetEnabled: Binding<Bool> {
@@ -66,6 +69,29 @@ struct CostSettingsView: View {
                         Label("Mitteilungen sind ausgeschaltet.", systemImage: "bell.slash")
                     }
                 }
+            } else if let notifier, notifier.authorization == .denied {
+                // Like in the Mitteilungen tab: none of these would arrive.
+                Section {
+                    LabeledContent {
+                        Button("Systemeinstellungen") { notifier.openSystemSettings() }
+                    } label: {
+                        Label("Mitteilungen sind für Claude Ring ausgeschaltet.", systemImage: "exclamationmark.triangle")
+                    }
+                }
+            } else if let notifier, notifier.authorization == .notDetermined {
+                Section {
+                    LabeledContent {
+                        Button("Erlauben …") {
+                            Task {
+                                await notifier.requestAuthorization()
+                                // No new prompt came up: only System Settings is left.
+                                if notifier.authorization == .notDetermined { notifier.openSystemSettings() }
+                            }
+                        }
+                    } label: {
+                        Label("Mitteilungen sind noch nicht erlaubt.", systemImage: "bell.slash")
+                    }
+                }
             }
 
             Section {
@@ -81,7 +107,7 @@ struct CostSettingsView: View {
             } header: {
                 Text("Budgets")
             } footer: {
-                Text("Beträge zu API-Listenpreisen, nur Claude Code auf diesem Mac und nur aus den Zählern seiner Protokolle; das Tagesbudget meldet sich höchstens einmal am Tag, das Wochenbudget einmal pro Woche, gezählt ab dem letzten Reset des Wochenlimits. Ein Projekt der letzten 30 Tage meldet sich einmal im Kalendermonat, nach einer Erhöhung erneut; ein Klick zeigt es in der Statistik, wo der Tooltip seiner Zeile den Stand nennt.")
+                Text("Beträge zu API-Listenpreisen, nur Claude Code auf diesem Mac und nur aus den Zählern seiner Protokolle; das Tagesbudget meldet sich höchstens einmal am Tag, das Wochenbudget einmal pro Woche, gezählt ab dem letzten Reset des Wochenlimits. Ein Projekt mit Budget meldet sich einmal im Kalendermonat, sobald es seit dem Monatsersten mehr gekostet hat, nach einer Erhöhung erneut; ein Klick zeigt es in der Statistik, wo unter seinem Namen der Stand steht. Zur Auswahl stehen die Projekte der letzten 30 Tage.")
                     .foregroundStyle(.secondary)
             }
             .disabled(!settings.notificationsEnabled)

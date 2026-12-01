@@ -129,7 +129,7 @@ Willkommensfenster benutzt hat, bekommt es nach dem Update nicht zu sehen.
   abfragen“, „Statistik von Claude Ring öffnen“ und „Mitteilungen von Claude Ring pausieren“ stehen in
   der App Kurzbefehle, in Spotlight und für Siri bereit, etwa um Mitteilungen während eines Termins zu
   pausieren.
-- **Statistik (Rechtsklick ▸ Statistik …):** ein Fenster mit den letzten 30 Tagen von Claude Code:
+- **Statistik (Rechtsklick ▸ Statistik …):** ein Fenster mit den letzten 7 oder 30 Tagen von Claude Code:
   Kosten pro Tag nach Modell, Projekt oder Art der Tokens, Projekte, Git-Branches und Modelle mit ihrem Anteil, die teuersten Sitzungen und
   Antworten samt Verlauf, das Wochenlimit pro Woche, was der
   Prompt-Cache gespart hat,
@@ -141,9 +141,15 @@ Willkommensfenster benutzt hat, bekommt es nach dem Update nicht zu sehen.
   Verbrauch bis zum Reset noch übrig wäre. Endet der Balken davor, verbrauchst du schneller als
   gleichmäßig. Abschaltbar unter Einstellungen ▸ Popover.
 - **Mitteilungen pausieren (Rechtsklick):** für 1 Stunde, 4 Stunden oder bis morgen 8 Uhr; jede
-  Mitteilung bietet außerdem „1 Stunde pausieren“. Was in der
-  Pause anfällt, wird verworfen, nicht nachgeholt; die Test-Mitteilung kommt trotzdem. Die Einstellungen
-  zeigen die Pause mit einem Knopf zum Fortsetzen.
+  Mitteilung bietet außerdem „1 Stunde pausieren“. Budgets, teure Sitzungen sowie Tages- und
+  Monatsrückblick kommen nach der Pause, wenn sie dann noch gelten; alles andere, was in der Pause
+  anfällt, wird verworfen. Die Test-Mitteilung kommt trotzdem. Das Popover zeigt die Pause unter dem
+  Titel, die Einstellungen zeigen sie mit einem Knopf zum Fortsetzen.
+- **Ruhezeiten:** Unter Einstellungen ▸ Mitteilungen ▸ Ruhezeiten kommen auf Wunsch jeden Tag zu einer
+  festen Zeit keine Mitteilungen, standardmäßig von 22 bis 7 Uhr, minutengenau einstellbar und auch über
+  Mitternacht. Wie in einer Pause kommen Budgets, teure Sitzungen und Rückblicke danach, wenn sie dann
+  noch gelten; ein Wochenbudget, das um 23 Uhr überschritten wird, meldet sich also um 7 Uhr. Das
+  Popover und das Rechtsklick-Menü zeigen „Ruhezeit bis 7:00“. Standardmäßig aus.
 - **Menü (Rechtsklick):** Einstellungen …, Statistik …, Jetzt aktualisieren, Nach Updates suchen …,
   Einrichtung …, Mitteilungen pausieren (bei eingeschalteten Mitteilungen), Beenden.
 
@@ -154,10 +160,10 @@ Willkommensfenster benutzt hat, bekommt es nach dem Update nicht zu sehen.
 | Allgemein | Bei der Anmeldung öffnen, Willkommensfenster, Tastenkürzel zum Öffnen (aus, ⌃⌥⌘C, ⌃⌥⌘U oder ⌃⌥⌘ Leertaste), Abrufintervall (1 bis 10 Min., Standard 5 Min.), Updates, gesammelte Daten löschen, vollständig entfernen |
 | Menüleiste | Stil (Ring und Zahl, zwei Balken, nur Zahlen), Limit, Wert (übrig, genutzt, Kosten heute, Kosten der Sitzung, Reset in, Reset der Woche in, Arbeitszeit heute), Farben, Statuspunkt, Live-Vorschau |
 | Popover | Abschnitte ein- und ausblenden |
-| Mitteilungen | Warn- und kritische Schwelle (färben auch Ring und Balken), Wochenlimit, Meldung nach Sitzungs-Reset, Vorwarnung vor dem Sitzungs- und dem Wochenlimit, wartendes Claude Code, fertiges Claude Code (ab 30 Sek. bis 5 Min. Arbeit), Kontext fast voll, Claude-Status (Hinweis im Popover, Mitteilung bei neuer Störung), neue Version |
+| Mitteilungen | Warn- und kritische Schwelle (färben auch Ring und Balken), Wochenlimit, Meldung nach Sitzungs-Reset, Vorwarnung vor dem Sitzungs- und dem Wochenlimit, wartendes Claude Code, fertiges Claude Code (ab 30 Sek. bis 5 Min. Arbeit), Kontext fast voll, Claude-Status (Hinweis im Popover, Mitteilung bei neuer Störung), neue Version, Ruhezeiten |
 | Claude Code | Statusanzeige einrichten oder entfernen, Token-Status (Einrichten geht auch direkt im Tab Menüleiste und im Popover) |
 | Kosten | Tages- und Wochenbudget, Projektbudgets pro Monat, teure Sitzungen, Tagesrückblick (mit Uhrzeit), Wochen- und Monatsrückblick; wirken nur mit eingeschalteten Mitteilungen |
-| Statistik (eigenes Fenster) | Monatspreis deines Abos für den Vergleich mit den API-Preisen, ausgeblendete Karten (Menü „Karten“) |
+| Statistik (eigenes Fenster) | Monatspreis deines Abos für den Vergleich mit den API-Preisen, ausgeblendete Karten (Menü „Karten“), Zeitraum (7 oder 30 Tage) |
 
 ## Woher kommen die Daten?
 
@@ -270,9 +276,15 @@ Daten löschen …“.
 ### Statistik
 
 **Rechtsklick ▸ Statistik …** (oder **Fenster ▸ Statistik …**, solange ein Fenster der App offen ist)
-öffnet ein Fenster mit den letzten 30 Tagen, heute eingeschlossen. Es rechnet mit denselben
+öffnet ein Fenster mit den letzten 30 oder 7 Tagen, heute eingeschlossen. Es rechnet mit denselben
 Protokollen, Preisen und Grenzen wie die Karte „Token-Verbrauch“ und lässt sich größer ziehen.
 
+- **Zeitraum:** Der Umschalter „7 Tage | 30 Tage“ neben der Projektauswahl wählt, wie weit die Karten
+  aus den Protokollen zurückreichen; Untertitel, Zusammenfassung, Bild, beide CSV-Exporte und der
+  PDF-Bericht folgen ihm und nennen den Zeitraum, die Dateien auch im Namen. Monate, Wochen,
+  Jahresübersicht, Verlauf der Limits, Wochenlimit pro Woche und Störungen behalten ihre eigenen
+  Zeiträume; „Wert deines Abos“ vergleicht immer die letzten 30 Tage mit dem Monatspreis und sagt das
+  bei „7 Tage“ dazu. Die Wahl bleibt über einen Neustart erhalten.
 - **Projekt:** Das Menü rechts neben dem Titel („Alle Projekte“, dann die Projekte der 30 Tage, die
   teuersten zuerst) beschränkt das Fenster auf ein Projekt; ein Klick auf eine Zeile der Karte
   „Projekte“ wählt es ebenso. Kosten pro Tag, Arbeitszeit, Branches, Modelle, „Was wäre, wenn …“, Sitzungen,
@@ -312,7 +324,10 @@ Protokollen, Preisen und Grenzen wie die Karte „Token-Verbrauch“ und lässt 
   ihren Betrag). Die laufende Woche vergleicht mit ebenso vielen Tagen der Vorwoche; ohne Kosten in der
   Vorwoche oder solange eine der Wochen nicht ganz erfasst ist, fehlt der Vergleich. Eine Woche beginnt
   mit dem ersten Wochentag aus den Systemeinstellungen.
-- **Monate:** Kosten und Tokens der letzten bis zu 12 Monate. Dafür sammelt Claude Ring die Summen
+- **Monate:** Kosten und Tokens der letzten bis zu 12 Monate, dazu klein die Veränderung zum Vormonat
+  („+23 %“, „−12 %“; der Tooltip nennt seinen Betrag). Der laufende Monat vergleicht mit dem Vormonat bis
+  zum selben Tag und zur selben Uhrzeit; ohne Kosten im Vormonat oder solange einer der Monate nicht ganz
+  erfasst ist, fehlt der Vergleich. Dafür sammelt Claude Ring die Summen
   jedes Tages dauerhaft in `~/Library/Application Support/ClaudeRing/daily-costs.json`, unabhängig
   davon, dass Claude Code seine Protokolle nach einiger Zeit löscht. Ein Tag behält seinen höchsten
   Wert; der laufende Monat heißt „bisher“ und zeigt ab seinem dritten Tag, was der ganze Monat beim
@@ -324,8 +339,9 @@ Protokollen, Preisen und Grenzen wie die Karte „Token-Verbrauch“ und lässt 
   Woche und eine Zeile pro Wochentag. Je kräftiger ein Tag, desto mehr hat er gekostet; die vier Stufen
   teilen die Tage mit Claude Code in Viertel, sodass ein einzelner teurer Tag die übrigen nicht verblassen
   lässt. Tage ohne Claude Code sind hellgrau, nicht erfasste nur umrandet. Darüber stehen die Tage mit
-  Claude Code, die längste und die aktuelle Serie aufeinanderfolgender Tage mit Kosten und der teuerste
-  Tag; ein nicht erfasster Tag beendet eine Serie. Der Zeiger auf einem Tag zeigt Datum und Kosten.
+  Claude Code, die längste und die aktuelle Serie aufeinanderfolgender Tage mit Kosten, der teuerste
+  Tag und die Gesamtkosten aller erfassten Tage, etwa „9.876 $ · Insgesamt seit 2. Feb.“; ein nicht
+  erfasster Tag beendet eine Serie. Der Zeiger auf einem Tag zeigt Datum und Kosten.
 - **Projekte und Modelle:** Kosten, Tokens und Anteil, die teuersten zuerst. Ein Projekt heißt nach dem
   Ordner, in dem Claude Code gestartet wurde (der kürzeste Arbeitsordner in seinen Protokollen); der
   Tooltip nennt den Pfad und die Tokens nach Art, bei einem Projekt mit Budget auch den Stand des Monats.

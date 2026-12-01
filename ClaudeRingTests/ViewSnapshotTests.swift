@@ -436,7 +436,7 @@ struct ViewSnapshotTests {
     /// Mitteilungen tab above the dimmed groups, which keep their amounts.
     /// Then with notifications on and everything in it switched on.
     @Test(.enabled(if: directory != nil))
-    func `Render the cost tab`() throws {
+    func `Render the cost tab`() async throws {
         let settings = AppSettings(defaults: store.defaults)
         settings.dailyBudget = 100
         settings.expensiveSessionAmount = 50
@@ -450,6 +450,11 @@ struct ViewSnapshotTests {
         settings.notifiesWeeklyDigest = true
         settings.notifiesMonthlyDigest = true
         try Self.write(CostSettingsView(settings: settings).frame(width: 520), name: "settings-costs-everything")
+
+        // Switched on, but turned down in System Settings: nothing of it would arrive.
+        let notifier = UsageNotifier(settings: settings, defaults: store.defaults, authorizationStatus: { .denied }, deliver: { _ in })
+        await notifier.refreshAuthorization()
+        try Self.write(CostSettingsView(settings: settings, notifier: notifier).frame(width: 520), name: "settings-costs-denied")
     }
 
     /// The daily and the weekly budget and expensive sessions switched on,

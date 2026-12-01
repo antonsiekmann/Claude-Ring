@@ -76,6 +76,12 @@ Release-Job ab.
   Mitteilungen standen.
 - Statistik: Das Menü „Karten“ springt zu einer Karte und blendet Karten aus.
 - Statistik: „Eingebaute Preise“ zeigt die Listenpreise aller Modelle, mit denen die App rechnet.
+- Statistik: Ein Umschalter „7 Tage | 30 Tage“ wählt den Zeitraum der Karten aus den Protokollen; die
+  Exporte folgen ihm.
+- Statistik: Die Karte „Monate“ zeigt die Veränderung zum Vormonat, die Jahresübersicht die Gesamtkosten
+  seit Beginn der Aufzeichnung.
+- Mitteilungen: „Ruhezeiten“ halten Mitteilungen jeden Tag zu einer festen Zeit zurück, standardmäßig von
+  22 bis 7 Uhr.
 
 ### Behoben
 
