@@ -2881,6 +2881,36 @@
         }
       }
     },
+    "Gleichmäßig verteilt: heute noch etwa %lld %%" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spread evenly: about %lld%% for today"
+          }
+        }
+      }
+    },
+    "Gleichmäßig verteilt: heute noch unter 1 %" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spread evenly: less than 1% for today"
+          }
+        }
+      }
+    },
+    "Heute schon %lld %% genutzt, mehr als gleichmäßig verteilt" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Already used %lld%% today, more than an even spread allows"
+          }
+        }
+      }
+    },
     "Reset" : {
       "localizations" : {
         "en" : {
@@ -6627,6 +6657,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "“Week resets in” shows the time until the weekly limit resets, in hours and minutes under a day, otherwise in days and hours. Without a known reset, it shows what is left."
+          }
+        }
+      }
+    },
+    "Arbeitszeit heute" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Working time today"
+          }
+        }
+      }
+    },
+    "Arbeitszeit heute %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "working time today %@"
+          }
+        }
+      }
+    },
+    "„Arbeitszeit heute“ zeigt in Stunden und Minuten, wie lange Claude Code heute auf diesem Mac gearbeitet hat, gemessen wie in der Statistik: die Zeit zwischen den Antworten einer Sitzung, ohne Pausen über %lld Minuten. Dafür liest die App die Protokolle von Claude Code, nur die Zeiten der Antworten." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Working time today” shows in hours and minutes how long Claude Code worked on this Mac today, measured like in the statistics: the time between a session’s answers, without pauses of more than %lld minutes. For this, the app reads Claude Code’s logs, only the times of the answers."
           }
         }
       }

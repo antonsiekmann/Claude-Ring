@@ -181,6 +181,48 @@ struct ViewSnapshotTests {
         }
     }
 
+    /// The weekly card's daily allowance: what is left spread over four and
+    /// a half days, a day that already used more than its share, and the
+    /// last day before the reset. Today's use rises in four steps from the
+    /// evening before. Built step by step for the CI's compiler.
+    @Test(.enabled(if: directory != nil))
+    func `Render the daily allowance in the popover`() throws {
+        let settings = AppSettings(defaults: store.defaults)
+        let updater = AppUpdater(settings: settings, defaults: store.defaults)
+        let sessions = ClaudeSessionStore(directory: FileManager.default.temporaryDirectory.appending(path: "none-\(UUID())"))
+        let now: Date = Date.now
+        let today: Date = Calendar.current.startOfDay(for: now)
+        let elapsed: TimeInterval = now.timeIntervalSince(today)
+        // Name, used at the end of yesterday, used now, time to the reset.
+        let cases: [(String, Double, Double, TimeInterval)] = [
+            ("popover-allowance", 55, 59, 4.5 * 86_400),
+            ("popover-allowance-exceeded", 45, 59, 4.5 * 86_400),
+            ("popover-allowance-last-day", 70, 80, 10 * 3_600),
+        ]
+        for (name, yesterday, used, resetsIn) in cases {
+            let reset: Date = now.addingTimeInterval(resetsIn)
+            var readings: [(date: Date, used: Double)] = []
+            readings.append((today.addingTimeInterval(-26 * 3_600), yesterday - 3))
+            readings.append((today.addingTimeInterval(-2 * 3_600), yesterday))
+            for step in 1...4 {
+                let share: Double = Double(step) / 4
+                readings.append((today.addingTimeInterval(elapsed * share), yesterday + (used - yesterday) * share))
+            }
+            let history = UsageHistory(defaults: nil)
+            for reading in readings {
+                let weekly = UsageWindowInfo(id: "weekly", usedPercent: reading.used, resetsAt: reset)
+                history.record(UsageSnapshot(session: nil, weekly: weekly, scopedWeekly: [], breakdown: [], planName: nil), at: reading.date)
+            }
+            let monitor = UsageMonitor(settings: settings, history: history)
+            monitor.showPreview(snapshot: UsageSnapshot(
+                session: UsageWindowInfo(id: "session", usedPercent: 20, resetsAt: now.addingTimeInterval(8_040)),
+                weekly: UsageWindowInfo(id: "weekly", usedPercent: used, resetsAt: reset),
+                scopedWeekly: [], breakdown: [], planName: "Max 20x"
+            ))
+            try Self.write(UsagePopoverView(monitor: monitor, settings: settings, sessions: sessions, updater: updater, openSettings: {}), name: name)
+        }
+    }
+
     /// A week with two blocks of work a day and a weekly reset four days ago.
     @Test(.enabled(if: directory != nil))
     func `Render the usage history chart`() throws {
@@ -823,6 +865,34 @@ struct ViewSnapshotTests {
             try Self.write(MenuBarSettingsView(settings: settings, monitor: monitor, sessions: sessions, installer: installer, tokenUsage: tokens)
                 .frame(width: 520), name: name)
         }
+    }
+
+    /// Today's working time as the menu bar's value, with the live preview
+    /// and the note under the options: 79 minutes of answers up to now.
+    @Test(.enabled(if: directory != nil))
+    func `Render today's working time in the menu bar settings`() throws {
+        let settings = AppSettings(defaults: store.defaults)
+        let folder = TemporaryFolder("menubar-working-time")
+        let monitor = UsageMonitor(settings: settings)
+        monitor.showPreview(snapshot: UsageSnapshot(
+            session: UsageWindowInfo(id: "session", usedPercent: 13, resetsAt: .now.addingTimeInterval(8_040)),
+            weekly: UsageWindowInfo(id: "weekly", usedPercent: 64, resetsAt: .now.addingTimeInterval(300_000)),
+            scopedWeekly: [], breakdown: [], planName: nil
+        ))
+        let now: Date = Date.now
+        var records: [TokenUsageRecord] = []
+        for step in 0...20 {
+            let date: Date = now.addingTimeInterval(Double(step - 20) * 237)
+            records.append(TokenUsageRecord(date: date, model: "claude-opus-5-5", counts: TokenCounts(output: 20_000), cost: 0.4, sessionID: "main"))
+        }
+        let tokens = TokenUsageStore(directory: folder.url.appending(path: "none"))
+        tokens.showPreview(records: records)
+        let sessions = ClaudeSessionStore(directory: folder.url.appending(path: "Sessions"))
+        let installer = HookInstaller(paths: .init(home: folder.url))
+
+        settings.menuBarValue = .workingTimeToday
+        try Self.write(MenuBarSettingsView(settings: settings, monitor: monitor, sessions: sessions, installer: installer, tokenUsage: tokens)
+            .frame(width: 520), name: "settings-menubar-working-time")
     }
 
     /// The global shortcut while it works and while another app has it.
