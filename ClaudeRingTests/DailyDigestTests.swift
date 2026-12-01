@@ -136,8 +136,11 @@ struct DailyDigestTests {
             answer(Berlin.date(day: 1, hour: 23, minute: 58)),
             answer(Berlin.date(day: 2, hour: 0, minute: 1), cost: 4),
         ]
+        // The day's first reading still at 40 %: its 6 points came after it,
+        // not on the evening before.
         let samples: [UsageSample] = [
             weekly(Berlin.date(month: 11, day: 30, hour: 23), 40),
+            weekly(Berlin.date(day: 1, hour: 8), 40),
             weekly(Berlin.date(day: 1, hour: 19), 46),
             weekly(Berlin.date(day: 2, hour: 6, minute: 30), 47),
         ]

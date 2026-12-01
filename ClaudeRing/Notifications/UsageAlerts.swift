@@ -156,8 +156,9 @@ struct WeeklyDigest {
     /// The weekly reset seen last, so a week that ended while the app wasn't
     /// running is still reported at the next launch within `maximumDelay`.
     static let lastResetKey = "weeklyDigestLastReset"
-    /// Later after the reset, the summary would be old news.
-    static let maximumDelay: TimeInterval = 2 * 86_400
+    /// Until the next week ends, as 1.3.0 reported a week at the next launch;
+    /// later, the next week's summary takes its place.
+    static let maximumDelay: TimeInterval = 7 * 86_400
 
     /// Call with every new weekly reset time. Keeps the end of a week that
     /// just ended and wasn't reported yet for `due`, and returns it.
@@ -175,8 +176,8 @@ struct WeeklyDigest {
         return previous
     }
 
-    /// The end of the week that ended last, once, while that was at most two
-    /// days ago; nil otherwise.
+    /// The end of the week that ended last, once, while that was at most a
+    /// week ago; nil otherwise.
     ///
     /// Call only while the notification can go out: the week counts as
     /// reported from here on.

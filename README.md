@@ -87,7 +87,11 @@ Willkommensfenster benutzt hat, bekommt es nach dem Update nicht zu sehen.
   kommt auf Wunsch ein Tagesrückblick, standardmäßig ab 20 Uhr (einstellbar von 16 bis 23 Uhr): Kosten
   zu API-Preisen, Tokens und Arbeitszeit des Tages und, soweit der Verlauf der Limits es kennt, wie viel
   vom Wochenlimit heute genutzt wurde. Schläft der Mac zu dieser Uhrzeit, kommt er nach dem Aufwachen;
-  hat Claude Code bis dahin nichts getan, kommt keiner. Unter Einstellungen ▸ Kosten, standardmäßig aus.
+  hat Claude Code bis dahin nichts getan, kommt keiner. Halten eine Pause, die Ruhezeiten oder der
+  schlafende Mac ihn über Mitternacht zurück, kommt am nächsten Morgen bis 12 Uhr „Dein gestriger Tag
+  mit Claude Code“ mit dem ganzen Vortag; liegt die gewählte Uhrzeit in den Ruhezeiten, weisen die
+  Einstellungen darauf hin. Fällt der Reset des Wochenlimits in eine Pause oder die Ruhezeiten, kommt
+  der Wochenrückblick danach, bis zu einer Woche später. Unter Einstellungen ▸ Kosten, standardmäßig aus.
 - **Projektbudgets:** Unter Einstellungen ▸ Kosten bekommt auf Wunsch jedes Projekt der letzten 30 Tage
   ein eigenes Budget pro Kalendermonat. Kostet es seit dem Monatsersten zu API-Preisen mehr, kommt
   einmal im Monat „Projektbudget überschritten“ mit Projekt, Kosten und Budget; nach einer Erhöhung kann
@@ -121,7 +125,9 @@ Willkommensfenster benutzt hat, bekommt es nach dem Update nicht zu sehen.
   Tagen (mindestens einen); abzüglich des heutigen Verbrauchs laut Verlauf heißt das etwa „Gleichmäßig
   verteilt: heute noch etwa 4 %“. Hat der Tag mehr verbraucht, steht dort „Heute schon 12 % genutzt,
   mehr als gleichmäßig verteilt“. Kennt der Verlauf den heutigen Verbrauch nicht, nennt die Zeile den
-  Anteil pro Tag ab jetzt („Gleichmäßig verteilt: etwa 9 % pro Tag“).
+  Anteil pro Tag ab jetzt („Gleichmäßig verteilt: etwa 9 % pro Tag“). Als heutiger Verbrauch zählt nur,
+  was nach Mitternacht dazukam; was zwischen dem letzten Abruf am Vorabend und dem ersten des Tages
+  wuchs, etwa über Nacht bei gesperrtem Bildschirm, zählt nicht zum Tag.
 - **Tastenkürzel:** Auf Wunsch öffnet und schließt ⌃⌥⌘C (oder ⌃⌥⌘U, ⌃⌥⌘ Leertaste) das Popover aus
   jeder App heraus, ohne Freigabe unter Bedienungshilfen.
 - **Kurzbefehle:** Die Aktionen „Claude-Nutzung abfragen“, „API-Kosten von Claude Code“ (auf Wunsch für
@@ -141,15 +147,16 @@ Willkommensfenster benutzt hat, bekommt es nach dem Update nicht zu sehen.
   Verbrauch bis zum Reset noch übrig wäre. Endet der Balken davor, verbrauchst du schneller als
   gleichmäßig. Abschaltbar unter Einstellungen ▸ Popover.
 - **Mitteilungen pausieren (Rechtsklick):** für 1 Stunde, 4 Stunden oder bis morgen 8 Uhr; jede
-  Mitteilung bietet außerdem „1 Stunde pausieren“. Budgets, teure Sitzungen sowie Tages- und
-  Monatsrückblick kommen nach der Pause, wenn sie dann noch gelten; alles andere, was in der Pause
+  Mitteilung bietet außerdem „1 Stunde pausieren“. Budgets, teure Sitzungen, die Rückblicke und die
+  Mitteilung über eine neue Version kommen nach der Pause, wenn sie dann noch gelten; alles andere, was in der Pause
   anfällt, wird verworfen. Die Test-Mitteilung kommt trotzdem. Das Popover zeigt die Pause unter dem
   Titel, die Einstellungen zeigen sie mit einem Knopf zum Fortsetzen.
 - **Ruhezeiten:** Unter Einstellungen ▸ Mitteilungen ▸ Ruhezeiten kommen auf Wunsch jeden Tag zu einer
   festen Zeit keine Mitteilungen, standardmäßig von 22 bis 7 Uhr, minutengenau einstellbar und auch über
   Mitternacht. Wie in einer Pause kommen Budgets, teure Sitzungen und Rückblicke danach, wenn sie dann
-  noch gelten; ein Wochenbudget, das um 23 Uhr überschritten wird, meldet sich also um 7 Uhr. Das
-  Popover und das Rechtsklick-Menü zeigen „Ruhezeit bis 7:00“. Standardmäßig aus.
+  noch gelten; ein Wochenbudget, das um 23 Uhr überschritten wird, meldet sich also um 7 Uhr, ein
+  Tagesrückblick um 22 Uhr kommt am nächsten Morgen als Rückblick auf den Vortag. Das Popover und das
+  Rechtsklick-Menü zeigen „Ruhezeit bis 7:00“. Standardmäßig aus.
 - **Menü (Rechtsklick):** Einstellungen …, Statistik …, Jetzt aktualisieren, Nach Updates suchen …,
   Einrichtung …, Mitteilungen pausieren (bei eingeschalteten Mitteilungen), Beenden.
 
@@ -201,8 +208,8 @@ Woche ihre drei teuersten Projekte und den Vergleich mit der Vorwoche bis zu die
 „Vorwoche bis zu diesem Zeitpunkt: 412,00 $ (+23 %)“. Der Tooltip einer Zeile
 nennt Eingabe, Ausgabe, Cache-Schreiben und Cache-Lesen sowie die Kosten pro Modell. Darunter steht
 das Tempo: was die letzte Stunde gekostet hat. Mit einem Tages- oder Wochenbudget (Einstellungen ▸
-Kosten) zeigt je ein Balken, wie viel davon heute bzw. in der laufenden Woche verbraucht ist, ab 80 %
-orange und ab 100 % rot.
+Kosten) zeigt je ein Balken, wie viel davon heute bzw. seit dem letzten Reset des Wochenlimits
+verbraucht ist (wie die Mitteilung), ab 80 % orange und ab 100 % rot.
 
 **Pro Sitzung:** Die Karte „Claude Code“ zeigt bei jeder laufenden Sitzung, was sie bisher gekostet
 hätte, Subagenten eingeschlossen, und darunter, wie voll ihr Kontext ist: die Tokens der letzten
@@ -296,7 +303,10 @@ Protokollen, Preisen und Grenzen wie die Karte „Token-Verbrauch“ und lässt 
   teuerste Antworten, Prompt-Cache und die Heatmap zeigen dann nur dessen Antworten. „Projekte“, „Wert deines Abos“ und die
   Karten aus den Tagessummen sind so lange ausgeblendet, denn Abo und Tagessummen lassen sich nicht nach
   Projekt aufteilen; der Verlauf der Limits bleibt. Zusammenfassung, beide CSV-Exporte und PDF-Bericht gelten
-  dann für das Projekt. Antworten ohne Projektordner zählen nur unter „Alle Projekte“.
+  dann für das Projekt. Antworten ohne Projektordner zählen nur unter „Alle Projekte“. Die Wahl bleibt,
+  solange Claude Ring läuft, auch bei geschlossenem Fenster; ein Klick auf „Projektbudget überschritten“
+  wählt dessen Projekt, ein Klick auf eine Mitteilung zu Tages- oder Wochenbudget, einen Rückblick oder
+  eine beendete teure Sitzung zeigt wieder alle Projekte.
 - **Karten:** Das Menü mit dem Listensymbol neben der Projektauswahl führt unter „Springen zu“ die
   Karten auf, die das Fenster gerade zeigt; eine Wahl scrollt zu der Karte. Unter „Anzeigen“ blendet ein
   Häkchen jede Karte aus oder ein, auch über einen Neustart hinweg, „Alle Karten zeigen“ holt alle zurück.
@@ -479,7 +489,7 @@ oder „Claude Ring Status abfragen“):
   neu ab.
 - **Statistik von Claude Ring öffnen** öffnet das Statistikfenster.
 - **Mitteilungen von Claude Ring pausieren** für 1 Stunde, 4 Stunden, bis morgen früh, oder setzt sie
-  fort.
+  fort; halten danach noch die Ruhezeiten die Mitteilungen zurück, sagt die Antwort das.
 
 Sie laufen in der App selbst und antworten mit den Daten, die sie gerade hat: ohne zusätzliche Anfrage
 bei Anthropic (bis auf die öffentliche Statusseite), und Kosten, Arbeitszeit und Tagesrückblick nur,

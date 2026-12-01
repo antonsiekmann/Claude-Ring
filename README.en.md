@@ -80,7 +80,11 @@ Applications. Open it again any time via **right-click ▸ Setup…** or **Setti
   summary arrives, from 8 PM by default (adjustable from 4 PM to 11 PM): the day's cost at API prices,
   its tokens and working time and, as far as the limits' history knows, how much of the weekly limit
   was used today. If the Mac is asleep at that time, it comes after waking; if Claude Code hasn't done
-  anything by then, none arrives. Under Settings ▸ Cost, off by default.
+  anything by then, none arrives. When a pause, the quiet hours or the sleeping Mac hold it past
+  midnight, “Yesterday with Claude Code” comes the next morning until noon with the whole day
+  before; if the chosen time lies in the quiet hours, the settings point it out. When the weekly reset
+  falls into a pause or the quiet hours, the weekly summary comes afterwards, up to a week later. Under
+  Settings ▸ Cost, off by default.
 - **Project budgets:** under Settings ▸ Cost, any project of the last 30 days can get a budget of
   its own per calendar month. When its cost at API prices since the first of the month passes it,
   “Project budget exceeded” comes once that month; after the budget is raised it can come again the same
@@ -110,7 +114,9 @@ Applications. Open it again any time via **right-click ▸ Setup…** or **Setti
   (at least one); less today's use from the history, that reads like “Spread evenly: about 4% for
   today”. If today used more, it says “Already used 12% today, more than an even spread allows”.
   Without today's use, the line gives the share per day from now on (“Spread evenly: about 9% per
-  day”).
+  day”). Only what was added after midnight counts as today's use; what grew between the last
+  reading the evening before and the day's first one, such as overnight with the screen locked, doesn't
+  count for the day.
 - **Keyboard shortcut:** if you like, ⌃⌥⌘C (or ⌃⌥⌘U, ⌃⌥⌘ Space) opens and closes the popover from any
   app, without an Accessibility permission. Off by default; turn it on under Settings ▸ General.
 - **Shortcuts:** the actions “Get Claude Usage”, “Claude Code API Cost” (optionally for one project),
@@ -128,15 +134,16 @@ Applications. Open it again any time via **right-click ▸ Setup…** or **Setti
   reset at an even pace. If the bar ends before it, you're using it faster than evenly. Can be turned
   off under Settings ▸ Popover.
 - **Pause notifications (right-click):** for 1 hour, 4 hours or until 8 o'clock tomorrow; every
-  notification also offers “Pause for 1 Hour”. Budgets, expensive sessions and the daily and monthly
-  summaries come after the pause if they still apply; everything else that comes up during the pause
+  notification also offers “Pause for 1 Hour”. Budgets, expensive sessions, the summaries and the
+  new version notice come after the pause if they still apply; everything else that comes up during the pause
   is dropped. The test notification still comes. The popover shows the pause below its title, and the
   settings show it with a button to resume.
 - **Quiet hours:** under Settings ▸ Notifications ▸ Quiet Hours you can turn off notifications at a
   fixed time every day, by default from 10 PM to 7 AM, to the minute and also across midnight. As during
   a pause, budgets, expensive sessions and summaries come afterwards if they still apply, so a weekly
-  budget passed at 11 PM is reported at 7 AM. The popover and the right-click menu show “Quiet hours
-  until 7:00 AM”. Off by default.
+  budget passed at 11 PM is reported at 7 AM, and a daily summary at 10 PM comes the next morning as a
+  look back at the day before. The popover and the right-click menu show “Quiet hours until 7:00 AM”.
+  Off by default.
 - **Menu (right-click):** Settings…, Statistics…, Refresh Now, Check for Updates…, Setup…, Pause
   Notifications (with notifications on), Quit.
 
@@ -176,8 +183,8 @@ three most expensive projects and its working time, the week's its three most ex
 how it compares with the week before up to this point, such as “Previous week up to this point:
 $412.00 (+23%)”. A row's tooltip lists input, output, cache writes and
 cache reads, and the cost per model. Below it stands the pace: what the last hour cost. With a daily
-or weekly budget (Settings ▸ Cost), a bar each shows how much of it today or this week used,
-orange from 80% and red from 100%.
+or weekly budget (Settings ▸ Cost), a bar each shows how much of it today or since the weekly limit's
+last reset used (like the notification), orange from 80% and red from 100%.
 
 **Per session:** the “Claude Code” card shows what each running session would have cost so far,
 subagents included, and below it how full its context is: the tokens of the latest request of its main
@@ -269,7 +276,9 @@ as the “Token usage” card, and it can be resized.
   show only its answers. “Projects”, “Your subscription's value” and the cards from the daily totals
   are hidden meanwhile, as the subscription and the daily totals can't be split by project; the limits'
   history stays. The summary, both CSV exports and the PDF report then cover the project. Answers without a project
-  folder count only under “All Projects”.
+  folder count only under “All Projects”. The choice stays while Claude Ring runs, also with the window
+  closed; clicking “Project budget exceeded” chooses its project, clicking a notification about the
+  daily or weekly budget, a summary or an expensive session that ended shows all projects again.
 - **Cards:** the menu with the list symbol next to the project picker lists the cards the window shows
   under “Jump To”; choosing one scrolls to it. Under “Show”, a checkmark hides or shows each card, also
   across relaunches, and “Show All Cards” brings them all back.
@@ -441,7 +450,8 @@ German (such as “Check usage with Claude Ring”, “Claude Ring cost today”
 - **Get Claude Status** answers like the popover's note, such as “Claude is running normally” or with the incident and its newest update, and returns the state, headline, incidents and
   time one by one. When the status page's last answer is older than a minute, it asks again.
 - **Open Claude Ring Statistics** opens the statistics window.
-- **Pause Claude Ring Notifications** for 1 hour, 4 hours, until tomorrow morning, or resumes them.
+- **Pause Claude Ring Notifications** for 1 hour, 4 hours, until tomorrow morning, or resumes them; if
+  the quiet hours still hold notifications afterwards, the answer says so.
 
 They run in the app itself and answer with the data it has: no extra request to Anthropic (apart from
 the public status page), and the cost, working time and daily summary only while the app reads the

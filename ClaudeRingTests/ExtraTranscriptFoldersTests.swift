@@ -148,8 +148,9 @@ struct ExtraTranscriptFolderStoreTests {
 
         store.setExtraConfigFolders([profiles.work])
 
-        let deadline = Date.now.addingTimeInterval(10)
-        while store.records.count < 2, Date.now < deadline {
+        // Counted in tries, not seconds: early in a full run the main actor
+        // can stall for several seconds, which would use up a deadline.
+        for _ in 0..<1_000 where store.records.count < 2 {
             try await Task.sleep(for: .milliseconds(10))
         }
         #expect(store.records.count == 2)

@@ -65,6 +65,12 @@ Release-Job ab.
 
 ### Behoben
 
+- Ein geschlossenes Statistikfenster rechnet nicht mehr bei jedem Einlesen der Protokolle und jedem Abruf
+  der Limits alle Zahlen neu, was das Popover kurz stocken ließ.
+- Wird der Token-Verbrauch während des ersten Einlesens aus- und wieder eingeschaltet, fehlen die Kosten
+  danach nicht mehr bis zum nächsten Einlesen.
+- Ein Wochenrückblick, der in eine Pause fällt, kommt danach noch, statt verloren zu gehen; ebenso die
+  Mitteilung über eine neue Version.
 - Eine Meldung zum Tagesbudget, die in eine Pause fällt, kommt danach noch, statt verloren zu gehen.
 - Statistik: Bei der Mindestbreite des Fensters schneidet „Kosten pro Tag“ seine Zahlen nicht mehr ab.
 - Antworten von Haiku 5.5 mit mehreren Runden gehen auch in die Ersparnis durch den Prompt-Cache Runde

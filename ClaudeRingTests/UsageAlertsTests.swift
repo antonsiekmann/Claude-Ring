@@ -315,15 +315,18 @@ struct WeeklyDigestTests {
         #expect(WeeklyDigest.due(now: nextMorning.addingTimeInterval(120), defaults: store.defaults) == nil)
     }
 
-    @Test func `Leaves out a week that ended more than two days ago`() {
+    /// Like 1.3.0, a week comes at the next launch, unless that is a week
+    /// later and the next week's summary takes its place.
+    @Test func `Leaves out a week that ended more than a week ago`() {
         let next: Date = weeklyReset.addingTimeInterval(7 * 86_400)
         WeeklyDigest.endedWeek(newReset: weeklyReset, now: monday, defaults: store.defaults)
         WeeklyDigest.endedWeek(newReset: next, now: weeklyReset.addingTimeInterval(600), defaults: store.defaults)
 
         let tooLate: Date = weeklyReset.addingTimeInterval(WeeklyDigest.maximumDelay + 60)
         #expect(WeeklyDigest.due(now: tooLate, defaults: store.defaults) == nil)
-        let twoDays: Date = weeklyReset.addingTimeInterval(WeeklyDigest.maximumDelay)
-        #expect(WeeklyDigest.due(now: twoDays, defaults: store.defaults) == weeklyReset)
+        #expect(WeeklyDigest.maximumDelay == 7 * 86_400)
+        let lastChance: Date = weeklyReset.addingTimeInterval(WeeklyDigest.maximumDelay)
+        #expect(WeeklyDigest.due(now: lastChance, defaults: store.defaults) == weeklyReset)
     }
 
     @Test func `Sums up the week from the history and the transcripts`() {
