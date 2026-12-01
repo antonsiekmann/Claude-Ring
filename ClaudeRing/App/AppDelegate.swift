@@ -81,6 +81,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         notifier.openUpdate = { [weak self] in self?.openSettings(tab: .general) }
         notifier.showSessions = { [weak self] in self?.statusItemController?.showPopover() }
         notifier.openStatistics = { [weak self] in self?.showStatistics() }
+        notifier.openProjectStatistics = { [weak self] in self?.showProjectStatistics($0) }
         // The done notification names what the turn cost.
         notifier.turnCost = { [settings, tokenUsage] session, interval in
             guard settings.readsTokenUsage, let id = session.sessionID else { return nil }
@@ -216,6 +217,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statisticsWindowController?.show()
     }
 
+    /// The statistics of one project, as if it was chosen in the window's
+    /// menu: for a click on the project's budget notification.
+    private func showProjectStatistics(_ project: String) {
+        showStatistics()
+        statisticsWindowController?.showProject(project)
+    }
+
     /// The result shows in the general settings, next to the install button.
     private func checkForUpdates() {
         if updater.availableRelease == nil {
@@ -263,6 +271,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 notifier.contextChanged(sessions: running, usage: usage)
                 notifier.sessionCostChanged(sessions: running, usage: usage)
                 notifier.dailyCostChanged(tokenUsage.totals(since: Calendar.current.startOfDay(for: .now)).cost)
+                // Each project's cost since the first of the month against its budget.
+                notifier.checkProjectBudgets(records: tokenUsage.records)
                 // The first scan from the evening's hour on, also after the Mac woke later.
                 notifier.checkDailyDigest(records: tokenUsage.records, samples: monitor.history?.samples ?? [])
                 // The token card's "Woche" row, and after a reset the week that began then.

@@ -11,6 +11,8 @@ struct StatisticsView: View {
     var ledger: CostLedger?
     /// Claude's incidents, which the window asks for while it shows.
     var incidents: IncidentHistoryStore?
+    /// A project to show, from a click on its budget's notification.
+    var projectRequest: StatisticsProjectRequest?
     var exportCSV: (ProjectFilter.Option?) -> Void = { _ in }
     var exportReport: (ProjectFilter.Option?) -> Void = { _ in }
     var exportHistoryCSV: () -> Void = {}
@@ -25,6 +27,7 @@ struct StatisticsView: View {
             ScrollView {
                 StatisticsContent(tokenUsage: tokenUsage, settings: settings, monitor: monitor, ledger: ledger, exportCSV: exportCSV,
                                   exportReport: exportReport, exportHistoryCSV: exportHistoryCSV, exportMonthsCSV: exportMonthsCSV,
+                                  projectRequest: projectRequest,
                                   scrollToTop: { proxy.scrollTo(Self.top, anchor: .top) }, incidents: incidents)
                     .padding(20)
                     // Lines of numbers get hard to follow across a wide screen.
@@ -58,6 +61,9 @@ struct StatisticsContent: View {
     /// The key of the project shown until people choose, for snapshot tests;
     /// nil for all projects.
     var initialProject: String?
+    /// A project asked for from outside the window, such as by a click on
+    /// its budget's notification: chosen as if from the menu.
+    var projectRequest: StatisticsProjectRequest?
     /// Brings the header back into view, which names the chosen project.
     var scrollToTop: () -> Void = {}
     /// Claude's incidents from the status page; nil leaves their card out.
@@ -66,6 +72,8 @@ struct StatisticsContent: View {
     /// The project people chose, nil for all of them; kept as long as the window.
     @State private var chosenProject: String?
     @State private var hasChosen = false
+    /// How many of `projectRequest`'s requests were followed.
+    @State private var followedRequests = 0
 
     /// More rows would make the cards long without telling much more.
     private static let rowLimit = 6
@@ -144,7 +152,10 @@ struct StatisticsContent: View {
                         choice: .init(ids: Set(projects.map(\.id)), help: String(localized: "Ein Klick zeigt nur dieses Projekt.")) {
                             choose($0.id)
                             scrollToTop()
-                        }
+                        },
+                        // How much of its monthly budget a project has used.
+                        extraHelp: ProjectBudget.usageTexts(settings.projectBudgets, records: records, now: .now,
+                                                            calendar: calendar)
                     )
                 }
 
@@ -218,6 +229,13 @@ struct StatisticsContent: View {
             // A project that dropped out of the 30 days doesn't come back by
             // itself with its next answer.
             if id == nil { choose(nil) }
+        }
+        .onChange(of: projectRequest?.count ?? 0, initial: true) { _, count in
+            // Only a new request: the window may appear again after following one.
+            guard let projectRequest, count > followedRequests else { return }
+            followedRequests = count
+            choose(projectRequest.project)
+            scrollToTop()
         }
     }
 

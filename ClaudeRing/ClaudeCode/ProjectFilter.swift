@@ -19,7 +19,21 @@ enum ProjectFilter {
     /// The projects with answers in the period, the most expensive first as
     /// in the projects card.
     static func options(in statistics: TokenStatistics) -> [Option] {
-        let projects = statistics.projects.filter { !$0.id.isEmpty }
+        options(of: statistics.projects)
+    }
+
+    /// The same projects as the window's menu offers, summed up from the
+    /// store over the statistics' days: for the settings, which need no
+    /// more of the statistics.
+    @MainActor
+    static func options(in store: TokenUsageStore, now: Date = .now, calendar: Calendar = .current) -> [Option] {
+        let today = calendar.startOfDay(for: now)
+        let firstDay = calendar.date(byAdding: .day, value: 1 - TokenStatistics.dayCount, to: today) ?? today
+        return options(of: store.topProjects(since: firstDay, limit: .max))
+    }
+
+    private static func options(of projects: [UsageShare]) -> [Option] {
+        let projects = projects.filter { !$0.id.isEmpty }
         var namesakes: [String: Int] = [:]
         for project in projects {
             namesakes[project.name, default: 0] += 1

@@ -20,6 +20,9 @@ struct UsageShareSection: View {
     var showsColors = false
     /// Nil leaves all rows plain.
     var choice: Choice?
+    /// One more line in the tooltip of an entry's row, by the entry's id,
+    /// such as what a project used of its monthly budget.
+    var extraHelp: [String: String] = [:]
     /// Short notes below the rows, such as how an entry is counted.
     var notes: [Text] = []
 
@@ -66,7 +69,7 @@ struct UsageShareSection: View {
                             .gridColumnAlignment(.trailing)
                     }
                     .foregroundStyle(entry.isRemainder ? .secondary : .primary)
-                    .help(Self.details(entry, clickHelp: choose == nil ? nil : choice?.help))
+                    .help(Self.details(entry, extra: extraHelp[entry.id], clickHelp: choose == nil ? nil : choice?.help))
                     .modifier(ChooseOnClick(action: choose))
                 }
             }
@@ -96,13 +99,15 @@ struct UsageShareSection: View {
         share.formatted(.percent.precision(.fractionLength(share < 0.01 ? 1 : 0)))
     }
 
-    /// The tooltip: the project's folder, the tokens by kind and what a click does.
-    private static func details(_ entry: UsageShare, clickHelp: String?) -> String {
+    /// The tooltip: the project's folder, the tokens by kind, an `extra`
+    /// line and what a click does.
+    private static func details(_ entry: UsageShare, extra: String?, clickHelp: String?) -> String {
         let counts = entry.counts
         let tokens = { (value: Int) in value.formatted(.number.notation(.compactName)) }
         let lines = [
             entry.path,
             String(localized: "Eingabe \(tokens(counts.input)) · Ausgabe \(tokens(counts.output)) · Cache schreiben \(tokens(counts.cacheWrite)) · Cache lesen \(tokens(counts.cacheRead))"),
+            extra,
             clickHelp,
         ]
         return lines.compactMap(\.self).joined(separator: "\n")

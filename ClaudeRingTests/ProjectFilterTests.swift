@@ -55,6 +55,27 @@ struct ProjectFilterTests {
         #expect(options.map(\.title) == ["api (/Volumes/Work)", "api (/Volumes/Home)", "web"])
     }
 
+    /// The settings offer the projects for a budget straight from the store:
+    /// the same days, names and order as the window's menu.
+    @Test @MainActor func `Offers the same projects from the store as the statistics' menu`() {
+        let records: [TokenUsageRecord] = [
+            record(1, cost: 3, project: "work-api", folder: "/Volumes/Work/api"),
+            record(2, cost: 2, project: "home-api", folder: "/Volumes/Home/api"),
+            record(5, cost: 4, project: "web"),
+            record(6, cost: 9, project: nil),
+            // 1 November, 01:00 is on the first of the 30 days; 31 October, 23:00 is before it.
+            record(29 * 24 + 8, cost: 1, project: "first-day"),
+            record(29 * 24 + 10, cost: 8, project: "old"),
+        ]
+        let store = TokenUsageStore(directory: FileManager.default.temporaryDirectory.appending(path: "project-filter-\(UUID())"))
+        store.showPreview(records: records)
+
+        let options: [ProjectFilter.Option] = ProjectFilter.options(in: store, now: now, calendar: calendar)
+
+        #expect(options == ProjectFilter.options(in: statistics(records)))
+        #expect(options.map(\.title) == ["web", "api (/Volumes/Work)", "api (/Volumes/Home)", "first-day"])
+    }
+
     @Test func `Falls back to all projects once the chosen one has no answers in the 30 days`() {
         // 31 days back is before the first of the 30 days.
         let records: [TokenUsageRecord] = [record(1, cost: 2, project: "app"), record(31 * 24, cost: 4, project: "old")]

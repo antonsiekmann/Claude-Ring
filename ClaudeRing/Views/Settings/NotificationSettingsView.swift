@@ -4,6 +4,8 @@ import UserNotifications
 struct NotificationSettingsView: View {
     @Bindable var settings: AppSettings
     let notifier: UsageNotifier
+    /// Offers the projects for a budget; nil offers none.
+    var tokenUsage: TokenUsageStore?
 
     private static let warningOptions = [50, 60, 70, 75, 80, 85, 90]
     fileprivate static let criticalOptions = [80, 85, 90, 95, 98]
@@ -164,6 +166,7 @@ struct NotificationSettingsView: View {
                 if settings.weeklyBudget != nil {
                     BudgetAmountField(title: "Höchstens pro Woche", amount: weeklyBudget)
                 }
+                ProjectBudgetRows(settings: settings, tokenUsage: tokenUsage)
                 Toggle("Teure Sitzungen melden", isOn: expensiveSessionsEnabled)
                 if settings.expensiveSessionAmount != nil {
                     BudgetAmountField(title: "Teuer ab", amount: expensiveSessionAmount)
@@ -184,6 +187,7 @@ struct NotificationSettingsView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Beträge zu API-Listenpreisen, nur Claude Code auf diesem Mac; dafür liest die App die Protokolle von Claude Code, nur die Zähler. Das Tagesbudget meldet sich höchstens einmal am Tag, das Wochenbudget einmal pro Woche, gezählt ab dem letzten Reset des Wochenlimits. Eine laufende Claude-Code-Sitzung meldet sich einmal, sobald sie samt Subagenten mehr als den eingestellten Betrag gekostet hat (braucht die Statusanzeige unter Claude Code); ein Klick holt ihr Terminal nach vorn, nach ihrem Ende die Statistik. Der Wochenrückblick kommt nach dem Reset des Wochenlimits, mit seinem Höchststand, den Tokens und den Kosten der Woche; der Monatsrückblick am Monatsersten, mit dem Vormonat im Vergleich zum Abo.")
                     Text("Der Tagesrückblick kommt einmal am Tag ab der gewählten Uhrzeit: Kosten, Tokens und Arbeitszeit des Tages und, soweit der Verlauf es kennt, wie viel vom Wochenlimit heute genutzt wurde. Hat Claude Code bis dahin nichts getan, kommt keiner.")
+                    Text("Ein Projekt mit Budget meldet sich einmal im Kalendermonat, sobald es seit dem Monatsersten mehr als den eingestellten Betrag gekostet hat, nach einer Erhöhung auch erneut; ein Klick zeigt es in der Statistik, wo der Tooltip seiner Zeile unter „Projekte“ den Stand nennt. Zur Auswahl stehen die Projekte, in denen Claude Code in den letzten 30 Tagen gearbeitet hat.")
                 }
                 .foregroundStyle(.secondary)
             }
@@ -237,6 +241,89 @@ private struct BudgetAmountField: View {
                 .frame(width: 90)
             Text("US-Dollar")
                 .foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// The projects' monthly budgets in the cost section: a row with a menu to
+/// add one of the projects of the last 30 days, named like in the
+/// statistics' project menu, then a row per budget.
+private struct ProjectBudgetRows: View {
+    let settings: AppSettings
+    let tokenUsage: TokenUsageStore?
+
+    var body: some View {
+        let options = tokenUsage.map { ProjectFilter.options(in: $0) } ?? []
+        let budgeted = Set(settings.projectBudgets.map(\.project))
+        let addable = options.filter { !budgeted.contains($0.id) }
+        LabeledContent("Projektbudgets") {
+            Menu("Projekt hinzufügen") {
+                ForEach(addable) { option in
+                    Button(option.title) { add(option) }
+                }
+            }
+            .fixedSize()
+            .disabled(addable.isEmpty)
+        }
+        .task(id: settings.notificationsEnabled) {
+            // Nothing else may have read the transcripts yet, such as with
+            // the token card switched off.
+            guard settings.notificationsEnabled, let tokenUsage, tokenUsage.lastScan == nil else { return }
+            await tokenUsage.scan()
+        }
+        ForEach(settings.projectBudgets) { budget in
+            // The menu's title while the project has answers, which tells namesakes apart.
+            ProjectBudgetRow(title: options.first { $0.id == budget.project }?.title ?? budget.name,
+                             amount: amount(of: budget.project), remove: { remove(budget.project) })
+        }
+    }
+
+    private func add(_ option: ProjectFilter.Option) {
+        settings.projectBudgets.append(ProjectBudget(project: option.id, name: option.title, amount: ProjectBudget.defaultAmount))
+    }
+
+    private func remove(_ project: String) {
+        settings.projectBudgets.removeAll { $0.project == project }
+    }
+
+    private func amount(of project: String) -> Binding<Double> {
+        Binding(
+            get: { settings.projectBudgets.first { $0.project == project }?.amount ?? ProjectBudget.defaultAmount },
+            set: { amount in
+                guard let index = settings.projectBudgets.firstIndex(where: { $0.project == project }) else { return }
+                settings.projectBudgets[index].amount = max(1, amount)
+            }
+        )
+    }
+}
+
+/// A project's monthly budget: the project, its amount and a button to
+/// remove it.
+private struct ProjectBudgetRow: View {
+    let title: String
+    @Binding var amount: Double
+    let remove: () -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(verbatim: title)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .help(title)
+            Spacer(minLength: 12)
+            TextField("Monatsbudget für „\(title)“", value: $amount, format: .number.precision(.fractionLength(0...2)))
+                .labelsHidden()
+                .multilineTextAlignment(.trailing)
+                .frame(width: 90)
+            Text("US-Dollar pro Monat")
+                .foregroundStyle(.secondary)
+            Button(action: remove) {
+                Image(systemName: "minus.circle.fill")
+            }
+            .buttonStyle(.borderless)
+            .foregroundStyle(.secondary)
+            .help("Budget entfernen")
+            .accessibilityLabel(Text("Budget für „\(title)“ entfernen"))
         }
     }
 }
