@@ -202,7 +202,8 @@ struct StatisticsContent: View {
                 }
                 // The limits are the account's, so the weeks stay with a project chosen.
                 if let weeklyPeaks = monitor.weeklyPeaks {
-                    WeeklyLimitPerWeekSection(perWeek: WeeklyLimitPerWeek(recorded: weeklyPeaks.weeks, samples: history.samples),
+                    WeeklyLimitPerWeekSection(perWeek: WeeklyLimitPerWeek(recorded: weeklyPeaks.weeks, samples: history.samples,
+                                                                         planSince: weeklyPeaks.currentPlanSince),
                                               thresholds: settings.thresholds, planName: monitor.planName)
                 }
             }

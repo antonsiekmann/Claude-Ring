@@ -61,7 +61,7 @@ struct SessionCourseView: View {
                     if course.compactions.isEmpty {
                         Text("Ein Balken pro Antwort, in der Reihenfolge, in der sie kamen.")
                     } else {
-                        Text("Ein Balken pro Antwort, in der Reihenfolge, in der sie kamen. Wo der Kontext der Hauptunterhaltung auf weniger als die Hälfte fiel, hat Claude Code die Unterhaltung komprimiert.")
+                        Text("Ein Balken pro Antwort, in der Reihenfolge, in der sie kamen. Wo der Kontext der Hauptunterhaltung auf weniger als die Hälfte fiel, hat Claude Code die Unterhaltung meist komprimiert; auch ein Sprung zurück zu einer früheren Nachricht verkleinert ihn.")
                     }
                 }
                 .font(.caption)
@@ -336,7 +336,7 @@ private struct AnswerDetails: View {
             Text("Kontext: \(tokens(answer.context)) Tokens")
             Text("Ausgabe: \(tokens(answer.record.counts.output)) Tokens")
             if answer.followsCompaction {
-                Text("Die erste Antwort nach dem Komprimieren.")
+                Text("Hier fiel der Kontext auf weniger als die Hälfte, meist weil Claude Code komprimiert hat.")
                     .foregroundStyle(.secondary)
             }
             if answer.record.isEstimate {

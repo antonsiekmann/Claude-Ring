@@ -17,8 +17,13 @@ struct WeeklyLimitPerWeek: Equatable, Sendable {
         var reachedLimit = false
         /// The week still running, with its peak so far.
         var isRunning = false
-        /// The plan when the week was recorded; nil if unknown.
+        /// The plan of the week's days; nil if unknown.
         var planName: String?
+        /// False when Claude Ring didn't see the week's last hours: its peak
+        /// is then only what it reached at least.
+        var isSeenToTheEnd = true
+        /// The plan changed during the week.
+        var hasMixedPlans = false
 
         var id: Date { end }
 
@@ -39,9 +44,11 @@ struct WeeklyLimitPerWeek: Equatable, Sendable {
     ///   - samples: The usage history, for the running week.
     ///   - now: Weeks ending later haven't ended yet.
     ///   - limit: How many weeks at most, the latest.
-    init(recorded: [WeeklyPeakStore.Week], samples: [UsageSample], now: Date = .now, limit: Int = Self.limit) {
+    ///   - planSince: When the current plan was first seen, for the running week.
+    init(recorded: [WeeklyPeakStore.Week], samples: [UsageSample], now: Date = .now, limit: Int = Self.limit,
+         planSince: Date? = nil) {
         var newestFirst: [Week] = []
-        if let running = WeeklyPeakStore.runningWeek(in: samples, now: now) {
+        if let running = WeeklyPeakStore.runningWeek(in: samples, now: now, planSince: planSince) {
             newestFirst.append(Week(end: running.end, peak: running.peak, reachedLimit: running.reachedLimit, isRunning: true))
         }
         for week in recorded.filter({ $0.end <= now }).sorted(by: { $0.end > $1.end }) {
@@ -55,7 +62,8 @@ struct WeeklyLimitPerWeek: Equatable, Sendable {
                 }
             }
             guard newestFirst.count < limit else { break }
-            newestFirst.append(Week(end: week.end, peak: week.peak, reachedLimit: week.reachedLimit, planName: week.planName))
+            newestFirst.append(Week(end: week.end, peak: week.peak, reachedLimit: week.reachedLimit, planName: week.planName,
+                                    isSeenToTheEnd: week.isSeenToTheEnd, hasMixedPlans: week.hasMixedPlans))
         }
         weeks = newestFirst.reversed()
     }
@@ -64,8 +72,10 @@ struct WeeklyLimitPerWeek: Equatable, Sendable {
 /// A rough hint at another plan from the weekly limit alone, where the
 /// complete weeks the statistics show clearly suggest one: a smaller plan
 /// whose whole weekly limit each of them stayed within, or a larger one
-/// after the limit was used up again and again. Weeks recorded on another
-/// plan were measured against another limit and don't count.
+/// after the limit was used up again and again. Weeks on another plan, or
+/// with a change of plan, were measured against another limit and don't
+/// count; a week whose last hours Claude Ring didn't see may have used more,
+/// so it can't vouch for a smaller plan.
 enum WeeklyLimitPlanHint: Equatable, Sendable {
     /// Every week stayed within the weekly limit of the smaller `plan`; the
     /// busiest used `highestPercent` of the current plan's.
@@ -85,17 +95,21 @@ enum WeeklyLimitPlanHint: Equatable, Sendable {
         guard let plan = SubscriptionPlan(planName: planName) else { return nil }
         // A week recorded without a known plan counts for the current one.
         let weeks = perWeek.weeks.filter { week in
-            guard week.isComplete else { return false }
+            guard week.isComplete, !week.hasMixedPlans else { return false }
             return week.planName.map { SubscriptionPlan(planName: $0) == plan } ?? true
         }
         guard weeks.count >= Self.minimumWeeks else { return nil }
         // Rounded like the bars' values, so that the hint agrees with them.
-        let highest = weeks.compactMap(\.peak).map { Int($0.rounded()) }.max() ?? 0
+        let seen = weeks.filter(\.isSeenToTheEnd)
+        let highestSeen = seen.compactMap(\.peak).map { Int($0.rounded()) }.max() ?? 0
+        // A week seen in part reached its peak at least.
+        let highestAtLeast = weeks.compactMap(\.peak).map { Int($0.rounded()) }.max() ?? 0
         let reached = weeks.filter(\.reachedLimit).count
         // The smaller plan's whole weekly limit is 25 % of Max 20x's for
         // Max 5x and 20 % of Max 5x's for Pro.
-        if let smaller = plan.smaller, highest * plan.weeklyLimit < 100 * smaller.weeklyLimit {
-            self = .smallerPlanWouldDo(smaller, highestPercent: highest)
+        if let smaller = plan.smaller, seen.count >= Self.minimumWeeks,
+           highestAtLeast * plan.weeklyLimit < 100 * smaller.weeklyLimit {
+            self = .smallerPlanWouldDo(smaller, highestPercent: highestSeen)
         } else if let larger = plan.larger, reached >= Self.minimumReached {
             self = .largerPlanHasMore(larger, factor: larger.weeklyLimit / plan.weeklyLimit, reached: reached, weeks: weeks.count)
         } else {

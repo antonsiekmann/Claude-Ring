@@ -117,11 +117,12 @@ Willkommensfenster benutzt hat, bekommt es nach dem Update nicht zu sehen.
   der App Kurzbefehle, in Spotlight und für Siri bereit, etwa um Mitteilungen während eines Termins zu
   pausieren.
 - **Statistik (Rechtsklick ▸ Statistik …):** ein Fenster mit den letzten 30 Tagen von Claude Code:
-  Kosten pro Tag nach Modell, Projekte, Git-Branches und Modelle mit ihrem Anteil, die teuersten Sitzungen und
+  Kosten pro Tag nach Modell, Projekt oder Art der Tokens, Projekte, Git-Branches und Modelle mit ihrem Anteil, die teuersten Sitzungen und
   Antworten samt Verlauf, das Wochenlimit pro Woche, was der
   Prompt-Cache gespart hat,
-  wann Claude Code arbeitet, der Wert im Vergleich zum Abo, eine Zusammenfassung zum Kopieren und Teilen, als Text oder Bild, und ein
-  Export als CSV, für alle Projekte zusammen oder für ein einzelnes.
+  wann Claude Code arbeitet, der Wert im Vergleich zum Abo, die Störungen bei Claude der letzten 30 Tage,
+  eine Zusammenfassung zum Kopieren und Teilen, als Text oder Bild, ein Export als CSV und ein Bericht als
+  PDF, für alle Projekte zusammen oder für ein einzelnes.
 - **Tempo-Marke:** Ein feiner Strich an Ring und Wochenbalken zeigt, wie viel bei gleichmäßigem
   Verbrauch bis zum Reset noch übrig wäre. Endet der Balken davor, verbrauchst du schneller als
   gleichmäßig. Abschaltbar unter Einstellungen ▸ Popover.
@@ -262,12 +263,15 @@ Protokollen, Preisen und Grenzen wie die Karte „Token-Verbrauch“ und lässt 
   „Projekte“ wählt es ebenso. Kosten pro Tag, Arbeitszeit, Branches, Modelle, „Was wäre, wenn …“, Sitzungen,
   teuerste Antworten, Prompt-Cache und die Heatmap zeigen dann nur dessen Antworten. „Projekte“, „Wert deines Abos“ und die
   Karten aus den Tagessummen sind so lange ausgeblendet, denn Abo und Tagessummen lassen sich nicht nach
-  Projekt aufteilen; der Verlauf der Limits bleibt. Zusammenfassung und CSV-Export gelten dann für das
-  Projekt. Antworten ohne Projektordner zählen nur unter „Alle Projekte“.
+  Projekt aufteilen; der Verlauf der Limits bleibt. Zusammenfassung, CSV-Export und PDF-Bericht gelten
+  dann für das Projekt. Antworten ohne Projektordner zählen nur unter „Alle Projekte“.
 - **Kosten pro Tag:** gestapelte Balken nach Modell, darüber die Summe der 30 Tage, heute und die
   Tokens. Die vier teuersten Modelle haben eine eigene Farbe, die übrigen stehen grau unter „Andere“.
-  Der Zeiger auf einem Tag zeigt dessen Modelle mit ihren Beträgen. Der Umschalter „Modell | Projekt“
-  teilt die Balken stattdessen nach Projekt auf, mit den vier teuersten Projekten in Farbe. Darunter
+  Der Zeiger auf einem Tag zeigt dessen Modelle mit ihren Beträgen. Der Umschalter „Modell | Projekt | Art“
+  teilt die Balken stattdessen nach Projekt auf, mit den vier teuersten Projekten in Farbe, oder nach Art
+  der Tokens: Eingabe, Cache schreiben, Cache lesen und Ausgabe zu den Listenpreisen des Modells, obenauf
+  grau die Aufpreise für Fast-Modus, US-Inferenz und Websuchen. Mit einem gewählten Projekt bietet er
+  „Modell | Art“. Darunter
   steht, von wann die eingebauten Listenpreise sind, etwa „Listenpreise vom 30. November 2026“;
   „Preise ansehen“ öffnet die aktuelle Preisseite von Anthropic.
 - **Arbeitszeit:** wie lange Claude Code gearbeitet hat, in den 30 Tagen, heute und im Schnitt pro
@@ -341,7 +345,16 @@ Protokollen, Preisen und Grenzen wie die Karte „Token-Verbrauch“ und lässt 
   abgeschlossenen Wochen im aktuellen Plan schätzt ein Hinweis grob, ob ein kleinerer Plan gereicht
   hätte (etwa „Max 5x hätte in diesen Wochen wohl gereicht: höchstens 18 % deines Wochenlimits“) oder
   ein größerer mehr Spielraum gäbe, mit Wochenlimits etwa im Verhältnis Pro 1, Max 5x 5 und Max 20x 20.
-  Sitzungslimits zählen nicht mit, und die tatsächlichen Limits von Anthropic können abweichen.
+  Sitzungslimits zählen nicht mit, und die tatsächlichen Limits von Anthropic können abweichen. Wochen
+  mit einem Planwechsel zählen nicht für den Hinweis. „≥“ vor einem Wert heißt, dass Claude Ring die
+  letzten Stunden vor dem Reset nicht gesehen hat; solche Wochen sprechen nicht für einen kleineren Plan.
+- **Störungen bei Claude:** die Vorfälle, die status.claude.com in den letzten 30 Tagen gemeldet hat,
+  die neuesten zuerst, mit Name, Auswirkung (Symbol und Farbe wie beim Hinweis im Popover), Beginn und
+  Ende oder „läuft noch“, Dauer und den betroffenen Teilen wie claude.ai oder Claude Code; darüber die
+  Zahl, die Dauer insgesamt (gleichzeitige Störungen einmal, nur die Zeit in den 30 Tagen) und die
+  längste. Ein Klick öffnet eine Störung auf der Statusseite. Abgefragt wird
+  `https://status.claude.com/api/v2/incidents.json`, ohne Daten über dich und nur, solange das Fenster
+  offen ist; mit „Störungen bei Claude anzeigen“ ausgeschaltet fehlt die Karte.
 - **Zusammenfassung kopieren und teilen:** „Zusammenfassung kopieren“ legt die wichtigsten Zahlen als
   Text in die Zwischenablage: Kosten und Tokens der 30 Tage, das teuerste Projekt und Modell mit ihrem
   Anteil, was der Prompt-Cache gespart hat, und den Plan. Das Menü daneben teilt diesen Text oder ein
@@ -351,6 +364,12 @@ Protokollen, Preisen und Grenzen wie die Karte „Token-Verbrauch“ und lässt 
   Projekt.
 - **Als CSV exportieren …:** eine Zeile pro Tag und Modell mit Datum (ISO 8601), Modell, Eingabe,
   Ausgabe, Cache-Schreiben, Cache-Lesen und Kosten in US-Dollar, mit Punkt als Dezimalzeichen.
+- **Bericht als PDF sichern …:** ein Bericht der 30 Tage auf A4-Seiten, etwa für eine Spesenabrechnung
+  oder um die Kosten einem Kunden in Rechnung zu stellen: Zeitraum, Projekt, Erstellungsdatum und Plan,
+  Kosten zu API-Listenpreisen, Tokens, Arbeitszeit, Antworten und Sitzungen, die Kosten pro Tag nach
+  Modell, Tabellen pro Modell und Projekt mit Summe, die teuersten Branches und Sitzungen. Ein Hinweis
+  sagt, dass die Beträge API-Listenpreise sind und nicht, was ein Abo kostet. Der Bericht ist immer
+  hell, sein Text bleibt durchsuchbar; ist ein Projekt gewählt, gilt er nur für dieses.
 
 Ist die Karte im Popover ausgeblendet, liest die App die Protokolle nur beim Öffnen des Fensters und
 wenn es wieder nach vorn kommt.

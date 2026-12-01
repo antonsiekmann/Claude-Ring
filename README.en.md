@@ -107,11 +107,12 @@ Applications. Open it again any time via **right-click ▸ Setup…** or **Setti
   Statistics” and “Pause Claude Ring Notifications” are available in the Shortcuts app, in Spotlight
   and for Siri, for example to pause notifications during a meeting.
 - **Statistics (right-click ▸ Statistics…):** a window with Claude Code's last 30 days: cost per day by
-  model, projects, git branches and models with their share, the most expensive sessions and answers
+  model, project or type of token, projects, git branches and models with their share, the most expensive sessions and answers
   with their course, the weekly limit per week, what the prompt cache
   saved, when Claude Code works, the
-  value compared with your subscription, a summary to copy and share, as text or as an image, and a CSV export, for all projects
-  together or a single one.
+  value compared with your subscription, Claude's incidents of the last 30 days, a summary to copy and
+  share, as text or as an image, a CSV export and a PDF report, for all projects together or a single
+  one.
 - **Pace mark:** a thin mark on the ring and the weekly bars shows how much would be left until the
   reset at an even pace. If the bar ends before it, you're using it faster than evenly. Can be turned
   off under Settings ▸ Popover.
@@ -239,12 +240,14 @@ as the “Token usage” card, and it can be resized.
   as well. Cost per day, working time, branches, models, “What if…”, sessions, most expensive answers, prompt cache and the heat map then
   show only its answers. “Projects”, “Your subscription's value” and the cards from the daily totals
   are hidden meanwhile, as the subscription and the daily totals can't be split by project; the limits'
-  history stays. The summary and the CSV export then cover the project. Answers without a project
+  history stays. The summary, the CSV export and the PDF report then cover the project. Answers without a project
   folder count only under “All Projects”.
 - **Cost per day:** bars stacked by model, with the 30-day total, today and the tokens above them. The
   four most expensive models get a color each, the others show in gray as “Other”. Resting the pointer
-  on a day lists its models with their amounts. The “Model | Project” switch splits the bars by project
-  instead, with the four most expensive projects in color. Below it stands when the built-in list
+  on a day lists its models with their amounts. The “Model | Project | Type” switch splits the bars by
+  project instead, with the four most expensive projects in color, or by type of token: input, cache
+  writes, cache reads and output at the model's list prices, with the surcharges for fast mode, US-only
+  inference and web searches in gray on top. With a project chosen, it offers “Model | Type”. Below it stands when the built-in list
   prices are from, such as “List prices as of November 30, 2026”; “View Prices” opens Anthropic's
   current pricing page.
 - **Working time:** how long Claude Code worked, in the 30 days, today and on average per working day,
@@ -316,7 +319,16 @@ as the “Token usage” card, and it can be resized.
   current plan, a hint roughly estimates whether a smaller plan would have been enough (such as “Max 5x
   would probably have been enough in these weeks: at most 18% of your weekly limit”) or a larger one
   would give more room, taking the weekly limits as roughly Pro 1, Max 5x 5 and Max 20x 20. Session
-  limits aren't included, and Anthropic's actual limits may differ.
+  limits aren't included, and Anthropic's actual limits may differ. Weeks with a change of plan don't
+  count for the hint. “≥” before a value means Claude Ring didn't see the last hours before the reset;
+  such weeks don't speak for a smaller plan.
+- **Incidents at Claude:** the incidents status.claude.com reported in the last 30 days, newest first,
+  with name, impact (symbol and color as in the popover's note), start and end or “ongoing”, duration
+  and the affected parts such as claude.ai or Claude Code; above them how many there were, their total
+  duration (incidents at the same time once, only the time within the 30 days) and the longest.
+  Clicking one opens it on the status page. The window asks
+  `https://status.claude.com/api/v2/incidents.json`, with nothing about you and only while it is open;
+  with “Show incidents at Claude” off, the card is hidden.
 - **Copy and share the summary:** “Copy Summary” puts the main numbers on the clipboard as text: the
   30 days' cost and tokens, the top project and model with their share, what the prompt cache saved,
   and the plan. The menu next to it shares this text or an image, for example with Messages or
@@ -325,6 +337,12 @@ as the “Token usage” card, and it can be resized.
   always light. With a project chosen, all of it covers the project.
 - **Export as CSV…:** one line per day and model with the date (ISO 8601), model, input, output, cache
   writes, cache reads and the cost in US dollars, with a dot as the decimal separator.
+- **Save Report as PDF…:** a report of the 30 days on A4 pages, for an expense report or to bill a
+  client: period, project, creation date and plan, cost at API list prices, tokens, working time,
+  answers and sessions, the cost per day by model, tables per model and project with totals, and the
+  most expensive branches and sessions. A note says that the amounts are API list prices, not what a
+  subscription costs. The report is always light and its text stays searchable; with a project chosen,
+  it covers only that project.
 
 With the card hidden in the popover, the app reads the transcripts only when the window opens and when
 it comes to the front again.

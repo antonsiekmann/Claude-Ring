@@ -15,7 +15,7 @@ struct WeeklyLimitPerWeekSection: View {
     var body: some View {
         StatisticsCard("Wochenlimit pro Woche") {
             WeeklyLimitPerWeekChart(perWeek: perWeek, thresholds: thresholds)
-            Text("Wie viel vom Wochenlimit jede Woche bis zu ihrem Reset genutzt hat; unter dem Balken steht der Tag des Resets, bei der laufenden Woche „bisher“. Claude Ring zeichnet nur auf, solange es läuft: Eine Woche ohne Abruf zeigt einen Strich.")
+            Text("Wie viel vom Wochenlimit jede Woche bis zu ihrem Reset genutzt hat; unter dem Balken steht der Tag des Resets, bei der laufenden Woche „bisher“. „≥“: Claude Ring hat die letzten Stunden vor dem Reset nicht gesehen, die Woche kann mehr genutzt haben. Ein Strich: keine Daten, weil Claude Ring nicht lief oder Claude in der Woche nicht genutzt wurde.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -53,12 +53,12 @@ private struct WeeklyLimitPerWeekChart: View {
                     .opacity(week.isRunning ? 0.55 : 1))
                 .cornerRadius(2)
                 .annotation(position: .top, spacing: 3) {
-                    WeeklyPeakValue(peak: week.peak)
+                    WeeklyPeakValue(peak: week.peak, isAtLeast: !week.isSeenToTheEnd)
                 }
                 .accessibilityLabel(week.isRunning
                     ? Text("Laufende Woche")
                     : Text("Woche bis \(week.end.formatted(.dateTime.day().month(.wide)))"))
-                .accessibilityValue(week.peak.map { Text("\(Int($0.rounded())) %") } ?? Text("Nicht aufgezeichnet"))
+                .accessibilityValue(WeeklyPeakValue.spoken(peak: week.peak, isAtLeast: !week.isSeenToTheEnd))
             }
         }
         .chartXScale(domain: places)
@@ -95,14 +95,25 @@ private struct WeeklyLimitPerWeekChart: View {
     }
 }
 
-/// A week's highest level above its bar: the rounded percent, or a dash
-/// for a week Claude Ring didn't record.
+/// A week's highest level above its bar: the rounded percent, "≥" before
+/// it for a week whose last hours Claude Ring didn't see, or a dash for a
+/// week without data.
 private struct WeeklyPeakValue: View {
     let peak: Double?
+    var isAtLeast = false
+
+    /// What VoiceOver reads for it.
+    static func spoken(peak: Double?, isAtLeast: Bool) -> Text {
+        guard let peak else { return Text("Keine Daten") }
+        let percent = Int(peak.rounded())
+        return isAtLeast ? Text("mindestens \(percent) %") : Text("\(percent) %")
+    }
 
     var body: some View {
         Group {
-            if let peak {
+            if let peak, isAtLeast {
+                Text("≥ \(Int(peak.rounded())) %")
+            } else if let peak {
                 Text("\(Int(peak.rounded())) %")
             } else {
                 Text(verbatim: "–")

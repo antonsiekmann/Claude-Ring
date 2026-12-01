@@ -60,7 +60,7 @@ struct WeeklyPeakStoreTests {
 
         peaks.recordEndedWeeks(in: Self.samples, planName: "Max 5x", now: Weeks.end.addingTimeInterval(3_600))
 
-        #expect(peaks.weeks == [WeeklyPeakStore.Week(end: Weeks.end, peak: 87.4, planName: "Max 5x")])
+        #expect(peaks.weeks == [WeeklyPeakStore.Week(end: Weeks.end, peak: 87.4, planName: "Max 5x", lastReading: Weeks.end.addingTimeInterval(-3_600))])
         #expect(peaks.weeks.first?.reachedLimit == false)
     }
 
@@ -73,13 +73,14 @@ struct WeeklyPeakStoreTests {
         // A reading of the same week with its reset a few seconds before.
         let off: [UsageSample] = [reading(Weeks.end.addingTimeInterval(-60), 91, resetsAt: Weeks.end.addingTimeInterval(-3))]
         peaks.recordEndedWeeks(in: off, planName: "Max 5x", now: Weeks.end.addingTimeInterval(7_200))
-        #expect(peaks.weeks == [WeeklyPeakStore.Week(end: Weeks.end, peak: 91, planName: "Max 5x")])
+        let latest: Date = Weeks.end.addingTimeInterval(-60)
+        #expect(peaks.weeks == [WeeklyPeakStore.Week(end: Weeks.end, peak: 91, planName: "Max 5x", lastReading: latest)])
 
         // After a relaunch, under another plan: still the same week.
         let relaunched = WeeklyPeakStore(fileURL: file)
         relaunched.recordEndedWeeks(in: Self.samples, planName: "Max 20x", now: Weeks.end.addingTimeInterval(86_400))
 
-        #expect(relaunched.weeks == [WeeklyPeakStore.Week(end: Weeks.end, peak: 91, planName: "Max 5x")])
+        #expect(relaunched.weeks == [WeeklyPeakStore.Week(end: Weeks.end, peak: 91, planName: "Max 5x", lastReading: latest)])
     }
 
     @Test func `Records a week that ended while Claude Ring wasn't running`() {
@@ -104,12 +105,14 @@ struct WeeklyPeakStoreTests {
         let relaunchedHistory = UsageHistory(defaults: store.defaults)
         let relaunched = WeeklyPeakStore(fileURL: file)
         relaunched.recordEndedWeeks(in: relaunchedHistory.samples, planName: "Pro", now: launch)
-        #expect(relaunched.weeks == [WeeklyPeakStore.Week(end: Weeks.end, peak: highest, planName: "Pro")])
+        #expect(relaunched.weeks == [WeeklyPeakStore.Week(end: Weeks.end, peak: highest, planName: "Pro", lastReading: stop)])
+        // Seen until two days before its reset: its peak is only what it reached at least.
+        #expect(relaunched.weeks.first?.isSeenToTheEnd == false)
 
         // The new week's first reading leaves it as it is.
         relaunchedHistory.record(snapshot(weekly: 2, resetsAt: Weeks.end(1)), at: launch.addingTimeInterval(60))
         relaunched.recordEndedWeeks(in: relaunchedHistory.samples, planName: "Pro", now: launch.addingTimeInterval(60))
-        #expect(WeeklyPeakStore(fileURL: file).weeks == [WeeklyPeakStore.Week(end: Weeks.end, peak: highest, planName: "Pro")])
+        #expect(WeeklyPeakStore(fileURL: file).weeks == [WeeklyPeakStore.Week(end: Weeks.end, peak: highest, planName: "Pro", lastReading: stop)])
     }
 
     /// „Gesammelte Daten löschen“ in the general settings. The hook script
@@ -139,7 +142,8 @@ struct WeeklyPeakStoreTests {
 
         peaks.recordEndedWeeks(in: Self.samples, planName: "Max 20x", now: Weeks.end.addingTimeInterval(3_600))
 
-        #expect(WeeklyPeakStore(fileURL: file).weeks == [WeeklyPeakStore.Week(end: Weeks.end, peak: 87.4, planName: "Max 20x")])
+        let lastReading: Date = Weeks.end.addingTimeInterval(-3_600)
+        #expect(WeeklyPeakStore(fileURL: file).weeks == [WeeklyPeakStore.Week(end: Weeks.end, peak: 87.4, planName: "Max 20x", lastReading: lastReading)])
     }
 
     @Test func `Starts empty without a file and creates none before a week ends`() {
@@ -188,6 +192,76 @@ struct WeeklyPeakStoreTests {
         #expect(ended.map(\.peak) == [99.6, 64])
         #expect(ended.map(\.reachedLimit) == [true, false])
         #expect(WeeklyPeakStore.runningWeek(in: samples, now: Weeks.now) == WeeklyPeakStore.Week(end: Weeks.end(1), peak: 12))
+    }
+
+    /// Upgraded from Pro to Max 5x on Tuesday: that week's readings were
+    /// measured against two limits, the next week's against one.
+    @Test func `Marks a week with a change of plan and keeps the plan of its days`() {
+        let peaks = WeeklyPeakStore(fileURL: nil)
+        peaks.notePlan("Pro", now: Weeks.end.addingTimeInterval(-10 * 86_400))
+        peaks.notePlan("Max 5x", now: Weeks.end.addingTimeInterval(-3 * 86_400))
+        let lastWeek: [UsageSample] = [
+            reading(Weeks.end.addingTimeInterval(-4 * 86_400), 100, resetsAt: Weeks.end),
+            reading(Weeks.end.addingTimeInterval(-3_600), 21, resetsAt: Weeks.end),
+        ]
+        let nextWeek: [UsageSample] = [reading(Weeks.end(1).addingTimeInterval(-3_600), 30, resetsAt: Weeks.end(1))]
+
+        peaks.recordEndedWeeks(in: lastWeek + nextWeek, planName: "Max 5x", now: Weeks.end(1).addingTimeInterval(60))
+
+        #expect(peaks.weeks.map(\.hasMixedPlans) == [true, false])
+        #expect(peaks.weeks.map(\.planName) == ["Pro", "Max 5x"])
+    }
+
+    @Test func `Keeps when a week's last reading was taken`() {
+        let peaks = WeeklyPeakStore(fileURL: nil)
+        // Seen up to an hour before its reset, and the next week up to two days before.
+        let samples: [UsageSample] = [
+            reading(Weeks.end.addingTimeInterval(-3_600), 30, resetsAt: Weeks.end),
+            reading(Weeks.end(1).addingTimeInterval(-2 * 86_400), 21, resetsAt: Weeks.end(1)),
+        ]
+
+        peaks.recordEndedWeeks(in: samples, planName: "Max 20x", now: Weeks.end(1).addingTimeInterval(60))
+
+        #expect(peaks.weeks.map(\.isSeenToTheEnd) == [true, false])
+        #expect(peaks.weeks.first?.lastReading == Weeks.end.addingTimeInterval(-3_600))
+    }
+
+    @Test func `Notes a plan only when it changes`() {
+        let peaks = WeeklyPeakStore(fileURL: nil)
+        peaks.notePlan("Max 5x", now: Weeks.end)
+        peaks.notePlan("Max 5x", now: Weeks.end.addingTimeInterval(60))
+        peaks.notePlan(nil, now: Weeks.end.addingTimeInterval(120))
+        // The first plan seen was noted at a launch, not when it began.
+        #expect(peaks.currentPlanSince == nil)
+
+        peaks.notePlan("Max 20x", now: Weeks.end.addingTimeInterval(180))
+
+        #expect(peaks.plans.map(\.planName) == ["Max 5x", "Max 20x"])
+        #expect(peaks.currentPlanSince == Weeks.end.addingTimeInterval(180))
+    }
+
+    @Test func `Keeps the plans in its file and forgets them with the weeks`() {
+        let peaks = WeeklyPeakStore(fileURL: file)
+        peaks.notePlan("Pro", now: Weeks.end)
+        peaks.notePlan("Max 5x", now: Weeks.end.addingTimeInterval(86_400))
+
+        let reloaded = WeeklyPeakStore(fileURL: file)
+        #expect(reloaded.plans.map(\.planName) == ["Pro", "Max 5x"])
+        reloaded.removeAll()
+        #expect(reloaded.plans.isEmpty)
+    }
+
+    /// Upgraded on Tuesday: the readings before were measured against the
+    /// smaller limit.
+    @Test func `Counts the running week from a change of plan`() {
+        let samples: [UsageSample] = [
+            reading(Weeks.end.addingTimeInterval(86_400), 100, resetsAt: Weeks.end(1)),
+            reading(Weeks.now.addingTimeInterval(-3_600), 22, resetsAt: Weeks.end(1)),
+        ]
+        let change: Date = Weeks.now.addingTimeInterval(-7_200)
+
+        #expect(WeeklyPeakStore.runningWeek(in: samples, now: Weeks.now)?.peak == 100)
+        #expect(WeeklyPeakStore.runningWeek(in: samples, now: Weeks.now, planSince: change)?.peak == 22)
     }
 
     @Test func `Knows the running week only while its reset lies ahead`() {
@@ -355,6 +429,44 @@ struct WeeklyLimitPlanHintTests {
     func `Says nothing for other plans`(plan: String?) {
         #expect(WeeklyLimitPlanHint(perWeek: Self.perWeek([1, 2, 3, 4]), planName: plan) == nil)
         #expect(WeeklyLimitPlanHint(perWeek: Self.perWeek([100, 100, 100, 100]), planName: plan) == nil)
+    }
+
+    @Test func `Leaves weeks with a change of plan out`() {
+        var recorded: [WeeklyPeakStore.Week] = [week(-3, 12, plan: "Max 20x"), week(-2, 18, plan: "Max 20x"), week(-1, 9, plan: "Max 20x")]
+        var mixed: WeeklyPeakStore.Week = week(0, 100, plan: "Max 20x")
+        mixed.hasMixedPlans = true
+        recorded.append(mixed)
+        let perWeek = WeeklyLimitPerWeek(recorded: recorded, samples: [], now: Weeks.now)
+        // Three weeks without a change say too little.
+        #expect(WeeklyLimitPlanHint(perWeek: perWeek, planName: "Max 20x") == nil)
+
+        recorded.insert(week(-4, 20, plan: "Max 20x"), at: 0)
+        let more = WeeklyLimitPerWeek(recorded: recorded, samples: [], now: Weeks.now)
+
+        #expect(WeeklyLimitPlanHint(perWeek: more, planName: "Max 20x") == .smallerPlanWouldDo(.max5x, highestPercent: 20))
+    }
+
+    /// The Mac was off from Tuesday until the reset each week: the weeks may
+    /// have used more than the 21 % Claude Ring saw.
+    @Test func `Doesn't suggest a smaller plan from weeks seen in part`() {
+        var recorded: [WeeklyPeakStore.Week] = []
+        for offset in -3...0 {
+            let end: Date = Weeks.end(offset)
+            recorded.append(WeeklyPeakStore.Week(end: end, peak: 21, planName: "Max 20x", lastReading: end.addingTimeInterval(-3 * 86_400)))
+        }
+        let partly = WeeklyLimitPerWeek(recorded: recorded, samples: [], now: Weeks.now)
+        #expect(partly.weeks.map(\.isSeenToTheEnd) == [false, false, false, false])
+        #expect(WeeklyLimitPlanHint(perWeek: partly, planName: "Max 20x") == nil)
+
+        // A used-up limit is real also when it was seen early.
+        var full: [WeeklyPeakStore.Week] = []
+        for offset in -3...0 {
+            let end: Date = Weeks.end(offset)
+            let peak: Double = offset < -1 ? 100 : 40
+            full.append(WeeklyPeakStore.Week(end: end, peak: peak, planName: "Pro", lastReading: end.addingTimeInterval(-3 * 86_400)))
+        }
+        let early = WeeklyLimitPerWeek(recorded: full, samples: [], now: Weeks.now)
+        #expect(WeeklyLimitPlanHint(perWeek: early, planName: "Pro") == .largerPlanHasMore(.max5x, factor: 5, reached: 2, weeks: 4))
     }
 
     @Test func `Counts only the weeks of the current plan`() {

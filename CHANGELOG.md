@@ -61,6 +61,11 @@ Release-Job ab.
 - Statistik: Ein Klick auf eine Sitzung zeigt ihren Verlauf: Kosten pro Antwort, Subagenten, den
   wachsenden Kontext und wo Claude Code komprimiert hat.
 - Statistik: Die Karte „Branches“ zeigt, was Claude Code auf jedem Git-Branch gekostet hat.
+- Statistik: „Kosten pro Tag“ teilt die Balken auf Wunsch nach Art der Tokens auf: Eingabe, Cache
+  schreiben, Cache lesen, Ausgabe und Aufpreise.
+- Statistik: „Bericht als PDF sichern …“ legt einen Bericht der 30 Tage als PDF ab, etwa für eine
+  Spesenabrechnung, auf Wunsch für ein Projekt.
+- Statistik: Die Karte „Störungen bei Claude“ zeigt die Vorfälle der letzten 30 Tage laut Statusseite.
 
 ### Behoben
 

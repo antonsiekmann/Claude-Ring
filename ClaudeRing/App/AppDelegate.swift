@@ -30,6 +30,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var tokenUsageTask: Task<Void, Never>?
     private var tokenAlertTask: Task<Void, Never>?
     private var weeklyDigestTask: Task<Void, Never>?
+    private var planTask: Task<Void, Never>?
     private var anthropicStatusTask: Task<Void, Never>?
 
     private lazy var hotKey = GlobalHotKey()
@@ -71,6 +72,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         observeTokenUsageSetting()
         observeTokenUsageForNotifications()
         observeWeeklyReset()
+        observePlanForWeeklyPeaks()
         observeAnthropicStatusSetting()
         updater.start()
         observeSnapshotsForNotifications()
@@ -141,6 +143,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         tokenUsageTask?.cancel()
         tokenAlertTask?.cancel()
         weeklyDigestTask?.cancel()
+        planTask?.cancel()
         anthropicStatusTask?.cancel()
         anthropicStatus.stop()
         hotKeyTask?.cancel()
@@ -278,6 +281,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// A new weekly reset time means a week ended: its highest usage is kept
     /// for the statistics, and its summary goes to the notifier, which sends
     /// it if the person wants it.
+    /// Notes each plan the app shows, so the weekly peaks know which limit
+    /// a week was measured against when the plan changes during it.
+    private func observePlanForWeeklyPeaks() {
+        let monitor = monitor
+        planTask = Task {
+            for await plan in Observations({ monitor.planName }) {
+                monitor.weeklyPeaks?.notePlan(plan)
+            }
+        }
+    }
+
     private func observeWeeklyReset() {
         let monitor = monitor
         let notifier = notifier
