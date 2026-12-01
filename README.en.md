@@ -192,6 +192,11 @@ read, such as right after it started, it shows without these values.
   and workflows included). The app reads only the counts in `message.usage` plus an answer's model, git branch and
   time, never any input or content, and stores none of it on disk. Claude Code writes each answer
   several times; it counts once (`message.id` and `requestId`).
+- **More profiles:** if you also start Claude Code with a config folder of its own
+  (`CLAUDE_CONFIG_DIR=~/.claude-work`), add it under Settings ▸ Claude Code ▸ More transcript folders;
+  the app then reads its `projects` subfolder too, and the popover, the statistics, notifications,
+  Shortcuts and “Show Transcript in Finder” use all folders together. The same project in two profiles
+  counts as one, an answer in two folders once.
 - **Prices:** API list prices in US dollars as of 30 November 2026, as on the
   [pricing page](https://platform.claude.com/docs/en/about-claude/pricing) and in Claude Code's own
   model catalog. The math follows Claude Code's `/cost`: 5-minute and 1-hour cache writes, per-model

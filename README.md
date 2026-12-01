@@ -161,7 +161,7 @@ Willkommensfenster benutzt hat, bekommt es nach dem Update nicht zu sehen.
 | Menüleiste | Stil (Ring und Zahl, zwei Balken, nur Zahlen), Limit, Wert (übrig, genutzt, Kosten heute, Kosten der Sitzung, Reset in, Reset der Woche in, Arbeitszeit heute), Farben, Statuspunkt, Live-Vorschau |
 | Popover | Abschnitte ein- und ausblenden |
 | Mitteilungen | Warn- und kritische Schwelle (färben auch Ring und Balken), Wochenlimit, Meldung nach Sitzungs-Reset, Vorwarnung vor dem Sitzungs- und dem Wochenlimit, wartendes Claude Code, fertiges Claude Code (ab 30 Sek. bis 5 Min. Arbeit), Kontext fast voll, Claude-Status (Hinweis im Popover, Mitteilung bei neuer Störung), neue Version, Ruhezeiten |
-| Claude Code | Statusanzeige einrichten oder entfernen, Token-Status (Einrichten geht auch direkt im Tab Menüleiste und im Popover) |
+| Claude Code | Statusanzeige einrichten oder entfernen, weitere Protokollordner (etwa ein zweites Profil mit `CLAUDE_CONFIG_DIR`), Token-Status (Einrichten geht auch direkt im Tab Menüleiste und im Popover) |
 | Kosten | Tages- und Wochenbudget, Projektbudgets pro Monat, teure Sitzungen, Tagesrückblick (mit Uhrzeit), Wochen- und Monatsrückblick; wirken nur mit eingeschalteten Mitteilungen |
 | Statistik (eigenes Fenster) | Monatspreis deines Abos für den Vergleich mit den API-Preisen, ausgeblendete Karten (Menü „Karten“), Zeitraum (7 oder 30 Tage) |
 
@@ -218,6 +218,11 @@ ohne diese Angaben da.
   auch Subagenten und Workflows). Die App liest nur die Zähler aus `message.usage` sowie Modell, Git-Branch und
   Zeit einer Antwort, nie Eingaben oder Inhalte, und speichert nichts davon auf der Festplatte. Claude
   Code legt jede Antwort mehrfach ab; sie zählt einmal (`message.id` und `requestId`).
+- **Weitere Profile:** Startest du Claude Code auch mit einem eigenen Konfigurationsordner
+  (`CLAUDE_CONFIG_DIR=~/.claude-work`), füge ihn unter Einstellungen ▸ Claude Code ▸ Weitere
+  Protokollordner hinzu; die App liest dann auch seinen Unterordner `projects`, und Popover, Statistik,
+  Mitteilungen, Kurzbefehle und „Protokoll im Finder zeigen“ nutzen alle Ordner zusammen. Dasselbe
+  Projekt in zwei Profilen zählt als eines, eine Antwort in zwei Ordnern einmal.
 - **Preise:** API-Listenpreise in US-Dollar vom 30. November 2026, wie auf der
   [Preisseite](https://platform.claude.com/docs/en/about-claude/pricing) und in Claude Codes eigenem
   Modellkatalog. Gerechnet wird wie bei Claude Codes `/cost`: Cache-Schreiben für 5 Minuten oder

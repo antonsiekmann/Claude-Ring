@@ -57,6 +57,8 @@ Release-Job ab.
 
 - Kurzbefehle: „Claude-Status abfragen“, „Arbeitszeit von Claude Code“ und „Tagesrückblick von Claude
   Code“ sind neu; „API-Kosten von Claude Code“ lässt sich auf ein Projekt beschränken.
+- Einstellungen ▸ Claude Code: „Weitere Protokollordner“ liest auch die Protokolle weiterer Profile, etwa
+  eines zweiten Konfigurationsordners mit `CLAUDE_CONFIG_DIR`.
 - Einstellungen ▸ Allgemein: „Gesammelte Daten löschen …“ löscht nach einer Rückfrage den Verlauf der
   Limits, die Tagessummen und die Wochenhöchststände; Einstellungen und die Protokolle von Claude Code
   bleiben.
