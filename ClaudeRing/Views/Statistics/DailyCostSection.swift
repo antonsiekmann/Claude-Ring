@@ -81,11 +81,12 @@ struct DailyCostSection: View {
     }
 
     @ViewBuilder private var figures: some View {
-        StatFigure(value: Text(statistics.cost, format: .currency(code: "USD")), label: "30 Tage", isHero: true)
+        let dayCount = statistics.days.count
+        StatFigure(value: Text(statistics.cost, format: .currency(code: "USD")), label: "\(dayCount) Tage", isHero: true)
         StatFigure(value: Text(statistics.todayCost, format: .currency(code: "USD")), label: "Heute")
         StatFigure(
             value: Text(statistics.counts.total, format: .number.notation(.compactName)),
-            label: "Tokens in 30 Tagen"
+            label: "Tokens in \(dayCount) Tagen"
         )
     }
 
@@ -188,16 +189,34 @@ private struct DailyCostPlot: View {
         .chartForegroundStyleScale(domain: chart.series.map(\.name), range: StatisticsPalette.colors(for: chart))
         .chartXScale(domain: (statistics.days.first ?? statistics.end)...statistics.end)
         .chartXAxis {
-            // Every seventh day back from today, under the middle of its bar.
-            // Today's label ends there, as centered it would stick out.
-            AxisMarks(values: axisDays) { value in
-                let date = value.as(Date.self) ?? .distantPast
-                let isToday = date >= (statistics.days.last ?? .distantFuture)
-                AxisValueLabel(anchor: isToday ? .topTrailing : .top) {
-                    if isToday {
-                        Text("Heute")
-                    } else {
-                        Text(date, format: .dateTime.day().month(.abbreviated))
+            if StatisticsPeriod.labelsEveryDay(dayCount: statistics.days.count) {
+                // Each day of a week, centered between its midnight and the
+                // next: below the middle of its bar. The period's end is
+                // today's next midnight and has no label.
+                AxisMarks(values: statistics.days + [statistics.end]) { value in
+                    let date = value.as(Date.self) ?? .distantPast
+                    AxisValueLabel(centered: true) {
+                        if date < statistics.end {
+                            if date >= (statistics.days.last ?? .distantFuture) {
+                                Text("Heute")
+                            } else {
+                                Text(date, format: .dateTime.day().month(.abbreviated))
+                            }
+                        }
+                    }
+                }
+            } else {
+                // Every seventh day back from today, under the middle of its bar.
+                // Today's label ends there, as centered it would stick out.
+                AxisMarks(values: axisDays) { value in
+                    let date = value.as(Date.self) ?? .distantPast
+                    let isToday = date >= (statistics.days.last ?? .distantFuture)
+                    AxisValueLabel(anchor: isToday ? .topTrailing : .top) {
+                        if isToday {
+                            Text("Heute")
+                        } else {
+                            Text(date, format: .dateTime.day().month(.abbreviated))
+                        }
                     }
                 }
             }

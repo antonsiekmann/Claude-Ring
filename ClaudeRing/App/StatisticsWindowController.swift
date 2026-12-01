@@ -2,12 +2,14 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// The statistics window: Claude Code's tokens of the last 30 days by day,
-/// project and model. Unlike the other windows it can be resized, as the
+/// The statistics window: Claude Code's tokens of the last 7 or 30 days by
+/// day, project and model. Unlike the other windows it can be resized, as the
 /// chart and the lists gain from the room, and it remembers its frame.
 @MainActor
 final class StatisticsWindowController: NSWindowController, NSWindowDelegate {
     private let tokenUsage: TokenUsageStore
+    /// The period the window shows, which the exports cover too.
+    private let settings: AppSettings
     /// For exporting the limits' history.
     private let monitor: UsageMonitor
     /// For exporting the months.
@@ -22,6 +24,7 @@ final class StatisticsWindowController: NSWindowController, NSWindowDelegate {
 
     init(tokenUsage: TokenUsageStore, settings: AppSettings, monitor: UsageMonitor, ledger: CostLedger? = nil) {
         self.tokenUsage = tokenUsage
+        self.settings = settings
         self.monitor = monitor
         self.ledger = ledger
         // With the status checks switched off or the card hidden, the window asks nothing either.
@@ -70,7 +73,7 @@ final class StatisticsWindowController: NSWindowController, NSWindowDelegate {
     }
 
     /// Shows only `project`'s answers, as if it was chosen in the window's
-    /// menu; all projects while it has none in the 30 days.
+    /// menu; all projects while it has none in the period.
     func showProject(_ project: String) {
         projectRequest.show(project)
     }
@@ -93,41 +96,45 @@ final class StatisticsWindowController: NSWindowController, NSWindowDelegate {
         Task { await tokenUsage.scan() }
     }
 
-    /// Saves the daily rows of the window's 30 days as CSV, where people
+    /// Saves the daily rows of the window's period as CSV, where people
     /// choose: those of the project the window shows, if it shows one.
     private func exportCSV(project: ProjectFilter.Option?) {
         let calendar = Calendar.current
+        let dayCount = settings.statisticsPeriod.dayCount
         let records = ProjectFilter.records(tokenUsage.records, of: project?.id)
-        let csv = TokenUsageCSV.make(TokenStatistics(records: records, calendar: calendar).daily, calendar: calendar)
-        save(csv, name: TokenUsageCSV.fileName(for: .now, calendar: calendar, project: project?.title))
+        let csv = TokenUsageCSV.make(TokenStatistics(records: records, calendar: calendar, dayCount: dayCount).daily, calendar: calendar)
+        save(csv, name: TokenUsageCSV.fileName(for: .now, calendar: calendar, project: project?.title, dayCount: dayCount))
     }
 
-    /// Saves the window's 30 days as a PDF report, where people choose: like
+    /// Saves the window's period as a PDF report, where people choose: like
     /// the CSV export only the project the window shows, if it shows one.
     /// The numbers are those of the click; the pages are drawn once people
     /// chose where they go.
     private func exportReport(project: ProjectFilter.Option?) {
         let calendar = Calendar.current
         let now = Date.now
+        let dayCount = settings.statisticsPeriod.dayCount
         let records = ProjectFilter.records(tokenUsage.records, of: project?.id)
-        let statistics = TokenStatistics(records: records, now: now, calendar: calendar)
+        let statistics = TokenStatistics(records: records, now: now, calendar: calendar, dayCount: dayCount)
         let report = StatisticsReport(records: records, statistics: statistics, projectName: project?.title,
                                       planName: monitor.planName, created: now)
-        save(name: StatisticsReport.fileName(for: now, calendar: calendar, project: project?.title), type: .pdf) {
+        let name = StatisticsReport.fileName(for: now, calendar: calendar, project: project?.title, dayCount: dayCount)
+        save(name: name, type: .pdf) {
             try StatisticsReportPDF.data(report, calendar: calendar)
         }
     }
 
-    /// Saves the working time of the window's 30 days per day and project
+    /// Saves the working time of the window's period per day and project
     /// with its cost as CSV, to bill a client: like the other exports only
     /// the project the window shows, if it shows one.
     private func exportWorkingTimeCSV(project: ProjectFilter.Option?) {
         let calendar = Calendar.current
+        let dayCount = settings.statisticsPeriod.dayCount
         let records = ProjectFilter.records(tokenUsage.records, of: project?.id)
-        let statistics = TokenStatistics(records: records, calendar: calendar)
+        let statistics = TokenStatistics(records: records, calendar: calendar, dayCount: dayCount)
         let lines = WorkingTimeCSV.lines(workingTime: WorkingTime(records: records, statistics: statistics), statistics: statistics)
         save(WorkingTimeCSV.make(lines, calendar: calendar),
-             name: WorkingTimeCSV.fileName(for: .now, calendar: calendar, project: project?.title))
+             name: WorkingTimeCSV.fileName(for: .now, calendar: calendar, project: project?.title, dayCount: dayCount))
     }
 
     /// Saves every reading of the limits' history as CSV.

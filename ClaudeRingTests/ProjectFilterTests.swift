@@ -132,8 +132,8 @@ struct ProjectFilterTests {
         #expect(ProjectFilter.fileNamePart(".dotfiles") == "dotfiles")
         #expect(ProjectFilter.fileNamePart("/") == nil)
         #expect(ShareCardImage.fileName(for: now, calendar: calendar, project: "claude-ring (~/IdeaProjects)")
-            == "claude-code-claude-ring-IdeaProjects-2026-11-30.png")
-        #expect(TokenUsageCSV.fileName(for: now, calendar: calendar, project: "/") == "claude-code-tokens-2026-11-30.csv")
+            == "claude-code-claude-ring-IdeaProjects-30-tage-2026-11-30.png")
+        #expect(TokenUsageCSV.fileName(for: now, calendar: calendar, project: "/") == "claude-code-tokens-30-days-2026-11-30.csv")
     }
 
     @Test func `Follows a request for a project only while its answers can still come`() {
@@ -148,8 +148,8 @@ struct ProjectFilterTests {
     }
 
     @Test func `Names the project in the CSV file's name`() {
-        #expect(TokenUsageCSV.fileName(for: now, calendar: calendar) == "claude-code-tokens-2026-11-30.csv")
+        #expect(TokenUsageCSV.fileName(for: now, calendar: calendar) == "claude-code-tokens-30-days-2026-11-30.csv")
         #expect(TokenUsageCSV.fileName(for: now, calendar: calendar, project: "claude-ring")
-            == "claude-code-tokens-claude-ring-2026-11-30.csv")
+            == "claude-code-tokens-claude-ring-30-days-2026-11-30.csv")
     }
 }

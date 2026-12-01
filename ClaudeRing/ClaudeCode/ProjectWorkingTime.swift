@@ -292,12 +292,15 @@ enum WorkingTimeCSV {
         )
     }
 
-    /// `claude-code-working-time-2026-11-30.csv`, for one project
-    /// `claude-code-working-time-claude-ring-2026-11-30.csv`.
-    static func fileName(for date: Date, calendar: Calendar, project: String? = nil) -> String {
+    /// `claude-code-working-time-30-days-2026-11-30.csv`, for one project
+    /// `claude-code-working-time-claude-ring-30-days-2026-11-30.csv`, like the
+    /// daily rows' export.
+    static func fileName(
+        for date: Date, calendar: Calendar, project: String? = nil, dayCount: Int = TokenStatistics.dayCount
+    ) -> String {
         let day = date.formatted(Date.ISO8601FormatStyle(timeZone: calendar.timeZone).year().month().day())
-        return project.flatMap(ProjectFilter.fileNamePart).map { "claude-code-working-time-\($0)-\(day).csv" }
-            ?? "claude-code-working-time-\(day).csv"
+        let stem = project.flatMap(ProjectFilter.fileNamePart).map { "claude-code-working-time-\($0)" } ?? "claude-code-working-time"
+        return "\(stem)-\(dayCount)-days-\(day).csv"
     }
 
     private struct DayProject: Hashable {

@@ -312,8 +312,8 @@ private struct ReportHeader: View {
                     .foregroundStyle(ReportStyle.secondaryInk)
             }
             Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 4) {
-                ReportDetail(label: "Zeitraum", value: StatisticsReport.periodText(
-                    from: report.firstDay, to: report.lastDay, locale: locale, calendar: calendar))
+                ReportDetail(label: "Zeitraum", value: StatisticsReport.periodDetail(
+                    dayCount: report.days.count, from: report.firstDay, to: report.lastDay, locale: locale, calendar: calendar))
                 ReportDetail(label: "Projekt", value: report.projectName ?? String(localized: "Alle Projekte"))
                 if let planName = report.planName {
                     ReportDetail(label: "Plan", value: planName)
@@ -435,14 +435,26 @@ private struct ReportChart: View {
             .chartLegend(.hidden)
             .chartXScale(domain: report.firstDay...report.end)
             .chartXAxis {
-                // Every seventh day back from the last, under the middle of its
-                // bar; the last one's label ends there, as centered it would stick out.
-                AxisMarks(values: axisDays) { value in
-                    let date = value.as(Date.self) ?? .distantPast
-                    AxisValueLabel(anchor: date >= report.lastDay ? .topTrailing : .top) {
-                        Text(verbatim: dayText(date))
-                            .font(.system(size: 7.5))
-                            .foregroundStyle(ReportStyle.secondaryInk)
+                if StatisticsPeriod.labelsEveryDay(dayCount: report.days.count) {
+                    // Each day of a week, centered between its midnight and
+                    // the next: below the middle of its bar. The period's end
+                    // is the last day's next midnight and has no label.
+                    AxisMarks(values: report.days + [report.end]) { value in
+                        let date = value.as(Date.self) ?? .distantPast
+                        AxisValueLabel(centered: true) {
+                            if date < report.end {
+                                dayLabel(date)
+                            }
+                        }
+                    }
+                } else {
+                    // Every seventh day back from the last, under the middle of its
+                    // bar; the last one's label ends there, as centered it would stick out.
+                    AxisMarks(values: axisDays) { value in
+                        let date = value.as(Date.self) ?? .distantPast
+                        AxisValueLabel(anchor: date >= report.lastDay ? .topTrailing : .top) {
+                            dayLabel(date)
+                        }
                     }
                 }
             }
@@ -476,8 +488,11 @@ private struct ReportChart: View {
     }
 
     /// "24. Nov.", in the calendar's time zone like the days.
-    private func dayText(_ date: Date) -> String {
-        date.formatted(Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone).day().month(.abbreviated))
+    private func dayLabel(_ date: Date) -> Text {
+        let text = date.formatted(Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone).day().month(.abbreviated))
+        return Text(verbatim: text)
+            .font(.system(size: 7.5))
+            .foregroundStyle(ReportStyle.secondaryInk)
     }
 }
 

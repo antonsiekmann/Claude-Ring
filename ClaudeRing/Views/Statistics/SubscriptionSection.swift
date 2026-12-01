@@ -1,13 +1,16 @@
 import SwiftUI
 
 /// The 30 days at API prices next to the monthly price of the plan. Without
-/// a price of their own, Pro and Max use their list price.
+/// a price of their own, Pro and Max use their list price. The plan is paid
+/// by the month, so the card stays on 30 days while the window shows 7.
 struct SubscriptionSection: View {
     @Bindable var settings: AppSettings
     /// Read here rather than by the window, so a new plan redraws only this card.
     let monitor: UsageMonitor
-    /// The 30 days at API list prices, in US dollars.
+    /// The last 30 days at API list prices, in US dollars, whatever the window's period.
     let apiValue: Double
+    /// The period of the window's other cards; the caption tells when it isn't this card's.
+    var windowPeriod: StatisticsPeriod = .thirtyDays
 
     private var planName: String? { monitor.planName }
 
@@ -51,6 +54,9 @@ struct SubscriptionSection: View {
             }
 
             VStack(alignment: .leading, spacing: 4) {
+                if windowPeriod == .sevenDays {
+                    Text("Auch bei „7 Tage“ vergleicht diese Karte die letzten 30 Tage mit dem Monatspreis.")
+                }
                 if settings.monthlyPlanPrice == nil, let suggestion, let planName {
                     Text("Ohne Eintrag gilt der Listenpreis von \(planName): \(suggestion, format: .currency(code: "USD").precision(.fractionLength(0))) im Monat.")
                 }

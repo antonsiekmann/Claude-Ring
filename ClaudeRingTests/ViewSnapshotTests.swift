@@ -1300,6 +1300,66 @@ struct ViewSnapshotTests {
             .padding(20).frame(width: 720), name: "statistics-loading")
     }
 
+    /// The last 7 days, chosen in the header: wide with the daily totals and
+    /// the limits, whose cards keep their spans, then at the window's minimum
+    /// width with a day under the pointer and with a project chosen, where the
+    /// switch moves below the project menu, and without answers in the 7 days.
+    /// Last the picture to share and the report's first page of the 7 days.
+    /// Built step by step for the CI's compiler.
+    @Test(.enabled(if: directory != nil))
+    func `Render the statistics for the last 7 days`() throws {
+        let settings = AppSettings(defaults: store.defaults)
+        settings.statisticsPeriod = .sevenDays
+        settings.monthlyPlanPrice = 200
+        // A day of the limits, for their history.
+        let history = UsageHistory(defaults: nil)
+        let now: Date = .now
+        for quarter in 0..<96 {
+            let date: Date = now.addingTimeInterval(Double(quarter - 96) * 900)
+            let session = UsageWindowInfo(id: "session", usedPercent: Double(quarter % 20) * 3.5, resetsAt: now.addingTimeInterval(3_600))
+            let weekly = UsageWindowInfo(id: "weekly", usedPercent: 45 + Double(quarter) * 0.2, resetsAt: now.addingTimeInterval(300_000))
+            history.record(UsageSnapshot(session: session, weekly: weekly, scopedWeekly: [], breakdown: [], planName: nil), at: date)
+        }
+        let monitor = UsageMonitor(settings: settings, history: history)
+        let records: [TokenUsageRecord] = Self.statisticsRecords() + Self.workingTimeRecords()
+        let none: URL = FileManager.default.temporaryDirectory.appending(path: "statistics-\(UUID())")
+        let tokens = TokenUsageStore(directory: none)
+        tokens.showPreview(records: records)
+        let ledger = CostLedger(fileURL: nil)
+        let today: Date = Calendar.current.startOfDay(for: now)
+        var ledgerRecords: [TokenUsageRecord] = []
+        for offset in (0..<60).reversed() {
+            let day: Date = today.addingTimeInterval(Double(offset) * -86_400 + 43_200)
+            ledgerRecords.append(TokenUsageRecord(date: day, model: "claude-opus-5-5", counts: TokenCounts(output: 4_000_000), cost: 30))
+        }
+        ledger.update(from: ledgerRecords, coveredSince: today.addingTimeInterval(-61 * 86_400))
+
+        try Self.write(StatisticsContent(tokenUsage: tokens, settings: settings, monitor: monitor, ledger: ledger)
+            .padding(20).frame(width: 720), name: "statistics-7-days")
+        let twoDaysAgo: Date? = Calendar.current.date(byAdding: .day, value: -2, to: today)
+        try Self.write(StatisticsContent(tokenUsage: tokens, settings: settings, monitor: monitor, selectedDay: twoDaysAgo)
+            .padding(20).frame(width: StatisticsView.minimumSize.width), name: "statistics-7-days-narrow")
+        try Self.write(StatisticsContent(tokenUsage: tokens, settings: settings, monitor: monitor, initialProject: "-Users-me-claude-ring")
+            .padding(20).frame(width: StatisticsView.minimumSize.width), name: "statistics-7-days-project-narrow")
+
+        // Answers only before the 7 days: the switch stays, to show them.
+        let older = TokenUsageStore(directory: none)
+        let olderRecords: [TokenUsageRecord] = records.filter { $0.date < today.addingTimeInterval(-8 * 86_400) }
+        older.showPreview(records: olderRecords)
+        try Self.write(StatisticsContent(tokenUsage: older, settings: settings, monitor: monitor)
+            .padding(20).frame(width: StatisticsView.minimumSize.width), name: "statistics-7-days-empty-narrow")
+
+        let statistics = TokenStatistics(records: records, dayCount: StatisticsPeriod.sevenDays.dayCount)
+        let workingTime = WorkingTime(records: records, statistics: statistics)
+        try Self.write(ShareCard(content: ShareCardContent(statistics: statistics, workingTime: workingTime, projectName: nil)),
+                       name: "statistics-7-days-share-card")
+        let report = StatisticsReport(records: records, statistics: statistics, projectName: nil, planName: "Max 5x", created: now)
+        let pages: [StatisticsReportLayout.Page] = StatisticsReportLayout(report: report).pages
+        let first: StatisticsReportLayout.Page = try #require(pages.first)
+        try Self.write(StatisticsReportPage(report: report, page: first, number: 1, count: pages.count),
+                       name: "statistics-7-days-report")
+    }
+
     /// The window with some cards hidden in its menu „Karten“, which sits
     /// beside the project picker: the months, the year overview, the
     /// projects, what-if and the most expensive answers stay out without a

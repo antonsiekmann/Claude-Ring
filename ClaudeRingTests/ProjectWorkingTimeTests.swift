@@ -434,12 +434,14 @@ struct WorkingTimeCSVTests {
         #expect(WorkingTimeCSV.make([], calendar: BerlinTime.calendar) == "date,project,hours,cost_usd\r\n")
     }
 
-    @Test func `Names the file after the day, and the project if one is chosen`() {
+    @Test func `Names the file after the period and the day, and the project if one is chosen`() {
         // 00:30 in Berlin is still the 29th in UTC.
         let date: Date = BerlinTime.date(day: 30, hour: 0, minute: 30)
 
-        #expect(WorkingTimeCSV.fileName(for: date, calendar: BerlinTime.calendar) == "claude-code-working-time-2026-11-30.csv")
+        #expect(WorkingTimeCSV.fileName(for: date, calendar: BerlinTime.calendar) == "claude-code-working-time-30-days-2026-11-30.csv")
         #expect(WorkingTimeCSV.fileName(for: date, calendar: BerlinTime.calendar, project: "claude-ring (~/IdeaProjects)")
-            == "claude-code-working-time-claude-ring-IdeaProjects-2026-11-30.csv")
+            == "claude-code-working-time-claude-ring-IdeaProjects-30-days-2026-11-30.csv")
+        #expect(WorkingTimeCSV.fileName(for: date, calendar: BerlinTime.calendar, project: "claude-ring", dayCount: 7)
+            == "claude-code-working-time-claude-ring-7-days-2026-11-30.csv")
     }
 }

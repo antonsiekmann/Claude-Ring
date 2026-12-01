@@ -199,7 +199,7 @@ enum PauseDuration: String, AppEnum {
 /// Opens the statistics window.
 struct OpenStatisticsIntent: AppIntent {
     static let title: LocalizedStringResource = "Statistik von Claude Ring öffnen"
-    static let description: IntentDescription? = "Öffnet das Statistikfenster mit Kosten, Projekten, Modellen und Sitzungen der letzten 30 Tage."
+    static let description: IntentDescription? = "Öffnet das Statistikfenster mit Kosten, Projekten, Modellen und Sitzungen der letzten 7 oder 30 Tage."
     static let supportedModes: IntentModes = .foreground(.immediate)
 
     @Dependency private var windows: AppWindows
