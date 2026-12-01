@@ -1,11 +1,11 @@
 import Charts
 import SwiftUI
 
-/// How long Claude Code worked, from the times of its answers: the 30 days,
+/// How long Claude Code worked, from the times of its answers: the period,
 /// today, the average per working day and what an hour of work cost at API
 /// prices, above a small bar per day. Resting the pointer on a day shows its
 /// working time, and below the bars when it worked on which project that
-/// day, today's by default. Last, each project's part of the 30 days.
+/// day, today's by default. Last, each project's part of the period.
 struct WorkingTimeSection: View {
     let workingTime: WorkingTime
     /// The same working time by project, for the day's course and the list.
@@ -32,11 +32,12 @@ struct WorkingTimeSection: View {
         let today = Text(WorkingTime.text(workingTime.today))
         let average = Text(WorkingTime.text(workingTime.averagePerWorkingDay ?? 0))
         let perHour = Text(workingTime.costPerHour.map { WorkingTime.hourlyCostText($0) } ?? "–")
+        let period: LocalizedStringKey = "\(workingTime.daily.count) Tage"
         StatisticsCard(.workingTime) {
             // In one row where there is room, else two by two.
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .firstTextBaseline, spacing: 28) {
-                    StatFigure(value: total, label: "30 Tage")
+                    StatFigure(value: total, label: period)
                     StatFigure(value: today, label: "Heute")
                     StatFigure(value: average, label: "pro Arbeitstag")
                     StatFigure(value: perHour, label: "pro Arbeitsstunde")
@@ -44,7 +45,7 @@ struct WorkingTimeSection: View {
                 }
                 Grid(alignment: .leading, horizontalSpacing: 28, verticalSpacing: 12) {
                     GridRow {
-                        StatFigure(value: total, label: "30 Tage")
+                        StatFigure(value: total, label: period)
                         StatFigure(value: today, label: "Heute")
                     }
                     GridRow {
@@ -85,14 +86,29 @@ struct WorkingTimeSection: View {
             .chartYScale(domain: 0...(axisHours.last ?? 1))
             .chartXAxis {
                 // The same days as below the daily cost.
-                AxisMarks(values: axisDays) { value in
-                    let date = value.as(Date.self) ?? .distantPast
-                    let isToday = date >= (workingTime.daily.last?.start ?? .distantFuture)
-                    AxisValueLabel(anchor: isToday ? .topTrailing : .top) {
-                        if isToday {
-                            Text("Heute")
-                        } else {
-                            Text(date, format: .dateTime.day().month(.abbreviated))
+                if StatisticsPeriod.labelsEveryDay(dayCount: workingTime.daily.count) {
+                    AxisMarks(values: workingTime.daily.map(\.start) + [workingTime.end]) { value in
+                        let date = value.as(Date.self) ?? .distantPast
+                        AxisValueLabel(centered: true) {
+                            if date < workingTime.end {
+                                if date >= (workingTime.daily.last?.start ?? .distantFuture) {
+                                    Text("Heute")
+                                } else {
+                                    Text(date, format: .dateTime.day().month(.abbreviated))
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    AxisMarks(values: axisDays) { value in
+                        let date = value.as(Date.self) ?? .distantPast
+                        let isToday = date >= (workingTime.daily.last?.start ?? .distantFuture)
+                        AxisValueLabel(anchor: isToday ? .topTrailing : .top) {
+                            if isToday {
+                                Text("Heute")
+                            } else {
+                                Text(date, format: .dateTime.day().month(.abbreviated))
+                            }
                         }
                     }
                 }
@@ -345,7 +361,7 @@ private struct CourseSegment: Identifiable {
     let time: String
 }
 
-/// Each project's part of the 30 days' working time, laid out like the
+/// Each project's part of the period's working time, laid out like the
 /// projects card: its share as a bar and in percent, then its time. The dot
 /// is the project's color in the day's course.
 private struct WorkingTimeProjectList: View {

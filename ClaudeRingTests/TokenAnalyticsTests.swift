@@ -466,8 +466,10 @@ struct TokenUsageCSVTests {
         #expect(TokenUsageCSV.decimal(value) == text)
     }
 
-    @Test func `Names the file after the day`() {
+    @Test func `Names the file after the period and the day`() {
         #expect(TokenUsageCSV.fileName(for: Berlin.date(day: 30, hour: 0, minute: 30), calendar: Berlin.calendar)
-            == "claude-code-tokens-2026-11-30.csv")
+            == "claude-code-tokens-30-days-2026-11-30.csv")
+        #expect(TokenUsageCSV.fileName(for: Berlin.date(day: 30, hour: 0, minute: 30), calendar: Berlin.calendar, dayCount: 7)
+            == "claude-code-tokens-7-days-2026-11-30.csv")
     }
 }

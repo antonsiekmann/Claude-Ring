@@ -2565,6 +2565,16 @@
         }
       }
     },
+    "%lld Tage" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld days"
+          }
+        }
+      }
+    },
     "Token-Verbrauch" : {
       "localizations" : {
         "en" : {
@@ -3191,22 +3201,22 @@
         }
       }
     },
-    "Letzte 30 Tage zu API-Listenpreisen" : {
+    "Letzte %lld Tage zu API-Listenpreisen" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Last 30 days at API list prices"
+            "value" : "Last %lld days at API list prices"
           }
         }
       }
     },
-    "Letzte 30 Tage zu API-Listenpreisen, Stand %@" : {
+    "Letzte %lld Tage zu API-Listenpreisen, Stand %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Last 30 days at API list prices, as of %@"
+            "value" : "Last %1$lld days at API list prices, as of %2$@"
           }
         }
       }
@@ -3291,32 +3301,32 @@
         }
       }
     },
-    "Die 30 Tage als PDF-Bericht sichern, mit Kosten, Modellen, Projekten und den teuersten Sitzungen, etwa für eine Spesenabrechnung" : {
+    "Die %lld Tage als PDF-Bericht sichern, mit Kosten, Modellen, Projekten und den teuersten Sitzungen, etwa für eine Spesenabrechnung" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Save the 30 days as a PDF report with cost, models, projects and the most expensive sessions, for example for an expense report"
+            "value" : "Save the %lld days as a PDF report with cost, models, projects and the most expensive sessions, for example for an expense report"
           }
         }
       }
     },
-    "Die 30 Tage dieses Projekts als PDF-Bericht sichern, etwa um sie einem Kunden in Rechnung zu stellen" : {
+    "Die %lld Tage dieses Projekts als PDF-Bericht sichern, etwa um sie einem Kunden in Rechnung zu stellen" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Save this project’s 30 days as a PDF report, for example to bill a client"
+            "value" : "Save this project’s %lld days as a PDF report, for example to bill a client"
           }
         }
       }
     },
-    "Die Tagesdaten oder die Arbeitszeit als CSV-Tabelle oder die 30 Tage als PDF-Bericht sichern" : {
+    "Die Tagesdaten oder die Arbeitszeit als CSV-Tabelle oder die %lld Tage als PDF-Bericht sichern" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Save the daily rows or the working time as a CSV spreadsheet or the 30 days as a PDF report"
+            "value" : "Save the daily rows or the working time as a CSV spreadsheet or the %lld days as a PDF report"
           }
         }
       }
@@ -3377,6 +3387,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Claude Code · Report"
+          }
+        }
+      }
+    },
+    "Letzte %lld Tage (%@)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last %1$lld days (%2$@)"
           }
         }
       }
@@ -3501,6 +3521,16 @@
         }
       }
     },
+    "%lld-tage" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld-days"
+          }
+        }
+      }
+    },
     "Kosten pro Tag" : {
       "localizations" : {
         "en" : {
@@ -3511,12 +3541,12 @@
         }
       }
     },
-    "Tokens in 30 Tagen" : {
+    "Tokens in %lld Tagen" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tokens in 30 days"
+            "value" : "Tokens in %lld days"
           }
         }
       }
@@ -3561,12 +3591,12 @@
         }
       }
     },
-    "Claude Code hat auf diesem Mac in den letzten 30 Tagen nichts protokolliert. Sobald du es benutzt, erscheinen hier Kosten, Projekte und Modelle." : {
+    "Claude Code hat auf diesem Mac in den letzten %lld Tagen nichts protokolliert. Sobald du es benutzt, erscheinen hier Kosten, Projekte und Modelle." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Claude Code hasn’t logged anything on this Mac in the last 30 days. As soon as you use it, costs, projects and models show up here."
+            "value" : "Claude Code hasn’t logged anything on this Mac in the last %lld days. As soon as you use it, costs, projects and models show up here."
           }
         }
       }
@@ -3631,6 +3661,16 @@
         }
       }
     },
+    "Auch bei „7 Tage“ vergleicht diese Karte die letzten 30 Tage mit dem Monatspreis." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Even with “7 days” selected, this card compares the last 30 days with the monthly price."
+          }
+        }
+      }
+    },
     "Trag den Monatspreis ein, um ihn mit den API-Preisen zu vergleichen." : {
       "localizations" : {
         "en" : {
@@ -3687,6 +3727,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Limit the statistics to one project"
+          }
+        }
+      }
+    },
+    "Die Statistik der letzten 7 oder 30 Tage zeigen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show the statistics of the last 7 or 30 days"
           }
         }
       }
@@ -5561,12 +5611,12 @@
         }
       }
     },
-    "Kosten zu API-Listenpreisen nach Wochentag und Uhrzeit der letzten 30 Tage; je kräftiger, desto mehr." : {
+    "Kosten zu API-Listenpreisen nach Wochentag und Uhrzeit der letzten %lld Tage; je kräftiger, desto mehr." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cost at API list prices by weekday and time of day over the last 30 days; the stronger, the more."
+            "value" : "Cost at API list prices by weekday and time of day over the last %lld days; the stronger, the more."
           }
         }
       }
@@ -5851,22 +5901,22 @@
         }
       }
     },
-    "1 Sitzung in 30 Tagen, %@ insgesamt." : {
+    "1 Sitzung in %lld Tagen, %@ insgesamt." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1 session in 30 days, %@ in total."
+            "value" : "1 session in %1$lld days, %2$@ in total."
           }
         }
       }
     },
-    "%lld Sitzungen in 30 Tagen, im Schnitt %@ pro Sitzung." : {
+    "%lld Sitzungen in %lld Tagen, im Schnitt %@ pro Sitzung." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld sessions in 30 days, %@ per session on average."
+            "value" : "%1$lld sessions in %2$lld days, %3$@ per session on average."
           }
         }
       }
@@ -6071,12 +6121,12 @@
         }
       }
     },
-    "Antworten in 30 Tagen" : {
+    "Antworten in %lld Tagen" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Answers in 30 days"
+            "value" : "Answers in %lld days"
           }
         }
       }
@@ -6341,12 +6391,12 @@
         }
       }
     },
-    "Öffnet das Statistikfenster mit Kosten, Projekten, Modellen und Sitzungen der letzten 30 Tage." : {
+    "Öffnet das Statistikfenster mit Kosten, Projekten, Modellen und Sitzungen der letzten 7 oder 30 Tage." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Opens the statistics window with the cost, projects, models and sessions of the last 30 days."
+            "value" : "Opens the statistics window with the cost, projects, models and sessions of the last 7 or 30 days."
           }
         }
       }
@@ -6381,12 +6431,12 @@
         }
       }
     },
-    "Statistik der letzten 30 Tage" : {
+    "Statistik der letzten 7 oder 30 Tage" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Statistics of the last 30 days"
+            "value" : "Statistics of the last 7 or 30 days"
           }
         }
       }

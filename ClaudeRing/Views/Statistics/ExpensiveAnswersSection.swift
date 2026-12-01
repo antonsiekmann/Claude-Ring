@@ -10,13 +10,15 @@ struct ExpensiveAnswersSection: View {
     /// Claude Code's projects folder, where the transcripts are looked for;
     /// nil leaves the context menu out.
     var projects: URL?
+    /// The days of the period the answers are from.
+    var dayCount = TokenStatistics.dayCount
     @Environment(\.calendar) private var calendar
     @Environment(\.locale) private var locale
 
     var body: some View {
         StatisticsCard(.expensiveAnswers) {
             HStack(alignment: .firstTextBaseline, spacing: 28) {
-                StatFigure(value: Text(answers.count, format: .number), label: "Antworten in 30 Tagen")
+                StatFigure(value: Text(answers.count, format: .number), label: "Antworten in \(dayCount) Tagen")
                 StatFigure(
                     value: Text(answers.averageCost.map { ExpensiveAnswers.costText($0, locale: locale) } ?? "–"),
                     label: "im Schnitt pro Antwort"

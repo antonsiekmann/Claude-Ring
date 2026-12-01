@@ -22,9 +22,9 @@ enum ProjectFilter {
         options(of: statistics.projects)
     }
 
-    /// The same projects as the window's menu offers, summed up from the
-    /// store over the statistics' days: for the settings, which need no
-    /// more of the statistics.
+    /// The same projects as the window's menu offers for 30 days, summed up
+    /// from the store: for the settings, which need no more of the
+    /// statistics, whatever period the window shows.
     @MainActor
     static func options(in store: TokenUsageStore, now: Date = .now, calendar: Calendar = .current) -> [Option] {
         let today = calendar.startOfDay(for: now)

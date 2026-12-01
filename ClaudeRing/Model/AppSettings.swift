@@ -250,6 +250,10 @@ final class AppSettings {
     var hiddenStatisticsCards: Set<StatisticsCardID> {
         didSet { defaults.set(hiddenStatisticsCards.map(\.rawValue).sorted(), forKey: Key.hiddenStatisticsCards) }
     }
+    /// The days the statistics window shows from the transcripts, chosen in its header.
+    var statisticsPeriod: StatisticsPeriod {
+        didSet { defaults.set(statisticsPeriod.rawValue, forKey: Key.statisticsPeriod) }
+    }
     /// A Claude Code session's context window is nearly full.
     var notifiesWhenContextFull: Bool {
         didSet { defaults.set(notifiesWhenContextFull, forKey: Key.notifiesWhenContextFull) }
@@ -343,6 +347,7 @@ final class AppSettings {
         // A card this version doesn't know, such as one it no longer has, is left out.
         hiddenStatisticsCards = Set((defaults.stringArray(forKey: Key.hiddenStatisticsCards) ?? [])
             .compactMap(StatisticsCardID.init(rawValue:)))
+        statisticsPeriod = StatisticsPeriod(rawValue: defaults.integer(forKey: Key.statisticsPeriod)) ?? .thirtyDays
         notifiesWhenContextFull = defaults.bool(forKey: Key.notifiesWhenContextFull, default: true)
         dailyBudget = defaults.object(forKey: Key.dailyBudget) == nil ? nil : defaults.double(forKey: Key.dailyBudget)
         weeklyBudget = defaults.object(forKey: Key.weeklyBudget) == nil ? nil : defaults.double(forKey: Key.weeklyBudget)
@@ -388,6 +393,7 @@ final class AppSettings {
         static let dismissedStatusDotTip = "dismissedStatusDotTip"
         static let monthlyPlanPrice = "monthlyPlanPrice"
         static let hiddenStatisticsCards = "hiddenStatisticsCards"
+        static let statisticsPeriod = "statisticsPeriod"
         static let notifiesWhenContextFull = "notifiesWhenContextFull"
         static let dailyBudget = "dailyBudget"
         static let weeklyBudget = "weeklyBudget"

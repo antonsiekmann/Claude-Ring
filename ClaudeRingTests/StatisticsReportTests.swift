@@ -179,15 +179,15 @@ struct StatisticsReportTests {
         #expect(time.hasSuffix("14:00"))
     }
 
-    @Test func `Names the file after the day, and the project if one is chosen`() {
-        #expect(StatisticsReport.fileName(for: now, calendar: calendar) == "claude-code-bericht-2026-12-01.pdf")
+    @Test func `Names the file after the period and the day, and the project if one is chosen`() {
+        #expect(StatisticsReport.fileName(for: now, calendar: calendar) == "claude-code-bericht-30-tage-2026-12-01.pdf")
         #expect(StatisticsReport.fileName(for: now, calendar: calendar, project: "claude-ring")
-            == "claude-code-bericht-claude-ring-2026-12-01.pdf")
-        #expect(StatisticsReport.fileName(for: now, calendar: calendar, project: "app (~/work)")
-            == "claude-code-bericht-app-work-2026-12-01.pdf")
+            == "claude-code-bericht-claude-ring-30-tage-2026-12-01.pdf")
+        #expect(StatisticsReport.fileName(for: now, calendar: calendar, project: "app (~/work)", dayCount: 7)
+            == "claude-code-bericht-app-work-7-tage-2026-12-01.pdf")
         // Half past midnight in Berlin is still the evening before in UTC.
         let afterMidnight: Date = calendar.date(from: DateComponents(year: 2026, month: 12, day: 1, hour: 0, minute: 30)) ?? now
-        #expect(StatisticsReport.fileName(for: afterMidnight, calendar: calendar) == "claude-code-bericht-2026-12-01.pdf")
+        #expect(StatisticsReport.fileName(for: afterMidnight, calendar: calendar) == "claude-code-bericht-30-tage-2026-12-01.pdf")
     }
 
     // MARK: - Pages

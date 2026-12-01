@@ -5,6 +5,8 @@ import SwiftUI
 /// a heat map. The calendar's first weekday is the top row.
 struct ActivityHeatmapSection: View {
     let hourly: [TokenStatistics.HourlyUsage]
+    /// The days of the period the cost is from.
+    var dayCount = TokenStatistics.dayCount
     @Environment(\.calendar) private var calendar
 
     var body: some View {
@@ -41,7 +43,7 @@ struct ActivityHeatmapSection: View {
             }
             .frame(height: 190)
             .accessibilityLabel(Text("Kosten nach Wochentag und Uhrzeit"))
-            Text("Kosten zu API-Listenpreisen nach Wochentag und Uhrzeit der letzten 30 Tage; je kräftiger, desto mehr.")
+            Text("Kosten zu API-Listenpreisen nach Wochentag und Uhrzeit der letzten \(dayCount) Tage; je kräftiger, desto mehr.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }

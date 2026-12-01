@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What the 30 days' tokens would have cost if every answer had used one
+/// What the period's tokens would have cost if every answer had used one
 /// model, below what they cost with the models actually used. A mark on each
 /// model's bar shows where the actual cost ends, like the pace mark in the
 /// popover: a bar reaching past it would have cost more.

@@ -20,7 +20,7 @@ struct SessionsSection: View {
         // outside the body: a click must draw the card again to open it.
         let shown = shownSession
         StatisticsCard(.sessions) {
-            Text(summary)
+            Text(Self.summary(of: statistics))
                 .font(.callout)
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 9) {
                 ForEach(statistics.topSessions) { session in
@@ -84,12 +84,15 @@ struct SessionsSection: View {
         }
     }
 
-    private var summary: String {
+    /// "12 Sitzungen in 7 Tagen, im Schnitt 4,10 $ pro Sitzung.", then what
+    /// subagents caused, if anything.
+    nonisolated static func summary(of statistics: TokenStatistics) -> String {
         let money = { (value: Double) in value.formatted(.currency(code: "USD")) }
         let count = statistics.sessionCount
+        let days = statistics.days.count
         var text = count == 1
-            ? String(localized: "1 Sitzung in 30 Tagen, \(money(statistics.cost)) insgesamt.")
-            : String(localized: "\(count) Sitzungen in 30 Tagen, im Schnitt \(money(statistics.cost / Double(max(count, 1)))) pro Sitzung.")
+            ? String(localized: "1 Sitzung in \(days) Tagen, \(money(statistics.cost)) insgesamt.")
+            : String(localized: "\(count) Sitzungen in \(days) Tagen, im Schnitt \(money(statistics.cost / Double(max(count, 1)))) pro Sitzung.")
         if statistics.subagentCost > 0, statistics.cost > 0 {
             let share = (statistics.subagentCost / statistics.cost).formatted(.percent.precision(.fractionLength(0)))
             text += " " + String(localized: "Subagenten verursachten \(share) der Kosten.")

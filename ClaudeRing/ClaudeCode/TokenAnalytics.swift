@@ -7,9 +7,10 @@ import Foundation
 /// the prompt cache saved. One pass over the records, so the window can
 /// simply compute it again after every scan of the transcripts.
 struct TokenStatistics: Equatable, Sendable {
-    /// Today and the days before it. The store keeps 32 days of answers back
-    /// from every scan, which covers today and the 29 days before.
-    static let dayCount = 30
+    /// Today and the days before it, unless the statistics are asked for
+    /// fewer, as for the window's 7 days. The store keeps 32 days of answers
+    /// back from every scan, which covers today and the 29 days before.
+    static let dayCount = StatisticsPeriod.thirtyDays.dayCount
 
     /// Midnight of every day covered, oldest first; the last one is today.
     let days: [Date]
@@ -168,15 +169,26 @@ struct TokenStatistics: Equatable, Sendable {
             }
     }
 
-    /// A few lines to paste into a chat or a note. With `projectName`, the
-    /// statistics are those of that one project, and the first line says so.
+    /// From midnight of the first of `dayCount` days up to midnight after
+    /// today: what statistics of that many days cover.
+    static func span(dayCount: Int = Self.dayCount, now: Date = .now, calendar: Calendar = .current) -> Range<Date> {
+        let today = calendar.startOfDay(for: now)
+        let start = calendar.date(byAdding: .day, value: 1 - max(dayCount, 1), to: today) ?? today
+        let end = calendar.date(byAdding: .day, value: 1, to: today) ?? now
+        return start..<max(start, end)
+    }
+
+    /// A few lines to paste into a chat or a note, naming the period's days.
+    /// With `projectName`, the statistics are those of that one project, and
+    /// the first line says so.
     func summary(planName: String?, projectName: String? = nil) -> String {
         let money = { (value: Double) in value.formatted(.currency(code: "USD").precision(.fractionLength(0))) }
         let tokens = counts.total.formatted(.number.notation(.compactName))
+        let dayCount = days.count
         let headline: String = if let projectName {
-            String(localized: "Claude Code im Projekt „\(projectName)“, letzte \(Self.dayCount) Tage: \(money(cost)) zu API-Listenpreisen, \(tokens) Tokens")
+            String(localized: "Claude Code im Projekt „\(projectName)“, letzte \(dayCount) Tage: \(money(cost)) zu API-Listenpreisen, \(tokens) Tokens")
         } else {
-            String(localized: "Claude Code, letzte \(Self.dayCount) Tage: \(money(cost)) zu API-Listenpreisen, \(tokens) Tokens")
+            String(localized: "Claude Code, letzte \(dayCount) Tage: \(money(cost)) zu API-Listenpreisen, \(tokens) Tokens")
         }
         var lines = [headline]
         // The one project's share would always be 100 %.
@@ -605,11 +617,14 @@ enum TokenUsageCSV {
         value.formatted(.number.locale(Locale(identifier: "en_US_POSIX")).grouping(.never).precision(.fractionLength(0...6)))
     }
 
-    /// `claude-code-tokens-2026-11-30.csv`, for one project
-    /// `claude-code-tokens-claude-ring-2026-11-30.csv`: the rows don't name it.
-    static func fileName(for date: Date, calendar: Calendar, project: String? = nil) -> String {
+    /// `claude-code-tokens-30-days-2026-11-30.csv`, for one project
+    /// `claude-code-tokens-claude-ring-30-days-2026-11-30.csv`: the rows name
+    /// neither the project nor the period.
+    static func fileName(
+        for date: Date, calendar: Calendar, project: String? = nil, dayCount: Int = TokenStatistics.dayCount
+    ) -> String {
         let day = date.formatted(Date.ISO8601FormatStyle(timeZone: calendar.timeZone).year().month().day())
-        return project.flatMap(ProjectFilter.fileNamePart).map { "claude-code-tokens-\($0)-\(day).csv" }
-            ?? "claude-code-tokens-\(day).csv"
+        let stem = project.flatMap(ProjectFilter.fileNamePart).map { "claude-code-tokens-\($0)" } ?? "claude-code-tokens"
+        return "\(stem)-\(dayCount)-days-\(day).csv"
     }
 }

@@ -1,6 +1,6 @@
 import Foundation
 
-/// The statistics window's 30 days as a report to save as PDF, for an
+/// The statistics window's 7 or 30 days as a report to save as PDF, for an
 /// expense report or to bill a client: the key figures, the daily cost by
 /// model, every model and project with tokens, cost and share, the most
 /// expensive branches and sessions. Built from the statistics the window
@@ -146,6 +146,13 @@ extension StatisticsReport {
         return (min(first, last)..<max(first, last)).formatted(style)
     }
 
+    /// "Letzte 7 Tage (25. November – 1. Dezember 2026)": how many days the
+    /// report covers, and which.
+    static func periodDetail(dayCount: Int, from first: Date, to last: Date, locale: Locale, calendar: Calendar) -> String {
+        let period = periodText(from: first, to: last, locale: locale, calendar: calendar)
+        return String(localized: "Letzte \(dayCount) Tage (\(period))")
+    }
+
     /// "1. Dezember 2026 um 15:00".
     static func createdText(_ date: Date, locale: Locale, calendar: Calendar) -> String {
         date.formatted(Date.FormatStyle(date: .long, time: .shortened, locale: locale, calendar: calendar, timeZone: calendar.timeZone))
@@ -182,13 +189,15 @@ extension StatisticsReport {
         return (session.start..<max(session.start, session.end)).formatted(style)
     }
 
-    /// `claude-code-bericht-2026-12-01.pdf`, for one project
-    /// `claude-code-bericht-claude-ring-2026-12-01.pdf`, like the CSV export.
-    static func fileName(for date: Date, calendar: Calendar, project: String? = nil) -> String {
+    /// `claude-code-bericht-30-tage-2026-12-01.pdf`, for one project
+    /// `claude-code-bericht-claude-ring-30-tage-2026-12-01.pdf`, like the CSV export.
+    static func fileName(
+        for date: Date, calendar: Calendar, project: String? = nil, dayCount: Int = TokenStatistics.dayCount
+    ) -> String {
         let day = date.formatted(Date.ISO8601FormatStyle(timeZone: calendar.timeZone).year().month().day())
         // Part of a file name: lower case and without spaces in every language.
         let word = String(localized: "bericht")
-        return project.flatMap(ProjectFilter.fileNamePart).map { "claude-code-\(word)-\($0)-\(day).pdf" }
-            ?? "claude-code-\(word)-\(day).pdf"
+        let stem = project.flatMap(ProjectFilter.fileNamePart).map { "claude-code-\(word)-\($0)" } ?? "claude-code-\(word)"
+        return "\(stem)-\(StatisticsPeriod.fileNamePart(dayCount: dayCount))-\(day).pdf"
     }
 }

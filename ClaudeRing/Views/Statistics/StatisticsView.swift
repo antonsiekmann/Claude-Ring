@@ -1,8 +1,8 @@
 import AppKit
 import SwiftUI
 
-/// The statistics window: Claude Code's tokens of the last 30 days by day,
-/// project and model, what the prompt cache saved and what all of it is
+/// The statistics window: Claude Code's tokens of the last 7 or 30 days by
+/// day, project and model, what the prompt cache saved and what all of it is
 /// worth next to the subscription. One scrolling column of cards.
 struct StatisticsView: View {
     let tokenUsage: TokenUsageStore
@@ -52,7 +52,7 @@ struct StatisticsContent: View {
     var ledger: CostLedger?
     /// Saves the daily rows of all projects, or of the one shown.
     var exportCSV: (ProjectFilter.Option?) -> Void = { _ in }
-    /// Saves the 30 days as a PDF report, of all projects or of the one shown.
+    /// Saves the period as a PDF report, of all projects or of the one shown.
     var exportReport: (ProjectFilter.Option?) -> Void = { _ in }
     var exportHistoryCSV: () -> Void = {}
     var exportMonthsCSV: () -> Void = {}
@@ -88,20 +88,23 @@ struct StatisticsContent: View {
     private static let rowLimit = 6
 
     var body: some View {
-        // Computed again after every scan; hovering the chart doesn't come back here.
-        let all = TokenStatistics(records: tokenUsage.records, calendar: calendar)
+        // Computed again after every scan and for another period; hovering
+        // the chart doesn't come back here.
+        let period = settings.statisticsPeriod
+        let all = TokenStatistics(records: tokenUsage.records, calendar: calendar, dayCount: period.dayCount)
         let projects = ProjectFilter.options(in: all)
         // Nil stands for all projects, also once the chosen one has no
-        // answers left in the 30 days.
+        // answers left in the period.
         let project = ProjectFilter.option(hasChosen ? chosenProject : initialProject, in: projects)
         let records = ProjectFilter.records(tokenUsage.records, of: project?.id)
-        let statistics = project == nil ? all : TokenStatistics(records: records, calendar: calendar)
+        let statistics = project == nil ? all : TokenStatistics(records: records, calendar: calendar, dayCount: period.dayCount)
         let workingTime = WorkingTime(records: records, statistics: statistics)
         VStack(alignment: .leading, spacing: 16) {
             // The title tells namesakes apart by their folder.
             let summary = statistics.summary(planName: monitor.planName, projectName: project?.title)
             StatisticsHeader(
-                lastScan: tokenUsage.lastScan, canExport: !statistics.isEmpty, export: { exportCSV(project) },
+                lastScan: tokenUsage.lastScan, period: Bindable(settings).statisticsPeriod, canExport: !statistics.isEmpty,
+                export: { exportCSV(project) },
                 exportReport: { exportReport(project) }, exportWorkingTime: { exportWorkingTimeCSV(project) },
                 copySummary: {
                     NSPasteboard.general.clearContents()
@@ -134,7 +137,7 @@ struct StatisticsContent: View {
                 ContentUnavailableView {
                     Label("Noch keine Daten", systemImage: "chart.bar.xaxis")
                 } description: {
-                    Text("Claude Code hat auf diesem Mac in den letzten 30 Tagen nichts protokolliert. Sobald du es benutzt, erscheinen hier Kosten, Projekte und Modelle.")
+                    Text("Claude Code hat auf diesem Mac in den letzten \(period.dayCount) Tagen nichts protokolliert. Sobald du es benutzt, erscheinen hier Kosten, Projekte und Modelle.")
                 }
                 .frame(maxWidth: .infinity, minHeight: 280)
             } else {
@@ -148,9 +151,12 @@ struct StatisticsContent: View {
                                        showsProjects: project == nil, initialSelection: selectedDay)
                 }
 
-                // The plan pays for all projects together.
+                // The plan pays for all projects together, by the month: 30
+                // days also while the window shows 7.
                 if project == nil {
-                    SubscriptionSection(settings: settings, monitor: monitor, apiValue: statistics.cost)
+                    let thirtyDaysCost = period == .thirtyDays
+                        ? statistics.cost : tokenUsage.cost(in: TokenStatistics.span(calendar: calendar))
+                    SubscriptionSection(settings: settings, monitor: monitor, apiValue: thirtyDaysCost, windowPeriod: period)
                 }
 
                 // The daily totals behind these cards don't know the projects.
@@ -200,14 +206,14 @@ struct StatisticsContent: View {
 
                 let answers = ExpensiveAnswers(records: records, statistics: statistics)
                 if !answers.top.isEmpty {
-                    ExpensiveAnswersSection(answers: answers, projects: tokenUsage.directory)
+                    ExpensiveAnswersSection(answers: answers, projects: tokenUsage.directory, dayCount: period.dayCount)
                 }
 
                 if statistics.cache.promptTokens > 0 {
                     CacheSection(cache: statistics.cache)
                 }
 
-                ActivityHeatmapSection(hourly: statistics.hourly)
+                ActivityHeatmapSection(hourly: statistics.hourly, dayCount: period.dayCount)
             }
 
             // The limits' history comes from the usage requests, not from the
@@ -245,8 +251,8 @@ struct StatisticsContent: View {
         }
         .statisticsCards(hiddenIn: settings, shownIn: shownCards)
         .onChange(of: project?.id) { _, id in
-            // A project that dropped out of the 30 days doesn't come back by
-            // itself with its next answer.
+            // A project that dropped out of the period, also by a switch to
+            // 7 days, doesn't come back by itself with its next answer.
             if id == nil { choose(nil) }
         }
         .onChange(of: projectRequest?.count ?? 0, initial: true) { _, count in
@@ -273,6 +279,8 @@ struct StatisticsContent: View {
 
 private struct StatisticsHeader: View {
     let lastScan: Date?
+    /// The days the cards from the transcripts show, the last 7 or 30.
+    let period: Binding<StatisticsPeriod>
     let canExport: Bool
     let export: () -> Void
     var exportReport: () -> Void = {}
@@ -300,11 +308,14 @@ private struct StatisticsHeader: View {
     var body: some View {
         // Side by side when there is room, else the buttons below the title,
         // then the exports in a row of their own, and where even they don't
-        // fit, all exports in one menu.
+        // fit, all exports in one menu. The period sits beside the project
+        // menu; where that row is full, below it at the end of the buttons,
+        // and at the narrowest as a menu, like the exports.
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .center, spacing: 12) {
                 title
                 Spacer(minLength: 0)
+                StatisticsPeriodPicker(period: period)
                 projectPicker
                 cardsMenu
                 buttons
@@ -327,10 +338,23 @@ private struct StatisticsHeader: View {
                 }
             }
             VStack(alignment: .leading, spacing: 10) {
-                titleRow
+                titleRowWithoutPeriod
+                HStack(spacing: 8) {
+                    buttons
+                    Spacer(minLength: 0)
+                    StatisticsPeriodPicker(period: period)
+                }
+                HStack(spacing: 8) {
+                    exports(inMenu: false)
+                }
+            }
+            VStack(alignment: .leading, spacing: 10) {
+                titleRowWithoutPeriod
                 HStack(spacing: 8) {
                     buttons
                     exports(inMenu: true)
+                    Spacer(minLength: 0)
+                    StatisticsPeriodPicker(period: period, inMenu: true)
                 }
             }
         }
@@ -357,6 +381,17 @@ private struct StatisticsHeader: View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             title
             Spacer(minLength: 0)
+            StatisticsPeriodPicker(period: period)
+            projectPicker
+            cardsMenu
+        }
+    }
+
+    /// The title row where the period doesn't fit beside the project menu.
+    private var titleRowWithoutPeriod: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            title
+            Spacer(minLength: 0)
             projectPicker
             cardsMenu
         }
@@ -375,10 +410,11 @@ private struct StatisticsHeader: View {
                 if let projectBudget {
                     Text(projectBudget)
                 }
+                let dayCount = period.wrappedValue.dayCount
                 if let lastScan {
-                    Text("Letzte 30 Tage zu API-Listenpreisen, Stand \(lastScan, format: .dateTime.hour().minute())")
+                    Text("Letzte \(dayCount) Tage zu API-Listenpreisen, Stand \(lastScan, format: .dateTime.hour().minute())")
                 } else {
-                    Text("Letzte 30 Tage zu API-Listenpreisen")
+                    Text("Letzte \(dayCount) Tage zu API-Listenpreisen")
                 }
             }
             .font(.callout)
@@ -386,7 +422,7 @@ private struct StatisticsHeader: View {
         }
     }
 
-    /// All projects first, then each of the 30 days' projects by cost.
+    /// All projects first, then each of the period's projects by cost.
     @ViewBuilder private var projectPicker: some View {
         if !projects.isEmpty {
             Picker("Projekt", selection: Binding(get: { project?.id }, set: { choose($0) })) {
@@ -421,14 +457,42 @@ private struct StatisticsHeader: View {
         }
         .disabled(!canExport)
         .help("Die wichtigsten Zahlen als Text in die Zwischenablage")
-        StatisticsShareMenu(summary: summary, image: cardImage)
+        StatisticsShareMenu(summary: summary, image: cardImage, dayCount: period.wrappedValue.dayCount)
             .disabled(!canExport)
             .help("Die wichtigsten Zahlen als Text oder Bild teilen, etwa per Nachrichten oder AirDrop")
     }
 
     private func exports(inMenu: Bool) -> StatisticsExportButtons {
         StatisticsExportButtons(isEnabled: canExport, isProject: project != nil, exportCSV: export, exportReport: exportReport,
-                                exportWorkingTime: exportWorkingTime, inMenu: inMenu)
+                                exportWorkingTime: exportWorkingTime, inMenu: inMenu, dayCount: period.wrappedValue.dayCount)
+    }
+}
+
+/// The header's switch between the last 7 and 30 days, for every card from
+/// the transcripts; shown also without numbers, as the other period may have
+/// some. Segmented, or a menu where the header is short of room, as at the
+/// window's minimum width.
+private struct StatisticsPeriodPicker: View {
+    let period: Binding<StatisticsPeriod>
+    var inMenu = false
+
+    var body: some View {
+        let picker = Picker("Zeitraum", selection: period) {
+            ForEach(StatisticsPeriod.allCases) { option in
+                Text(option.label)
+                    .tag(option)
+            }
+        }
+        .labelsHidden()
+        .fixedSize()
+        .help("Die Statistik der letzten 7 oder 30 Tage zeigen")
+        if inMenu {
+            picker
+                .pickerStyle(.menu)
+        } else {
+            picker
+                .pickerStyle(.segmented)
+        }
     }
 }
 

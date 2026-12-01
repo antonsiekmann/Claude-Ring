@@ -1142,7 +1142,7 @@ private struct PopoverFooter: View {
             // before the main menu; Esc closes it on its own.
             if let openStatistics {
                 Button("Statistik", systemImage: "chart.bar.xaxis", action: openStatistics)
-                    .help("Statistik der letzten 30 Tage")
+                    .help("Statistik der letzten 7 oder 30 Tage")
             }
             Button("Einstellungen", systemImage: "gearshape", action: openSettings)
                 .keyboardShortcut(",", modifiers: .command)

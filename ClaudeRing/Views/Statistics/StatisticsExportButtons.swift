@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The statistics header's exports: the daily rows and the working time per
-/// day and project as CSV, and the 30 days as a PDF report. Buttons side by
+/// day and project as CSV, and the period as a PDF report. Buttons side by
 /// side, or one menu with all of them where the header is short of room, as
 /// at the window's minimum width.
 struct StatisticsExportButtons: View {
@@ -14,6 +14,8 @@ struct StatisticsExportButtons: View {
     /// Saves the working time per day and project with its cost, for billing.
     var exportWorkingTime: () -> Void = {}
     var inMenu = false
+    /// The days of the window's period, which the exports cover.
+    var dayCount = TokenStatistics.dayCount
 
     private var csvHelp: LocalizedStringKey {
         isProject
@@ -29,8 +31,12 @@ struct StatisticsExportButtons: View {
 
     private var reportHelp: LocalizedStringKey {
         isProject
-            ? "Die 30 Tage dieses Projekts als PDF-Bericht sichern, etwa um sie einem Kunden in Rechnung zu stellen"
-            : "Die 30 Tage als PDF-Bericht sichern, mit Kosten, Modellen, Projekten und den teuersten Sitzungen, etwa für eine Spesenabrechnung"
+            ? "Die \(dayCount) Tage dieses Projekts als PDF-Bericht sichern, etwa um sie einem Kunden in Rechnung zu stellen"
+            : "Die \(dayCount) Tage als PDF-Bericht sichern, mit Kosten, Modellen, Projekten und den teuersten Sitzungen, etwa für eine Spesenabrechnung"
+    }
+
+    private var menuHelp: LocalizedStringKey {
+        "Die Tagesdaten oder die Arbeitszeit als CSV-Tabelle oder die \(dayCount) Tage als PDF-Bericht sichern"
     }
 
     var body: some View {
@@ -42,7 +48,7 @@ struct StatisticsExportButtons: View {
             }
             .fixedSize()
             .disabled(!isEnabled)
-            .help("Die Tagesdaten oder die Arbeitszeit als CSV-Tabelle oder die 30 Tage als PDF-Bericht sichern")
+            .help(menuHelp)
         } else {
             Button("Als CSV exportieren …", action: exportCSV)
                 .disabled(!isEnabled)

@@ -115,13 +115,14 @@ struct ShareCardTests {
         #expect(tiff.pixelsHigh == 1_260)
     }
 
-    @Test func `Names the file after the day, and the project if one is chosen`() async throws {
+    @Test func `Names the file after the period and the day, and the project if one is chosen`() async throws {
         let image = try #require(await ShareCardImage.render(content(project: "app"), locale: german, calendar: calendar))
         let today: Date = calendar.startOfDay(for: now)
 
-        #expect(image.fileName == "claude-code-app-2026-12-01.png")
-        #expect(ShareCardImage.fileName(for: today, calendar: calendar) == "claude-code-2026-12-01.png")
-        #expect(ShareCardImage.fileName(for: today, calendar: calendar, project: "claude-ring") == "claude-code-claude-ring-2026-12-01.png")
+        #expect(image.fileName == "claude-code-app-30-tage-2026-12-01.png")
+        #expect(ShareCardImage.fileName(for: today, calendar: calendar) == "claude-code-30-tage-2026-12-01.png")
+        #expect(ShareCardImage.fileName(for: today, calendar: calendar, project: "claude-ring", dayCount: 7)
+            == "claude-code-claude-ring-7-tage-2026-12-01.png")
     }
 
     /// As the share menu hands it over: an item provider with the PNG as

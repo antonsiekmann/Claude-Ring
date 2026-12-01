@@ -27,6 +27,9 @@ struct ShareCardContent: Equatable, Sendable {
     var topModel: Share?
     /// Nil with a project chosen: its share would always be 100 %.
     var topProject: Share?
+
+    /// The period's days, 7 or 30, which the card's title names.
+    var dayCount: Int { dailyCosts.count }
 }
 
 extension ShareCardContent {
@@ -52,7 +55,7 @@ extension ShareCardContent {
     }
 }
 
-/// The statistics as a picture to share: the 30 days' cost at API list
+/// The statistics as a picture to share: the period's cost at API list
 /// prices large, tokens, working time, the most expensive model and
 /// project with their shares, each day's cost as a small bar, and the app's
 /// name with its ring. Always light and always the same size, the shape of
@@ -70,7 +73,7 @@ struct ShareCard: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top, spacing: 32) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Claude Code · letzte \(TokenStatistics.dayCount) Tage")
+                    Text("Claude Code · letzte \(content.dayCount) Tage")
                         .font(.system(size: 34, weight: .semibold))
                         .foregroundStyle(ShareCardStyle.ink)
                     subtitle
@@ -229,14 +232,16 @@ extension ShareCardImage {
     @MainActor
     static func render(_ content: ShareCardContent, locale: Locale = .current, calendar: Calendar = .current) async -> ShareCardImage? {
         guard let png = await ShareCard.pngData(content, locale: locale, calendar: calendar) else { return nil }
-        return ShareCardImage(png: png, fileName: fileName(for: content.lastDay, calendar: calendar, project: content.projectName))
+        let name = fileName(for: content.lastDay, calendar: calendar, project: content.projectName, dayCount: content.dayCount)
+        return ShareCardImage(png: png, fileName: name)
     }
 
-    /// `claude-code-2026-12-01.png`, for one project
-    /// `claude-code-claude-ring-2026-12-01.png`, like the CSV export.
-    static func fileName(for day: Date, calendar: Calendar, project: String? = nil) -> String {
+    /// `claude-code-30-tage-2026-12-01.png`, for one project
+    /// `claude-code-claude-ring-30-tage-2026-12-01.png`, like the PDF report.
+    static func fileName(for day: Date, calendar: Calendar, project: String? = nil, dayCount: Int = TokenStatistics.dayCount) -> String {
         let date = day.formatted(Date.ISO8601FormatStyle(timeZone: calendar.timeZone).year().month().day())
-        return project.flatMap(ProjectFilter.fileNamePart).map { "claude-code-\($0)-\(date).png" } ?? "claude-code-\(date).png"
+        let stem = project.flatMap(ProjectFilter.fileNamePart).map { "claude-code-\($0)" } ?? "claude-code"
+        return "\(stem)-\(StatisticsPeriod.fileNamePart(dayCount: dayCount))-\(date).png"
     }
 
     /// Puts the picture on the pasteboard as PNG, and as TIFF for the apps
@@ -269,6 +274,8 @@ struct StatisticsShareMenu: View {
     let summary: String
     /// Nil until the picture is rendered.
     let image: ShareCardImage?
+    /// The period's days, for the picture's title in the share sheet.
+    var dayCount = TokenStatistics.dayCount
 
     var body: some View {
         Menu {
@@ -276,7 +283,7 @@ struct StatisticsShareMenu: View {
                 Label("Zusammenfassung teilen", systemImage: "text.alignleft")
             }
             if let image {
-                ShareLink(item: image, preview: SharePreview(Text("Claude Code · letzte \(TokenStatistics.dayCount) Tage"), image: image)) {
+                ShareLink(item: image, preview: SharePreview(Text("Claude Code · letzte \(dayCount) Tage"), image: image)) {
                     Label("Als Bild teilen", systemImage: "photo")
                 }
             } else {
@@ -347,7 +354,7 @@ private struct ShareCardFigure: View {
     }
 }
 
-/// Each day's cost as a bar, without axes: the shape of the 30 days.
+/// Each day's cost as a bar, without axes: the shape of the period.
 private struct ShareCardBars: View {
     let costs: [Double]
     let height: CGFloat
