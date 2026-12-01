@@ -70,8 +70,9 @@ Willkommensfenster benutzt hat, bekommt es nach dem Update nicht zu sehen.
   Freigabe, kommt eine Mitteilung mit dem Projektordner. Eine offene Freigabe meldet Claude Code selbst
   erst nach 6 Sekunden, die Mitteilung kommt dann also etwa 16 Sekunden nach der Frage. Sie verschwindet
   aus der Mitteilungszentrale, sobald die Sitzung weiterläuft. Ein Klick holt das Terminal oder den
-  Editor der Sitzung nach vorn (bei Hintergrundsitzungen öffnet sich das Popover). Abschaltbar unter
-  Mitteilungen ▸ Claude Code.
+  Editor der Sitzung nach vorn, in iTerm2 und Terminal mit Fenster und Tab (siehe
+  [Claude-Code-Status](#claude-code-status)); bei Hintergrundsitzungen öffnet sich das Popover.
+  Abschaltbar unter Mitteilungen ▸ Claude Code.
 - **Mitteilung, wenn Claude Code fertig ist:** Ist eine Sitzung fertig, nachdem sie mindestens eine
   Minute gearbeitet hat (einstellbar von 30 Sekunden bis 5 Minuten), kommt eine Mitteilung mit
   Projektordner und Arbeitszeit, etwa „claude-ring · nach 12 Min.“. Siehe [Claude-Code-Status](#claude-code-status).
@@ -533,7 +534,18 @@ oder „Claude Code wurde unterbrochen“. Keine Mitteilung kommt nach einem Abb
 meldet ihn erst eine Minute später als frei), für Hintergrundsitzungen und für Arbeit, die schon vor
 dem Start der App lief. Sie kommt 5 Sekunden nach dem Ende, damit eine Antwort, die gleich weitergeht
 (etwa wegen eines Stop-Hooks), keine auslöst, und verschwindet, sobald die Sitzung weiterarbeitet oder
-endet. Ein Klick holt das Terminal oder den Editor nach vorn.
+endet.
+
+**Klick auf eine Mitteilung:** Bei „Claude Code wartet auf dich“, „Claude Code ist fertig“, „Kontext
+fast voll“ und einer teuren Sitzung, die noch läuft, holt ein Klick das Terminal oder den Editor der
+Sitzung nach vorn, auch wenn sie inzwischen geendet hat und ihr Tab noch offen ist; Claude Ring selbst
+bleibt im Hintergrund. In iTerm2 und Terminal kommen auch Fenster und Tab der Sitzung nach vorn. Dafür
+fragt macOS beim ersten Klick, ob Claude Ring iTerm2 bzw. Terminal steuern darf (später unter
+Systemeinstellungen ▸ Datenschutz & Sicherheit ▸ Automation); Claude Ring wählt dort nur Fenster und
+Tab aus. Weil die App nur ad-hoc signiert ist, erkennt macOS eine neue Version nicht als dieselbe App
+und fragt nach jedem Update erneut. Ohne Erlaubnis kommt nur die App nach vorn. Mitteilungen zu
+Limits, Resets und Vorhersagen öffnen nichts, der Fokus bleibt bei der App, die vorher vorn war; eine
+Störungsmeldung öffnet die Statusseite im Browser.
 
 Grenzen: Für das Genehmigen einer Berechtigung gibt es kein Ereignis. Deshalb wird der Punkt erst
 gelb, wenn Claude Code die Berechtigung nach 6 Sekunden als unbeantwortet meldet, und bleibt nach
@@ -603,8 +615,9 @@ Lassen sich die Hooks nicht entfernen, etwa weil `settings.json` gerade kein gü
 die App gar nichts und meldet den Grund. Claude Code und seine Anmeldung im Schlüsselbund bleiben in
 jedem Fall unberührt.
 
-Nicht entfernbar, weil macOS selbst sie verwaltet: der Eintrag unter Systemeinstellungen ▸ Mitteilungen
-und Einträge im System-Log (die verfallen von selbst).
+Nicht entfernbar, weil macOS selbst sie verwaltet: der Eintrag unter Systemeinstellungen ▸ Mitteilungen,
+die Erlaubnis unter Datenschutz & Sicherheit ▸ Automation und Einträge im System-Log (die verfallen von
+selbst).
 
 ## Ressourcen
 

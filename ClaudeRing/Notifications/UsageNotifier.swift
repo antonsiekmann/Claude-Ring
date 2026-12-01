@@ -14,6 +14,17 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
     /// Called when the user clicks the notification of a waiting session that
     /// runs in no app, such as a background session.
     @ObservationIgnored var showSessions: () -> Void = {}
+    /// Called for every response to a notification, before it is handled;
+    /// the app delegate tells usernoted's reopen from one people asked for.
+    @ObservationIgnored var onResponse: () -> Void = {}
+    /// Brings the terminal forward or gives the focus back after a click.
+    /// Internal for tests.
+    @ObservationIgnored var focus = NotificationFocus()
+    /// Finds a session's terminal for a click. Internal for tests.
+    @ObservationIgnored var locator = SessionLocator()
+    /// What a session's notification stores for its click; tests decide
+    /// themselves. Internal for tests.
+    @ObservationIgnored var sessionInfo: @MainActor (ClaudeSession) -> SessionNotificationInfo = { SessionNotificationInfo.of($0) }
 
     @ObservationIgnored private let settings: AppSettings
     @ObservationIgnored private let defaults: UserDefaults
@@ -33,7 +44,6 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
     private static let announcedVersionKey = "announcedUpdateVersion"
     nonisolated private static let updateNotificationID = "update"
     nonisolated private static let waitingPrefix = "waiting-"
-    nonisolated private static let pidKey = "pid"
     /// The key of a project budget's project, for the statistics to show it.
     nonisolated private static let projectKey = "project"
 
@@ -75,6 +85,7 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
             options: []
         )])
         Task { await refreshAuthorization() }
+        focus.start()
         // Permission given in System Settings counts as soon as people come back.
         activationObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main
@@ -213,7 +224,7 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
         post(id: Self.waitingPrefix + session.id,
              title: String(localized: "Claude Code wartet auf dich"),
              body: String(localized: "„\(session.projectName)“ braucht deine Antwort oder Freigabe."),
-             userInfo: [Self.pidKey: Int(session.pid)],
+             userInfo: sessionInfo(session).userInfo,
              threadIdentifier: "waiting")
     }
 
@@ -293,7 +304,7 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
             body += " · " + String(localized: "\(cost.formatted(.currency(code: "USD"))) zu API-Preisen")
         }
         post(id: Self.donePrefix + session.id, title: title, body: body,
-             userInfo: [Self.pidKey: Int(session.pid)],
+             userInfo: sessionInfo(session).userInfo,
              threadIdentifier: "done")
     }
 
@@ -327,8 +338,10 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
              body: incident.name, threadIdentifier: "status")
     }
 
+    /// In the browser, which keeps the focus also when usernoted brings
+    /// Claude Ring forward before the browser is in front.
     private func openStatusPage() {
-        NSWorkspace.shared.open(AnthropicStatus.pageURL)
+        focus.openPage(AnthropicStatus.pageURL)
     }
 
     // MARK: Context, budget and weekly digest
@@ -365,7 +378,7 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
             post(id: Self.contextPrefix + session.id,
                  title: String(localized: "Kontext fast voll"),
                  body: String(localized: "„\(session.projectName)“ hat \(item.percent) % des Kontexts belegt; Claude Code komprimiert die Unterhaltung bald."),
-                 userInfo: [Self.pidKey: Int(session.pid)],
+                 userInfo: sessionInfo(session).userInfo,
                  threadIdentifier: "context")
         }
     }
@@ -428,7 +441,7 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
             post(id: SessionCostAlert.notificationPrefix + session.id,
                  title: String(localized: "Teure Sitzung"),
                  body: String(localized: "„\(session.projectName)“ hat schon \(cost) zu API-Preisen gekostet."),
-                 userInfo: [Self.pidKey: Int(session.pid)],
+                 userInfo: sessionInfo(session).userInfo,
                  threadIdentifier: "session-cost", now: now, calendar: calendar)
         }
     }
@@ -606,32 +619,75 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
         _ center: UNUserNotificationCenter,
         didReceive response: UNNotificationResponse
     ) async {
-        if response.actionIdentifier == Self.pauseActionID {
-            await pauseForAnHour()
+        let request = response.notification.request
+        let click = Click(
+            action: response.actionIdentifier,
+            identifier: request.identifier,
+            session: SessionNotificationInfo(userInfo: request.content.userInfo),
+            project: request.content.userInfo[Self.projectKey] as? String,
+            deliveredAt: response.notification.date
+        )
+        await handle(click)
+    }
+
+    /// A response to a notification, in values that can cross to the main
+    /// actor. Internal for tests.
+    struct Click: Sendable {
+        var action = UNNotificationDefaultActionIdentifier
+        var identifier: String
+        var session = SessionNotificationInfo()
+        var project: String?
+        var deliveredAt: Date
+    }
+
+    /// Where a click on a notification leads. Internal for tests.
+    enum Route: Equatable {
+        /// The settings with the new version.
+        case update
+        /// The session's terminal: waiting, done, context almost full.
+        case session
+        /// The terminal while the session runs, the statistics afterwards.
+        case expensiveSession
+        case statusPage
+        case projectBudget
+        case statistics
+        /// Limits, resets, forecasts, the test: nothing to show.
+        case nothing
+    }
+
+    /// Internal for tests.
+    nonisolated static func route(for identifier: String) -> Route {
+        if identifier == updateNotificationID { return .update }
+        if identifier.hasPrefix(waitingPrefix) || identifier.hasPrefix(donePrefix) || identifier.hasPrefix(contextPrefix) {
+            return .session
+        }
+        if identifier.hasPrefix(incidentPrefix) { return .statusPage }
+        if identifier.hasPrefix(SessionCostAlert.notificationPrefix) { return .expensiveSession }
+        if identifier.hasPrefix(ProjectBudgetAlert.notificationPrefix) { return .projectBudget }
+        if statisticsNotificationIDs.contains(identifier) { return .statistics }
+        return .nothing
+    }
+
+    /// Internal for tests.
+    func handle(_ click: Click) {
+        onResponse()
+        // A hand-over left by an earlier click must not take the focus from
+        // what this one opens.
+        focus.cancelPendingHandOver()
+        if click.action == Self.pauseActionID {
+            pauseForAnHour()
             return
         }
-        guard response.actionIdentifier == UNNotificationDefaultActionIdentifier else { return }
-        let request = response.notification.request
-        if request.identifier == Self.updateNotificationID {
-            await showUpdate()
-        } else if request.identifier.hasPrefix(Self.waitingPrefix) {
-            let pid = request.content.userInfo[Self.pidKey] as? Int
-            await showWaitingSession(pid: pid.map(pid_t.init), deliveredAt: response.notification.date)
-        } else if request.identifier.hasPrefix(Self.donePrefix) {
-            let pid = request.content.userInfo[Self.pidKey] as? Int
-            await showWaitingSession(pid: pid.map(pid_t.init), deliveredAt: response.notification.date)
-        } else if request.identifier.hasPrefix(Self.incidentPrefix) {
-            await openStatusPage()
-        } else if request.identifier.hasPrefix(Self.contextPrefix) {
-            let pid = request.content.userInfo[Self.pidKey] as? Int
-            await showWaitingSession(pid: pid.map(pid_t.init), deliveredAt: response.notification.date)
-        } else if request.identifier.hasPrefix(SessionCostAlert.notificationPrefix) {
-            let pid = request.content.userInfo[Self.pidKey] as? Int
-            await showExpensiveSession(pid: pid.map(pid_t.init), deliveredAt: response.notification.date)
-        } else if request.identifier.hasPrefix(ProjectBudgetAlert.notificationPrefix) {
-            await showProjectBudget(request.content.userInfo[Self.projectKey] as? String)
-        } else if Self.statisticsNotificationIDs.contains(request.identifier) {
-            await showStatistics()
+        guard click.action == UNNotificationDefaultActionIdentifier else { return }
+        switch Self.route(for: click.identifier) {
+        case .update: showUpdate()
+        case .session: showSession(click.session, deliveredAt: click.deliveredAt)
+        case .expensiveSession: showExpensiveSession(click.session, deliveredAt: click.deliveredAt)
+        case .statusPage: openStatusPage()
+        case .projectBudget: showProjectBudget(click.project)
+        case .statistics: showStatistics()
+        // usernoted brought Claude Ring forward, which has no window to show.
+        case .nothing: focus.returnFocus()
         }
     }
 
@@ -660,31 +716,31 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
         openProjectStatistics(project)
     }
 
-    /// Brings the terminal or editor of the session to the front. Internal
+    /// Brings the terminal or editor of the session to the front, in iTerm2
+    /// and Terminal with its tab; the popover when nothing is known. Internal
     /// for tests.
     ///
     /// A notification can outlive its session, also across a restart of the
     /// app, and macOS reuses pids: a process that started after the
     /// notification is another program, whose app must not come forward.
-    func showWaitingSession(pid: pid_t?, deliveredAt date: Date) {
-        guard let pid, SystemProcessProbe().isAlive(pid: pid, recordedAt: date),
-              let app = HostApp.of(pid: pid)
-        else {
+    /// The terminal and tty stored with the notification still lead to the
+    /// tab whose shell outlived the session.
+    func showSession(_ info: SessionNotificationInfo, deliveredAt date: Date) {
+        guard let location = locator.locate(info, deliveredAt: date) else {
             showSessions()
             return
         }
-        NSApp.yieldActivation(to: app)
-        app.activate()
+        focus.showTerminal(location)
     }
 
     /// Brings the terminal of an expensive session forward like the context
     /// notification while the session runs; once it ended, the statistics
     /// show what it cost. Internal for tests.
-    func showExpensiveSession(pid: pid_t?, deliveredAt date: Date) {
-        guard let pid, SystemProcessProbe().isAlive(pid: pid, recordedAt: date) else {
+    func showExpensiveSession(_ info: SessionNotificationInfo, deliveredAt date: Date) {
+        guard let pid = info.pid, locator.isAlive(pid, date) else {
             showStatistics()
             return
         }
-        showWaitingSession(pid: pid, deliveredAt: date)
+        showSession(info, deliveredAt: date)
     }
 }

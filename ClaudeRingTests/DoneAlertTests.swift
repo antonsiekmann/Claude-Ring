@@ -156,6 +156,7 @@ struct DoneNotificationTests {
         )
         notifier.turnEnding = { _ in ending }
         notifier.isInFront = { _ in inFront }
+        notifier.sessionInfo = { SessionNotificationInfo(pid: $0.pid, tty: "/dev/ttys001", hostBundleID: TerminalTab.iTermBundleID) }
         notifier.withdrawDelivered = { log.withdraw($0) }
         notifier.doneDelay = delay
         await notifier.refreshAuthorization()
@@ -198,6 +199,18 @@ struct DoneNotificationTests {
         #expect(request.content.title == "Claude Code ist fertig")
         #expect(request.content.body == "claude-ring · nach 12 Min.")
         #expect(request.content.userInfo["pid"] as? Int == 4_242)
+    }
+
+    /// A click after the session ended still finds the terminal and its tab.
+    @Test func `Remembers the session's terminal and tab for a click`() async throws {
+        let notifier = await makeNotifier(enabledSettings())
+
+        runTurn(notifier, seconds: 120)
+        try await waitUntil { !log.delivered.isEmpty }
+
+        let request = try #require(log.delivered.first)
+        #expect(SessionNotificationInfo(userInfo: request.content.userInfo)
+            == SessionNotificationInfo(pid: 4_242, tty: "/dev/ttys001", hostBundleID: TerminalTab.iTermBundleID))
     }
 
     @Test func `Names what the turn cost at API prices`() async throws {

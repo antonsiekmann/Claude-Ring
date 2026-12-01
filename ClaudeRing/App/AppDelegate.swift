@@ -37,6 +37,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private lazy var hotKey = GlobalHotKey()
     private var hotKeyTask: Task<Void, Never>?
+    /// Keeps usernoted's reopen for a notification click from opening the settings.
+    private let reopenGate = ReopenGate()
 
     /// Before an action from Shortcuts can ask for the app's data.
     func applicationWillFinishLaunching(_ notification: Notification) {
@@ -53,6 +55,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.mainMenu = MainMenu.make(settingsAction: #selector(showSettings), statisticsAction: #selector(showStatistics), target: self)
         hookInstaller.repairScriptIfNeeded()
         hookInstaller.consolidateBackups()
+        // Before the delegate is set: a click may have launched the app.
+        notifier.onResponse = { [reopenGate] in reopenGate.noteNotificationResponse() }
+        AppActivation.willShowOwnUI = { [notifier] in notifier.focus.cancelPendingHandOver() }
         notifier.activate()
         notifier.removeAnnouncement(ifInstalled: updater.currentVersion)
         // Leftovers of an update that a crash or power loss cut short.
@@ -125,12 +130,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// Opening the running app again from Finder or Spotlight shows a window
-    /// instead of doing nothing visible.
+    /// instead of doing nothing visible. usernoted opens it the same way for
+    /// a notification click, which leads elsewhere.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        if welcomeWindowController?.window?.isVisible == true {
-            welcomeWindowController?.show()
-        } else {
-            showSettings()
+        reopenGate.reopen { [weak self] in
+            guard let self else { return }
+            if welcomeWindowController?.window?.isVisible == true {
+                welcomeWindowController?.show()
+            } else {
+                showSettings()
+            }
         }
         return false
     }

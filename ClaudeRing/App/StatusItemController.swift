@@ -284,6 +284,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         if let screen = button.window?.screen ?? NSScreen.main {
             popoverLayout.maxHeight = screen.visibleFrame.height - Self.popoverScreenMargin
         }
+        AppActivation.willShowOwnUI()
         let frontmost = NSWorkspace.shared.frontmostApplication
         previousApp = frontmost == .current ? nil : frontmost
         windowsBeforePopover = Set(Self.visibleWindows().map(ObjectIdentifier.init))
