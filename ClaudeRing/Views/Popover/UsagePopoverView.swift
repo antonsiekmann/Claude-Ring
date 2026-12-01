@@ -1021,8 +1021,8 @@ private struct ClaudeStatusCard: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
-            Image(systemName: symbolName)
-                .foregroundStyle(symbolColor)
+            Image(systemName: status.indicator.symbolName)
+                .foregroundStyle(status.indicator.color)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 6) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -1062,24 +1062,6 @@ private struct ClaudeStatusCard: View {
         let parts = [incident.phaseLabel, more > 0 ? String(localized: "und \(more) weitere") : nil]
         let text = parts.compactMap(\.self).joined(separator: " · ")
         return text.isEmpty ? nil : text
-    }
-
-    private var symbolName: String {
-        switch status.indicator {
-        case .critical, .major: "exclamationmark.triangle.fill"
-        case .minor: "exclamationmark.circle.fill"
-        case .maintenance: "wrench.and.screwdriver.fill"
-        case .operational: "info.circle.fill"
-        }
-    }
-
-    private var symbolColor: Color {
-        switch status.indicator {
-        case .critical, .major: .orange
-        // The amber of a waiting session; system yellow is too pale on light fills.
-        case .minor: ClaudeActivity.waiting.color
-        case .maintenance, .operational: .secondary
-        }
     }
 }
 

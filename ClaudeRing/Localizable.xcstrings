@@ -3841,6 +3841,206 @@
         }
       }
     },
+    "Störungen bei Claude" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Incidents at Claude"
+          }
+        }
+      }
+    },
+    "Störungen in 30 Tagen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Incidents in 30 days"
+          }
+        }
+      }
+    },
+    "Dauer insgesamt" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Total duration"
+          }
+        }
+      }
+    },
+    "Längste Störung" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Longest incident"
+          }
+        }
+      }
+    },
+    "Keine Auswirkung" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No impact"
+          }
+        }
+      }
+    },
+    "Geringe Auswirkung" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minor impact"
+          }
+        }
+      }
+    },
+    "Erhebliche Auswirkung" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Major impact"
+          }
+        }
+      }
+    },
+    "Kritische Auswirkung" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Critical impact"
+          }
+        }
+      }
+    },
+    "%@ – läuft noch" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ – ongoing"
+          }
+        }
+      }
+    },
+    "Betrifft %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Affects %@"
+          }
+        }
+      }
+    },
+    "Ein Klick öffnet die Störung auf status.claude.com." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A click opens the incident on status.claude.com."
+          }
+        }
+      }
+    },
+    "Alle %lld zeigen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show all %lld"
+          }
+        }
+      }
+    },
+    "Weniger zeigen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show fewer"
+          }
+        }
+      }
+    },
+    "Wird geladen …" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading …"
+          }
+        }
+      }
+    },
+    "Statusseite nicht erreichbar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Status page unreachable"
+          }
+        }
+      }
+    },
+    "Erneut versuchen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try again"
+          }
+        }
+      }
+    },
+    "Die Statusseite meldet für die letzten 30 Tage keine Störung." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The status page reports no incidents for the last 30 days."
+          }
+        }
+      }
+    },
+    "Die Statusseite nennt nur ihre letzten %lld Störungen; was vor dem %@ endete, kann fehlen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The status page lists only its latest %lld incidents; any that ended before %@ may be missing."
+          }
+        }
+      }
+    },
+    "Laut status.claude.com, Stand %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "According to status.claude.com, as of %@."
+          }
+        }
+      }
+    },
+    "Laut status.claude.com, Stand %@. Die Dauer insgesamt zählt gleichzeitige Störungen einmal und nur die Zeit in den 30 Tagen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "According to status.claude.com, as of %@. The total duration counts incidents at the same time once, and only the time within the 30 days."
+          }
+        }
+      }
+    },
     "Kosten heute" : {
       "localizations" : {
         "en" : {
@@ -5681,12 +5881,12 @@
         }
       }
     },
-    "Fragt alle 10 Minuten und beim Öffnen des Popovers die öffentliche Statusseite status.claude.com ab, ohne Daten über dich. Bei einer Störung zeigt das Popover einen Hinweis; die Mitteilung kommt einmal pro Störung und noch einmal, wenn sie behoben ist." : {
+    "Fragt alle 10 Minuten und beim Öffnen des Popovers die öffentliche Statusseite status.claude.com ab, ohne Daten über dich. Bei einer Störung zeigt das Popover einen Hinweis; die Mitteilung kommt einmal pro Störung und noch einmal, wenn sie behoben ist. Die Statistik zeigt die Störungen der letzten 30 Tage und fragt dafür beim Öffnen, höchstens einmal pro Stunde." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Checks the public status page status.claude.com every 10 minutes and when the popover opens, without sending anything about you. During an incident the popover shows a note; the notification comes once per incident and once more when it is resolved."
+            "value" : "Checks the public status page status.claude.com every 10 minutes and when the popover opens, without sending anything about you. During an incident the popover shows a note; the notification comes once per incident and once more when it is resolved. The statistics show the incidents of the last 30 days and ask for them when opened, at most once an hour."
           }
         }
       }

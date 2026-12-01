@@ -9,6 +9,8 @@ struct StatisticsView: View {
     let settings: AppSettings
     let monitor: UsageMonitor
     var ledger: CostLedger?
+    /// Claude's incidents, which the window asks for while it shows.
+    var incidents: IncidentHistoryStore?
     var exportCSV: (ProjectFilter.Option?) -> Void = { _ in }
     var exportHistoryCSV: () -> Void = {}
     var exportMonthsCSV: () -> Void = {}
@@ -22,7 +24,7 @@ struct StatisticsView: View {
             ScrollView {
                 StatisticsContent(tokenUsage: tokenUsage, settings: settings, monitor: monitor, ledger: ledger, exportCSV: exportCSV,
                                   exportHistoryCSV: exportHistoryCSV, exportMonthsCSV: exportMonthsCSV,
-                                  scrollToTop: { proxy.scrollTo(Self.top, anchor: .top) })
+                                  scrollToTop: { proxy.scrollTo(Self.top, anchor: .top) }, incidents: incidents)
                     .padding(20)
                     // Lines of numbers get hard to follow across a wide screen.
                     .frame(maxWidth: 880)
@@ -55,6 +57,8 @@ struct StatisticsContent: View {
     var initialProject: String?
     /// Brings the header back into view, which names the chosen project.
     var scrollToTop: () -> Void = {}
+    /// Claude's incidents from the status page; nil leaves their card out.
+    var incidents: IncidentHistoryStore?
     @Environment(\.calendar) private var calendar
     /// The project people chose, nil for all of them; kept as long as the window.
     @State private var chosenProject: String?
@@ -196,6 +200,12 @@ struct StatisticsContent: View {
                     WeeklyLimitPerWeekSection(perWeek: WeeklyLimitPerWeek(recorded: weeklyPeaks.weeks, samples: history.samples),
                                               thresholds: settings.thresholds, planName: monitor.planName)
                 }
+            }
+
+            // The status page's, not the transcripts': they stay with a project
+            // chosen and without token data, but go with the status checks.
+            if let incidents, settings.checksAnthropicStatus {
+                IncidentsSection(store: incidents)
             }
         }
         .onChange(of: project?.id) { _, id in

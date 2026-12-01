@@ -12,6 +12,8 @@ final class StatisticsWindowController: NSWindowController, NSWindowDelegate {
     private let monitor: UsageMonitor
     /// For exporting the months.
     private let ledger: CostLedger?
+    /// Claude's incidents for the last card, asked for only while the window shows.
+    private let incidents: IncidentHistoryStore
     private static let frameName = "Statistics"
     /// Coming to the front reads the transcripts again when the last scan is older.
     private static let staleAfter: TimeInterval = 60
@@ -20,6 +22,8 @@ final class StatisticsWindowController: NSWindowController, NSWindowDelegate {
         self.tokenUsage = tokenUsage
         self.monitor = monitor
         self.ledger = ledger
+        // With the status checks switched off, the window asks nothing either.
+        incidents = IncidentHistoryStore(isEnabled: { settings.checksAnthropicStatus })
         let host = NSHostingController(rootView: StatisticsView(tokenUsage: tokenUsage, settings: settings, monitor: monitor))
         // People size the window, not the content.
         host.sizingOptions = []
@@ -40,7 +44,7 @@ final class StatisticsWindowController: NSWindowController, NSWindowDelegate {
         super.init(window: window)
         window.delegate = self
         host.rootView = StatisticsView(
-            tokenUsage: tokenUsage, settings: settings, monitor: monitor, ledger: ledger,
+            tokenUsage: tokenUsage, settings: settings, monitor: monitor, ledger: ledger, incidents: incidents,
             exportCSV: { [weak self] project in self?.exportCSV(project: project) },
             exportHistoryCSV: { [weak self] in self?.exportHistoryCSV() },
             exportMonthsCSV: { [weak self] in self?.exportMonthsCSV() }
@@ -70,8 +74,9 @@ final class StatisticsWindowController: NSWindowController, NSWindowDelegate {
 
     /// Reads what is new in the transcripts unless that just happened. This
     /// also covers a popover without the token card, where nothing reads
-    /// them in the background.
+    /// them in the background. Claude's incidents follow at most once an hour.
     private func refreshIfStale() {
+        incidents.refreshIfStale()
         if let lastScan = tokenUsage.lastScan, Date.now.timeIntervalSince(lastScan) < Self.staleAfter { return }
         let tokenUsage = tokenUsage
         Task { await tokenUsage.scan() }

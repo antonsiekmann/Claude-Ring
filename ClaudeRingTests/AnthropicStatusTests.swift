@@ -108,6 +108,39 @@ struct AnthropicStatusClientTests {
         #expect(request.value(forHTTPHeaderField: "Authorization") == nil)
     }
 
+    /// For the statistics: the same host, headers and session.
+    @Test func `Asks the public incident list without anything about the person`() async throws {
+        StubStatusServer.reset([.status(200, body: #"""
+        {"page":{"id":"tymt9n04zgry","name":"Claude"},"incidents":[{"id":"x1","name":"Elevated errors on Claude Code",
+         "status":"resolved","impact":"major","created_at":"2026-11-30T10:00:00.000Z","resolved_at":"2026-11-30T11:00:00.000Z",
+         "shortlink":"https://stspg.io/x1","updated_at":"2026-11-30T11:00:00.000Z"}]}
+        """#)])
+
+        let incidents = try await StubStatusServer.makeClient().fetchIncidents()
+
+        #expect(incidents.map(\.id) == ["x1"])
+        let duration: TimeInterval = try #require(incidents.first?.duration(until: .now))
+        #expect(duration == 3_600)
+        let request = try #require(StubStatusServer.requests.first)
+        #expect(request.url?.absoluteString == "https://status.claude.com/api/v2/incidents.json")
+        #expect(request.value(forHTTPHeaderField: "Accept") == "application/json")
+        #expect(request.value(forHTTPHeaderField: "Authorization") == nil)
+        #expect(request.value(forHTTPHeaderField: "Cookie") == nil)
+    }
+
+    @Test func `Fails on an incident list it can't get or read`() async {
+        StubStatusServer.reset([
+            .status(503, body: "<html>Service Unavailable</html>"),
+            .status(200, body: "<html>Maintenance</html>"),
+            .failure(.notConnectedToInternet),
+        ])
+        let client = StubStatusServer.makeClient()
+
+        await #expect(throws: AnthropicStatusError.httpStatus(503)) { try await client.fetchIncidents() }
+        await #expect(throws: DecodingError.self) { try await client.fetchIncidents() }
+        await #expect(throws: URLError.self) { try await client.fetchIncidents() }
+    }
+
     @Test func `Lists incidents and running maintenance newest first`() async throws {
         StubStatusServer.reset([.status(200, body: RecordedSummary.busy)])
 

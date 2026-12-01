@@ -688,6 +688,89 @@ struct ViewSnapshotTests {
                        name: "settings-notifications-enabled")
     }
 
+    /// Claude's incidents at the end of the statistics on the afternoon of
+    /// 1 December 2026: one going on, two at the same time, a notice without
+    /// a duration and one that began before the 30 days, with the parts of
+    /// Claude the page names. At the window's minimum width and wider; then
+    /// loading, unreachable, without incidents, with an older answer when
+    /// the page can't be reached and with a full list of the page; and in
+    /// the window with a project chosen. Built step by step for the CI's compiler.
+    @Test(.enabled(if: directory != nil))
+    func `Render Claude's incidents in the statistics`() throws {
+        var calendar: Calendar = Calendar(identifier: .gregorian)
+        calendar.locale = Locale(identifier: "de_DE")
+        calendar.timeZone = try #require(TimeZone(identifier: "Europe/Berlin"))
+        let now: Date = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 1, hour: 15)))
+        func time(_ day: Int, _ hour: Int, _ minute: Int, month: Int = 11) throws -> Date {
+            try #require(calendar.date(from: DateComponents(year: 2026, month: month, day: day, hour: hour, minute: minute)))
+        }
+        func incident(_ name: String, _ impact: AnthropicStatus.Indicator, from start: Date, to end: Date?,
+                      _ components: [String] = []) -> IncidentHistory.Incident {
+            IncidentHistory.Incident(id: name, name: name, impact: impact, start: start, end: end, components: components,
+                                     link: AnthropicStatus.pageURL, updatedAt: end ?? start)
+        }
+        let api: String = "Claude API (api.anthropic.com)"
+        var incidents: [IncidentHistory.Incident] = []
+        incidents.append(incident("Elevated errors on Claude Opus 5.5 and Claude Code", .critical,
+                                  from: now.addingTimeInterval(-50 * 60), to: nil, [api, "Claude Code"]))
+        incidents.append(incident("Degraded performance for Claude Fable 5.2", .major, from: try time(27, 11, 34),
+                                  to: try time(27, 11, 49), ["claude.ai", api, "Claude Code", "Claude Cowork"]))
+        incidents.append(incident("Slow responses on claude.ai", .minor, from: try time(27, 11, 40), to: try time(27, 13, 10),
+                                  ["claude.ai"]))
+        incidents.append(incident("Elevated errors for multiple models", .operational, from: try time(25, 6, 32),
+                                  to: try time(25, 6, 32)))
+        incidents.append(incident("Elevated errors affecting the Google Docs connector", .minor, from: try time(18, 2, 13),
+                                  to: try time(18, 2, 44), ["claude.ai"]))
+        incidents.append(incident("Some users unable to sign in with Apple on claude.ai and the Claude iOS app", .major,
+                                  from: try time(17, 19, 55), to: try time(17, 22, 51), ["claude.ai"]))
+        incidents.append(incident("Claude Meetings auto-join limited on the Team plan", .minor, from: try time(16, 16, 10),
+                                  to: try time(19, 3, 15)))
+        incidents.append(incident("Claude for Microsoft 365 add-in missing for some users", .major,
+                                  from: try time(28, 1, 10, month: 10), to: try time(3, 21, 45), ["claude.ai"]))
+
+        let loaded = IncidentHistoryStore(now: { now })
+        loaded.showPreview(incidents: incidents, fetchedAt: now)
+        try Self.write(IncidentsSection(store: loaded).environment(\.calendar, calendar).padding(20)
+            .frame(width: StatisticsView.minimumSize.width), name: "statistics-incidents-narrow")
+        try Self.write(IncidentsSection(store: loaded).environment(\.calendar, calendar).padding(20).frame(width: 720),
+                       name: "statistics-incidents")
+
+        let loading = IncidentHistoryStore(now: { now })
+        loading.showPreview(incidents: nil, fetchedAt: now, isLoading: true)
+        let unreachable = IncidentHistoryStore(now: { now })
+        unreachable.showPreview(incidents: nil, fetchedAt: now, hasFailed: true)
+        let calm = IncidentHistoryStore(now: { now })
+        calm.showPreview(incidents: [], fetchedAt: now)
+        let morning = IncidentHistoryStore(now: { now })
+        morning.showPreview(incidents: Array(incidents.suffix(2)), fetchedAt: now.addingTimeInterval(-5 * 3_600), hasFailed: true)
+        // Fifty incidents twelve hours apart reach back less than the 30 days.
+        var fifty: [IncidentHistory.Incident] = []
+        for index in 0..<IncidentHistory.listLimit {
+            let end: Date = now.addingTimeInterval(Double(-index * 12 * 3_600))
+            fifty.append(incident("Elevated errors on claude.ai (\(index))", index % 3 == 0 ? .major : .minor,
+                                  from: end.addingTimeInterval(-1_800), to: end, ["claude.ai"]))
+        }
+        let full = IncidentHistoryStore(now: { now })
+        full.showPreview(incidents: fifty, fetchedAt: now)
+        let states = VStack(spacing: 16) {
+            IncidentsSection(store: loading)
+            IncidentsSection(store: unreachable)
+            IncidentsSection(store: calm)
+            IncidentsSection(store: morning)
+            IncidentsSection(store: full)
+        }
+        try Self.write(states.environment(\.calendar, calendar).padding(20).frame(width: StatisticsView.minimumSize.width),
+                       name: "statistics-incidents-states")
+
+        // Last in the window, also with a project chosen.
+        let settings = AppSettings(defaults: store.defaults)
+        let tokens = TokenUsageStore(directory: FileManager.default.temporaryDirectory.appending(path: "statistics-\(UUID())"))
+        tokens.showPreview(records: Self.statisticsRecords())
+        try Self.write(StatisticsContent(tokenUsage: tokens, settings: settings, monitor: UsageMonitor(settings: settings),
+                                         initialProject: "-Users-me-claude-ring", incidents: loaded)
+            .padding(20).frame(width: 720), name: "statistics-incidents-window")
+    }
+
     @Test(.enabled(if: directory != nil))
     func `Render update states in the general settings`() throws {
         let defaults = store.defaults
