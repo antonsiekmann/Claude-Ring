@@ -7161,6 +7161,146 @@
         }
       }
     },
+    "Eingebaute Preise" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Built-in Prices"
+          }
+        }
+      }
+    },
+    "Die Listenpreise aller Modelle zeigen, mit denen die App rechnet" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show the list prices of all models the app calculates with"
+          }
+        }
+      }
+    },
+    "API-Listenpreise vom %@, in US-Dollar pro Million Tokens" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API list prices as of %@, in US dollars per million tokens"
+          }
+        }
+      }
+    },
+    "5 Min." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "5 min"
+          }
+        }
+      }
+    },
+    "1 Std." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 h"
+          }
+        }
+      }
+    },
+    "über %@ Prompt-Tokens" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "above %@ prompt tokens"
+          }
+        }
+      }
+    },
+    "Gilt für jede Runde einer Antwort, deren Prompt mehr als %@ Tokens hat, Cache eingerechnet." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Applies to every round of an answer whose prompt has more than %@ tokens, cache included."
+          }
+        }
+      }
+    },
+    "Mit diesen Preisen rechnet die App aus, was die Tokens über die API gekostet hätten. Das ist nicht, was ein Claude-Abo kostet: Mit einem Abo zahlst du diese Preise nicht." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The app uses these prices to work out what the tokens would have cost through the API. This is not what a Claude subscription costs: with a subscription, you don’t pay these prices."
+          }
+        }
+      }
+    },
+    "das %@-Fache bei %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ times the price for %@"
+          }
+        }
+      }
+    },
+    "Fast-Modus: %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fast mode: %@."
+          }
+        }
+      }
+    },
+    "Mit US-Inferenz kosten alle Tokens das %@-Fache." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "With US-only inference, all tokens cost %@ times as much."
+          }
+        }
+      }
+    },
+    "Websuchen kosten %@ pro %@ Suchen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Web searches cost %@ per %@ searches."
+          }
+        }
+      }
+    },
+    "%@ wie %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ like %@"
+          }
+        }
+      }
+    },
+    "Fehlt ein Modell hier, rechnet die App mit den Preisen des neuesten seiner Familie: %@. Ohne bekannte Familie nimmt sie wie Claude Code %@ für die Eingabe und %@ für die Ausgabe. Solche Beträge sind als „geschätzt“ markiert." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For a model missing here, the app uses the prices of the newest model of its family: %1$@. Without a known family, it takes %2$@ for input and %3$@ for output, like Claude Code. Such amounts are marked as “estimated”."
+          }
+        }
+      }
+    },
     "Teure Sitzungen melden" : {
       "localizations" : {
         "en" : {
