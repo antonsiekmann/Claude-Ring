@@ -109,6 +109,8 @@ struct WaitingNotificationClickTests {
         locator.isAlive = { _, _ in true }
         locator.hostApp = { _ in iTermTarget }
         locator.terminal = { _ in "/dev/ttys001" }
+        // Not in tmux, so nothing is asked before the hand-over.
+        locator.tmuxPane = { _ in nil }
         let notifier = makeNotifier(locator: locator)
         var openedPopover = false
         notifier.showSessions = { openedPopover = true }

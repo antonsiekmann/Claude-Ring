@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 /// The popover that opens when clicking the menu bar item. The popover itself
@@ -658,6 +659,11 @@ struct ClaudeSessionsCard: View {
 
     @State private var usageCache = SessionUsageCache()
     @State private var transcriptCache = SessionTranscriptCache()
+    /// The terminals of sessions in tmux, by session, as tmux named them.
+    @State private var tmuxTerminals: [String: TmuxTerminal] = [:]
+    /// Each opening of the popover asks tmux again, as terminals attach and
+    /// detach in between.
+    @State private var openings = 0
 
     var body: some View {
         let usage = tokenUsage.map { usageCache.usage(of: Set(sessions.compactMap(\.sessionID)), in: $0) } ?? [:]
@@ -668,12 +674,13 @@ struct ClaudeSessionsCard: View {
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
             ForEach(shown) { session in
+                let target = SessionRowTarget(host: HostApp.of(session), tmux: tmuxTerminals[session.id])
                 SessionRow(
                     session: session,
                     usage: session.sessionID.flatMap { usage[$0] },
-                    host: HostApp.of(session),
+                    hostName: target?.name,
                     transcript: session.sessionID.flatMap { transcripts[$0] },
-                    show: { show(session) },
+                    show: { show(session, at: target) },
                     didRevealTranscript: didShowSession
                 )
             }
@@ -689,6 +696,28 @@ struct ClaudeSessionsCard: View {
             }
         }
         .card()
+        .task(id: TmuxLookupKey(sessions: Set(shown.map(\.id)), openings: openings)) {
+            let found = await lookUpTmuxTerminals(of: shown)
+            // A newer lookup took over.
+            guard !Task.isCancelled else { return }
+            tmuxTerminals = found
+        }
+        .onReceive(NotificationCenter.default.publisher(for: AppActivation.popoverWillShowNotification)) { _ in
+            openings += 1
+        }
+    }
+
+    /// A session without an app of its own may run in tmux, which names the
+    /// terminal that shows it.
+    private func lookUpTmuxTerminals(of shown: [ClaudeSession]) async -> [String: TmuxTerminal] {
+        var found: [String: TmuxTerminal] = [:]
+        for session in shown where HostApp.of(session) == nil {
+            guard let location = await SessionRowAction.locateInTmux(session),
+                  let app = NSRunningApplication(processIdentifier: location.app.processIdentifier)
+            else { continue }
+            found[session.id] = TmuxTerminal(location: location, name: HostApp.displayName(of: app))
+        }
+        return found
     }
 
     /// The transcripts of the rows shown, by session id. The project key
@@ -702,11 +731,55 @@ struct ClaudeSessionsCard: View {
         return transcriptCache.transcripts(of: sessions, in: projects)
     }
 
-    /// Looks the app up again: it may have quit since the row was drawn.
-    private func show(_ session: ClaudeSession) {
-        guard SessionRowAction.show(session) else { return }
+    private func show(_ session: ClaudeSession, at target: SessionRowTarget?) {
+        let shown = switch target {
+        case .tmux(let terminal): SessionRowAction.showInTmux(terminal.location)
+        // Looks the app up again: it may have quit since the row was drawn.
+        case .app, nil: SessionRowAction.show(session)
+        }
+        guard shown else { return }
         didShowSession()
     }
+}
+
+/// A session's terminal as tmux named it, with the app's name for its row.
+private struct TmuxTerminal: Equatable {
+    let location: SessionLocation
+    let name: String
+}
+
+/// Where a click on a session's row leads.
+private enum SessionRowTarget {
+    /// The app the session runs in.
+    case app(NSRunningApplication)
+    /// The terminal that shows a session in tmux.
+    case tmux(TmuxTerminal)
+
+    /// Nil leaves the row unclickable.
+    init?(host: NSRunningApplication?, tmux: TmuxTerminal?) {
+        if let host {
+            self = .app(host)
+        } else if let tmux {
+            self = .tmux(tmux)
+        } else {
+            return nil
+        }
+    }
+
+    @MainActor
+    var name: String {
+        switch self {
+        case .app(let app): HostApp.displayName(of: app)
+        case .tmux(let terminal): terminal.name
+        }
+    }
+}
+
+/// When the card asks tmux: for other sessions, and as the popover opens.
+/// A set, as rows change places with every change of activity.
+private struct TmuxLookupKey: Equatable {
+    let sessions: Set<String>
+    let openings: Int
 }
 
 extension ClaudeSessionsCard {
@@ -776,8 +849,9 @@ private struct SessionRow: View {
     /// Nil without token data for the session; the row then shows the
     /// session alone.
     let usage: SessionUsage?
-    /// The terminal or editor the session runs in, which a click brings forward.
-    let host: NSRunningApplication?
+    /// The terminal or editor the session runs in, which a click brings
+    /// forward; for a session in tmux, the terminal that shows it.
+    let hostName: String?
     /// The session's transcript, which the context menu shows in Finder.
     var transcript: URL?
     let show: () -> Void
@@ -785,9 +859,8 @@ private struct SessionRow: View {
 
     var body: some View {
         Group {
-            if let host {
-                let name = host.localizedName ?? host.bundleURL?.deletingPathExtension().lastPathComponent ?? host.bundleIdentifier ?? ""
-                let action = String(localized: "In \(name) zeigen")
+            if let hostName {
+                let action = String(localized: "In \(hostName) zeigen")
                 Button(action: show) {
                     content
                 }

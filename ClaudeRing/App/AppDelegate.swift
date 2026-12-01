@@ -69,6 +69,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             notifier.focus.showSession(location)
             return true
         }
+        // A session in tmux leads to the terminal that shows it, which tmux
+        // names for the row and again at the click.
+        SessionRowAction.locateInTmux = { session in
+            await SessionLocator().locateInTmux(session)
+        }
+        SessionRowAction.showInTmux = { [notifier] known in
+            notifier.focus.showSession(lookingUp: {
+                guard let pane = known.tmux?.pane else { return known }
+                return await SessionLocator().locate(pane) ?? known
+            })
+            return true
+        }
         notifier.activate()
         notifier.removeAnnouncement(ifInstalled: updater.currentVersion)
         // Leftovers of an update that a crash or power loss cut short.

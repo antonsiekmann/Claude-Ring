@@ -82,6 +82,24 @@ struct DoneAlertTrackerTests {
         #expect(tracker.update([], minimumWork: 60) == .init())
     }
 
+    /// A notification that waits for tmux checks this before it goes out.
+    @Test func `Counts an announcement as due until the session goes on or ends`() {
+        var tracker = DoneAlertTracker(watchingSince: start)
+        _ = tracker.update([session("a", .working, at: 0), session("b", .working, at: 0)], minimumWork: 60)
+        #expect(!tracker.isAnnounced("a"))
+
+        _ = tracker.update([session("a", .idle, at: 600), session("b", .idle, at: 30)], minimumWork: 60)
+        #expect(tracker.isAnnounced("a"))
+        // Too short for an announcement.
+        #expect(!tracker.isAnnounced("b"))
+
+        _ = tracker.update([session("a", .working, at: 700)], minimumWork: 60)
+        #expect(!tracker.isAnnounced("a"))
+        _ = tracker.update([session("a", .idle, at: 1_400)], minimumWork: 60)
+        _ = tracker.update([], minimumWork: 60)
+        #expect(!tracker.isAnnounced("a"))
+    }
+
     @Test func `Starts over when the end of a turn fell between two updates`() {
         var tracker = DoneAlertTracker(watchingSince: start)
         _ = tracker.update([session("a", .working, at: 0)], minimumWork: 60)

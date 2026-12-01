@@ -117,6 +117,7 @@ final class NotificationFocus {
 
     private let activator: any AppActivating
     private let runner: any ScriptRunning
+    private let tmux: TmuxLookup
     private let opener: any PageOpening
     private let center: NotificationCenter
     private let now: () -> Date
@@ -126,6 +127,11 @@ final class NotificationFocus {
     private var pendingExpiry: Task<Void, Never>?
     /// Selects the tab of the latest click. Internal for tests.
     private(set) var scriptTask: Task<Void, Never>?
+    /// Has tmux show the pane of the latest click. Internal for tests.
+    private(set) var paneTask: Task<Void, Never>?
+    /// Asks tmux which terminal shows the session of the latest click.
+    /// Internal for tests.
+    private(set) var lookupTask: Task<Void, Never>?
     /// Counts clicks and Claude Ring's own windows: a follow-up of an
     /// earlier click then does nothing.
     private var generation = 0
@@ -136,12 +142,14 @@ final class NotificationFocus {
     init(
         activator: any AppActivating = SystemActivator(),
         runner: any ScriptRunning = OSAScriptRunner(),
+        tmux: TmuxLookup = TmuxLookup(),
         opener: any PageOpening = WorkspacePageOpener(),
         center: NotificationCenter = .default,
         now: @escaping () -> Date = Date.init
     ) {
         self.activator = activator
         self.runner = runner
+        self.tmux = tmux
         self.opener = opener
         self.center = center
         self.now = now
@@ -179,9 +187,11 @@ final class NotificationFocus {
     /// A session's terminal: at once and once more if Claude Ring becomes
     /// active right after. In iTerm2 and Terminal the session's tab comes
     /// forward too; without permission, or if the tab is gone, the app alone.
+    /// For a session in tmux the terminal's client shows its pane.
     func showTerminal(_ location: SessionLocation) {
         let broughtForward = beginClick()
         let app = location.app
+        selectPane(of: location)
         activator.handOver(to: app)
         if !broughtForward {
             handOverOnActivation { app }
@@ -193,8 +203,44 @@ final class NotificationFocus {
     /// no hand-over armed for later, as usernoted brings nothing forward.
     func showSession(_ location: SessionLocation) {
         cancelPendingHandOver()
+        selectPane(of: location)
         activator.handOver(to: location.app)
         selectTab(of: location)
+    }
+
+    /// `showTerminal(_:)` for a session whose terminal is still to be found,
+    /// as tmux is asked for a session in tmux; `otherwise` when none is. A
+    /// later click, or a window of Claude Ring shown meanwhile, takes over.
+    /// usernoted's bring-front during the lookup counts as one that came
+    /// before the response.
+    func showTerminal(
+        lookingUp lookup: @escaping @MainActor () async -> SessionLocation?, otherwise: @escaping @MainActor () -> Void
+    ) {
+        afterLookup(lookup) { [weak self] location in
+            guard let location else { return otherwise() }
+            self?.showTerminal(location)
+        }
+    }
+
+    /// `showSession(_:)` for a session in tmux, whose terminal tmux names.
+    func showSession(lookingUp lookup: @escaping @MainActor () async -> SessionLocation?) {
+        afterLookup(lookup) { [weak self] location in
+            guard let location else { return }
+            self?.showSession(location)
+        }
+    }
+
+    private func afterLookup(
+        _ lookup: @escaping @MainActor () async -> SessionLocation?, then show: @escaping @MainActor (SessionLocation?) -> Void
+    ) {
+        cancelPendingHandOver()
+        lookupTask?.cancel()
+        let generation = generation
+        lookupTask = Task { [weak self] in
+            let location = await lookup()
+            guard !Task.isCancelled, let self, self.generation == generation else { return }
+            show(location)
+        }
     }
 
     /// After a click that opened nothing: back to the app that was in front,
@@ -291,6 +337,18 @@ final class NotificationFocus {
         pendingObserver = nil
         pendingExpiry?.cancel()
         pendingExpiry = nil
+    }
+
+    /// Right away: the terminal takes longer to come forward than tmux to
+    /// switch, so it shows the pane as it does.
+    private func selectPane(of location: SessionLocation) {
+        paneTask?.cancel()
+        guard let selection = location.tmux else { return }
+        let tmux = tmux
+        paneTask = Task {
+            let selected = await tmux.select(selection)
+            Self.logger.notice("Pane in tmux: \(selected ? "selected" : "tmux failed", privacy: .public)")
+        }
     }
 
     private func selectTab(of location: SessionLocation) {
