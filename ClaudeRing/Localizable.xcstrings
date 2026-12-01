@@ -3611,6 +3611,16 @@
         }
       }
     },
+    "Budget: %@ von %@ in diesem Monat" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Budget: %1$@ of %2$@ this month"
+          }
+        }
+      }
+    },
     "%lld weitere Projekte" : {
       "localizations" : {
         "en" : {
@@ -6501,6 +6511,16 @@
         }
       }
     },
+    "Ein Projekt mit Budget meldet sich einmal im Kalendermonat, sobald es seit dem Monatsersten mehr als den eingestellten Betrag gekostet hat, nach einer Erhöhung auch erneut; ein Klick zeigt es in der Statistik, wo der Tooltip seiner Zeile unter „Projekte“ den Stand nennt. Zur Auswahl stehen die Projekte, in denen Claude Code in den letzten 30 Tagen gearbeitet hat." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A project with a budget notifies once per calendar month as soon as it has cost more than the amount set since the first of the month, and again after the amount was raised; clicking it shows the project in the statistics, where the tooltip of its row under “Projects” tells how far along it is. You can choose from the projects Claude Code worked in during the last 30 days."
+          }
+        }
+      }
+    },
     "Monate" : {
       "localizations" : {
         "en" : {
@@ -7011,6 +7031,66 @@
         }
       }
     },
+    "Projektbudgets" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Project budgets"
+          }
+        }
+      }
+    },
+    "Projekt hinzufügen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Project"
+          }
+        }
+      }
+    },
+    "Monatsbudget für „%@“" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Monthly budget for “%@”"
+          }
+        }
+      }
+    },
+    "US-Dollar pro Monat" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "US dollars per month"
+          }
+        }
+      }
+    },
+    "Budget entfernen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove budget"
+          }
+        }
+      }
+    },
+    "Budget für „%@“ entfernen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove the budget for “%@”"
+          }
+        }
+      }
+    },
     "Wochenbudget" : {
       "localizations" : {
         "en" : {
@@ -7117,6 +7197,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "“%1$@” has already cost %2$@ at API prices."
+          }
+        }
+      }
+    },
+    "Projektbudget überschritten" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Project budget exceeded"
+          }
+        }
+      }
+    },
+    "„%@“ hat diesen Monat schon %@ zu API-Preisen gekostet, mehr als %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%1$@” has already cost %2$@ at API prices this month, more than %3$@."
           }
         }
       }

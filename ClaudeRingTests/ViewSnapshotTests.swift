@@ -414,6 +414,42 @@ struct ViewSnapshotTests {
                        name: "settings-notifications-budgets")
     }
 
+    /// Monthly budgets below the weekly one: for a project with a long name
+    /// and for one without answers in the 30 days, which keeps the name it
+    /// was added with. Then the statistics after a click on a budget's
+    /// notification, which show only that project. Built step by step for
+    /// the CI's compiler.
+    @Test(.enabled(if: directory != nil))
+    func `Render the project budgets`() async throws {
+        let settings = AppSettings(defaults: store.defaults)
+        settings.notificationsEnabled = true
+        settings.weeklyBudget = 500
+        let longName: String = "ein-projekt-mit-einem-wirklich-sehr-langen-ordnernamen"
+        let budgets: [ProjectBudget] = [
+            ProjectBudget(project: "-Users-me-claude-ring", name: "claude-ring", amount: 200),
+            ProjectBudget(project: "-Users-me-\(longName)", name: longName, amount: 1_500.5),
+            ProjectBudget(project: "-Users-me-altes-projekt", name: "altes-projekt", amount: 50),
+        ]
+        settings.projectBudgets = budgets
+        var records: [TokenUsageRecord] = Self.statisticsRecords()
+        let longAnswer = TokenUsageRecord(date: Date.now.addingTimeInterval(-3_600), model: "claude-opus-5-5",
+                                          counts: TokenCounts(output: 900_000), cost: 12, sessionID: "long",
+                                          projectKey: "-Users-me-\(longName)", cwd: "/Users/me/\(longName)")
+        records.append(longAnswer)
+        let tokens = TokenUsageStore(directory: FileManager.default.temporaryDirectory.appending(path: "budgets-\(UUID())"))
+        tokens.showPreview(records: records)
+        let notifier = UsageNotifier(settings: settings, defaults: store.defaults, authorizationStatus: { .authorized })
+        await notifier.refreshAuthorization()
+        try Self.write(NotificationSettingsView(settings: settings, notifier: notifier, tokenUsage: tokens).frame(width: 520),
+                       name: "settings-notifications-project-budgets")
+
+        let request = StatisticsProjectRequest()
+        request.show("-Users-me-claude-ring")
+        let monitor = UsageMonitor(settings: settings)
+        try Self.write(StatisticsContent(tokenUsage: tokens, settings: settings, monitor: monitor, projectRequest: request)
+            .padding(20).frame(width: StatisticsView.minimumSize.width), name: "statistics-project-from-budget")
+    }
+
     /// The evening summary switched on, with its time and its paragraph
     /// under the cost section.
     @Test(.enabled(if: directory != nil))

@@ -34,6 +34,8 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
     nonisolated private static let updateNotificationID = "update"
     nonisolated private static let waitingPrefix = "waiting-"
     nonisolated private static let pidKey = "pid"
+    /// The key of a project budget's project, for the statistics to show it.
+    nonisolated private static let projectKey = "project"
 
     /// - Parameters:
     ///   - waitingDelay: How long a session waits before its notification
@@ -336,6 +338,9 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
     /// Opens the statistics window, for a click on a budget, a digest or an
     /// expensive session that ended.
     @ObservationIgnored var openStatistics: () -> Void = {}
+    /// Opens the statistics with one project chosen, for a click on its
+    /// budget's notification.
+    @ObservationIgnored var openProjectStatistics: (String) -> Void = { _ in }
     /// The notifications that open the statistics when clicked: the budgets
     /// and the digests. Internal for tests.
     nonisolated static let statisticsNotificationIDs: Set<String> = [
@@ -382,6 +387,21 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
               let alert = WeeklyBudgetAlert.alert(cost: cost, budget: settings.weeklyBudget, week: week, now: now, defaults: defaults)
         else { return }
         post(id: WeeklyBudgetAlert.notificationID, title: alert.title, body: alert.body)
+    }
+
+    /// Call after each scan with the transcripts' answers. A project whose
+    /// cost since the first of the month passes its budget gets one
+    /// notification that month; see `ProjectBudgetAlert`. Only asked while
+    /// it can go out, so a pause or missing permission keeps it for later.
+    func checkProjectBudgets(records: [TokenUsageRecord], now: Date = .now, calendar: Calendar = .current) {
+        guard settings.notificationsEnabled, !settings.notificationsArePaused(at: now), isAuthorized else { return }
+        let due = ProjectBudgetAlert.due(budgets: settings.projectBudgets, records: records, now: now, calendar: calendar,
+                                         defaults: defaults)
+        for item in due {
+            let text = ProjectBudgetAlert.text(for: item)
+            post(id: ProjectBudgetAlert.notificationPrefix + item.budget.project, title: text.title, body: text.body,
+                 userInfo: [Self.projectKey: item.budget.project], threadIdentifier: "project-budget")
+        }
     }
 
     /// Call after each scan with the running sessions and their usage. A
@@ -574,6 +594,8 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
         } else if request.identifier.hasPrefix(SessionCostAlert.notificationPrefix) {
             let pid = request.content.userInfo[Self.pidKey] as? Int
             await showExpensiveSession(pid: pid.map(pid_t.init), deliveredAt: response.notification.date)
+        } else if request.identifier.hasPrefix(ProjectBudgetAlert.notificationPrefix) {
+            await showProjectBudget(request.content.userInfo[Self.projectKey] as? String)
         } else if Self.statisticsNotificationIDs.contains(request.identifier) {
             await showStatistics()
         }
@@ -592,6 +614,16 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
 
     private func showStatistics() {
         openStatistics()
+    }
+
+    /// The statistics with the project of a budget's notification chosen;
+    /// all projects for a notification that names none. Internal for tests.
+    func showProjectBudget(_ project: String?) {
+        guard let project else {
+            showStatistics()
+            return
+        }
+        openProjectStatistics(project)
     }
 
     /// Brings the terminal or editor of the session to the front. Internal

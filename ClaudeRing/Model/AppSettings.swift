@@ -152,12 +152,13 @@ final class AppSettings {
         didSet { defaults.set(showsTokenUsage, forKey: Key.showsTokenUsage) }
     }
     /// Whether the transcripts are read at all: for the popover's card, for
-    /// a cost or the working time in the menu bar, the daily or weekly budget,
+    /// a cost or the working time in the menu bar, the daily, weekly or
+    /// project budgets,
     /// expensive sessions or the summaries.
     var readsTokenUsage: Bool {
         showsTokenUsage || menuBarValue.readsTranscripts
             || (notificationsEnabled && (dailyBudget != nil || weeklyBudget != nil || expensiveSessionAmount != nil
-                || notifiesWeeklyDigest || notifiesMonthlyDigest || notifiesDailyDigest))
+                || !projectBudgets.isEmpty || notifiesWeeklyDigest || notifiesMonthlyDigest || notifiesDailyDigest))
     }
 
     // MARK: Notifications
@@ -264,6 +265,11 @@ final class AppSettings {
     var expensiveSessionAmount: Double? {
         didSet { defaults.set(expensiveSessionAmount, forKey: Key.expensiveSessionAmount) }
     }
+    /// Monthly budgets of single projects, in the order they were added;
+    /// none sends nothing.
+    var projectBudgets: [ProjectBudget] {
+        didSet { defaults.set(try? JSONEncoder().encode(projectBudgets), forKey: Key.projectBudgets) }
+    }
     /// A look back at the week after the weekly limit started over.
     var notifiesWeeklyDigest: Bool {
         didSet { defaults.set(notifiesWeeklyDigest, forKey: Key.notifiesWeeklyDigest) }
@@ -336,6 +342,8 @@ final class AppSettings {
         weeklyBudget = defaults.object(forKey: Key.weeklyBudget) == nil ? nil : defaults.double(forKey: Key.weeklyBudget)
         expensiveSessionAmount = defaults.object(forKey: Key.expensiveSessionAmount) == nil
             ? nil : defaults.double(forKey: Key.expensiveSessionAmount)
+        projectBudgets = defaults.data(forKey: Key.projectBudgets)
+            .flatMap { try? JSONDecoder().decode([ProjectBudget].self, from: $0) } ?? []
         notifiesWeeklyDigest = defaults.bool(forKey: Key.notifiesWeeklyDigest, default: false)
         notifiesMonthlyDigest = defaults.bool(forKey: Key.notifiesMonthlyDigest, default: false)
         notifiesDailyDigest = defaults.bool(forKey: Key.notifiesDailyDigest, default: false)
@@ -377,6 +385,7 @@ final class AppSettings {
         static let dailyBudget = "dailyBudget"
         static let weeklyBudget = "weeklyBudget"
         static let expensiveSessionAmount = "expensiveSessionAmount"
+        static let projectBudgets = "projectBudgets"
         static let notifiesWeeklyDigest = "notifiesWeeklyDigest"
         static let notifiesMonthlyDigest = "notifiesMonthlyDigest"
         static let notifiesDailyDigest = "notifiesDailyDigest"

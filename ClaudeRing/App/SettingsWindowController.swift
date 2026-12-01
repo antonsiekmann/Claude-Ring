@@ -47,7 +47,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
                title: String(localized: "Menüleiste"), symbol: "menubar.rectangle")
         addTab(PopoverSettingsView(settings: settings),
                title: String(localized: "Popover"), symbol: "rectangle.stack")
-        addTab(NotificationSettingsView(settings: settings, notifier: notifier),
+        addTab(NotificationSettingsView(settings: settings, notifier: notifier, tokenUsage: tokenUsage),
                title: String(localized: "Mitteilungen"), symbol: "bell.badge")
         addTab(ClaudeCodeSettingsView(monitor: monitor, installer: hookInstaller, sessions: sessions),
                title: String(localized: "Claude Code"), symbol: "terminal")

@@ -14,6 +14,8 @@ final class StatisticsWindowController: NSWindowController, NSWindowDelegate {
     private let ledger: CostLedger?
     /// Claude's incidents for the last card, asked for only while the window shows.
     private let incidents: IncidentHistoryStore
+    /// A project to show, from a click on its budget's notification.
+    private let projectRequest = StatisticsProjectRequest()
     private static let frameName = "Statistics"
     /// Coming to the front reads the transcripts again when the last scan is older.
     private static let staleAfter: TimeInterval = 60
@@ -45,6 +47,7 @@ final class StatisticsWindowController: NSWindowController, NSWindowDelegate {
         window.delegate = self
         host.rootView = StatisticsView(
             tokenUsage: tokenUsage, settings: settings, monitor: monitor, ledger: ledger, incidents: incidents,
+            projectRequest: projectRequest,
             exportCSV: { [weak self] project in self?.exportCSV(project: project) },
             exportReport: { [weak self] project in self?.exportReport(project: project) },
             exportHistoryCSV: { [weak self] in self?.exportHistoryCSV() },
@@ -64,6 +67,12 @@ final class StatisticsWindowController: NSWindowController, NSWindowDelegate {
         window?.makeKeyAndOrderFront(nil)
         NSApp.activate()
         refreshIfStale()
+    }
+
+    /// Shows only `project`'s answers, as if it was chosen in the window's
+    /// menu; all projects while it has none in the 30 days.
+    func showProject(_ project: String) {
+        projectRequest.show(project)
     }
 
     func windowDidBecomeKey(_ notification: Notification) {
@@ -156,5 +165,23 @@ final class StatisticsWindowController: NSWindowController, NSWindowDelegate {
                 _ = await NSAlert(error: error).beginSheetModal(for: window)
             }
         }
+    }
+}
+
+/// A project the statistics window is asked to show from outside, such as
+/// after a click on its budget's notification. Every request counts, also
+/// for the project chosen before: people may have chosen another one since.
+@MainActor
+@Observable
+final class StatisticsProjectRequest {
+    /// The key of the project's transcripts folder.
+    private(set) var project: String?
+    /// How many requests there were, so the window can tell a new one from
+    /// one it already followed.
+    private(set) var count = 0
+
+    func show(_ project: String) {
+        self.project = project
+        count += 1
     }
 }
