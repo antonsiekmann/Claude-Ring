@@ -150,6 +150,11 @@ struct StatisticsContent: View {
                     SessionsSection(statistics: statistics, projects: tokenUsage.directory)
                 }
 
+                let answers = ExpensiveAnswers(records: records, statistics: statistics)
+                if !answers.top.isEmpty {
+                    ExpensiveAnswersSection(answers: answers, projects: tokenUsage.directory)
+                }
+
                 if statistics.cache.promptTokens > 0 {
                     CacheSection(cache: statistics.cache)
                 }
