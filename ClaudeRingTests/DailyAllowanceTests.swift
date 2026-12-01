@@ -1,0 +1,200 @@
+import Foundation
+import Testing
+@testable import ClaudeRing
+
+/// The popover in Berlin, where the days start at local midnight.
+private enum Berlin {
+    static let calendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Berlin")!
+        return calendar
+    }()
+
+    static func date(month: Int = 11, day: Int, hour: Int, minute: Int = 0) -> Date {
+        calendar.date(from: DateComponents(year: 2026, month: month, day: day, hour: hour, minute: minute))!
+    }
+
+    /// Monday, 30 November 2026, 15:00.
+    static let now = date(day: 30, hour: 15)
+}
+
+/// The weekly limit at `used` percent, resetting `hours` after now.
+private func weekly(_ used: Double, resetsIn hours: Double?, id: String = "weekly") -> UsageWindowInfo {
+    let resetsAt: Date? = hours.map { Berlin.now.addingTimeInterval($0 * 3_600) }
+    return UsageWindowInfo(id: id, usedPercent: used, resetsAt: resetsAt)
+}
+
+private func allowance(_ window: UsageWindowInfo, usedToday: Double? = nil) -> DailyAllowance? {
+    DailyAllowance(window: window, usedToday: usedToday, now: Berlin.now, calendar: Berlin.calendar)
+}
+
+/// A weekly reading at `date`, of the week that resets at `reset`.
+private func reading(_ date: Date, _ used: Double, resetsAt reset: Date) -> UsageSample {
+    UsageSample(date: date, session: nil, weekly: .init(usedPercent: used, resetsAt: reset))
+}
+
+struct DailyAllowanceTests {
+    @Test func `Spreads what is left over the days until the reset, with their fractions`() throws {
+        // Four and a half days: Saturday, 03:00.
+        let halfDays = try #require(allowance(weekly(55, resetsIn: 108)))
+        // 80 hours are three and a third days.
+        let thirds = try #require(allowance(weekly(64, resetsIn: 80)))
+
+        #expect(halfDays.percent == 10)
+        #expect(halfDays.text == "Gleichmäßig verteilt: heute noch etwa 10 %")
+        #expect(abs(thirds.percent - 10.8) < 0.000_1)
+        #expect(thirds.text == "Gleichmäßig verteilt: heute noch etwa 11 %")
+        #expect(halfDays.usedToday == nil)
+        #expect(!halfDays.isExceeded)
+    }
+
+    @Test func `Counts the last day as a whole one, so its last hours don't inflate the share`() {
+        #expect(allowance(weekly(70, resetsIn: 6))?.percent == 30)
+        #expect(allowance(weekly(70, resetsIn: 24))?.percent == 30)
+        #expect(allowance(weekly(70, resetsIn: 36))?.percent == 20)
+        #expect(allowance(weekly(70, resetsIn: 6))?.text == "Gleichmäßig verteilt: heute noch etwa 30 %")
+    }
+
+    @Test func `Leaves the line out for a limit used up or a reset passed or unknown`() {
+        #expect(allowance(weekly(100, resetsIn: 48)) == nil)
+        #expect(allowance(weekly(100, resetsIn: 48), usedToday: 20) == nil)
+        #expect(allowance(weekly(40, resetsIn: 0)) == nil)
+        #expect(allowance(weekly(40, resetsIn: -2)) == nil)
+        #expect(allowance(weekly(40, resetsIn: nil)) == nil)
+        // The session's five hours have no days to spread over.
+        #expect(allowance(weekly(40, resetsIn: 3, id: "session")) == nil)
+    }
+
+    @Test func `Writes less than a percent instead of none`() {
+        let almostUsedUp: UsageWindowInfo = weekly(99.8, resetsIn: 72)
+        // Today used more than the little the day began with, but not even a percent.
+        let little = allowance(weekly(99.9, resetsIn: 96), usedToday: 0.3)
+
+        #expect(allowance(almostUsedUp)?.text == "Gleichmäßig verteilt: heute noch unter 1 %")
+        #expect(little?.isExceeded == false)
+        #expect(little?.text == "Gleichmäßig verteilt: heute noch unter 1 %")
+    }
+
+    // MARK: Today's use
+
+    @Test func `Says so when today used more than an even spread gave it`() throws {
+        // From midnight to Saturday, 03:00, are five days and three hours:
+        // the day began with 59 points left, 11.5 of them its share.
+        let more = try #require(allowance(weekly(55, resetsIn: 108), usedToday: 14))
+        // 53 points left at midnight, 10.3 of them today's.
+        let less = try #require(allowance(weekly(55, resetsIn: 108), usedToday: 8))
+
+        #expect(more.isExceeded)
+        #expect(more.usedToday == 14)
+        #expect(abs((more.todaysShare ?? 0) - 59 / 5.125) < 0.000_1)
+        #expect(more.text == "Heute schon 14 % genutzt, mehr als gleichmäßig verteilt")
+        #expect(!less.isExceeded)
+        #expect(less.text == "Gleichmäßig verteilt: heute noch etwa 10 %")
+    }
+
+    /// At midnight 60 points were left for the five days to Saturday's
+    /// reset, 12 a day. Taken from now, what is left would give only 11 a
+    /// day after today's 12 points.
+    @Test func `Takes today's share as the day began, so a day that used exactly its share counts as even`() throws {
+        let exactly = try #require(allowance(weekly(52, resetsIn: 105), usedToday: 12))
+        let more = try #require(allowance(weekly(52.5, resetsIn: 105), usedToday: 12.5))
+
+        #expect(exactly.todaysShare == 12)
+        #expect(!exactly.isExceeded)
+        #expect(exactly.text == "Gleichmäßig verteilt: heute noch etwa 11 %")
+        #expect(more.isExceeded)
+        #expect(more.text == "Heute schon 13 % genutzt, mehr als gleichmäßig verteilt")
+    }
+
+    @Test func `Gives the last day all that was left as it began`() throws {
+        // The reset at 22:00 today: 25 points were left at midnight, all today's.
+        let lastDay = try #require(allowance(weekly(90, resetsIn: 7), usedToday: 15))
+
+        #expect(lastDay.todaysShare == 25)
+        #expect(!lastDay.isExceeded)
+        #expect(lastDay.text == "Gleichmäßig verteilt: heute noch etwa 10 %")
+    }
+
+    /// The week began at 10:00 today; the history's 16 points for the day
+    /// hold 10 the week before still used.
+    @Test func `Counts only what the new week used on the day of a reset`() throws {
+        let fresh = try #require(allowance(weekly(6, resetsIn: 163), usedToday: 16))
+        let busy = try #require(allowance(weekly(20, resetsIn: 163), usedToday: 30))
+
+        #expect(fresh.usedToday == 6)
+        // The week's whole limit over its seven days.
+        #expect(abs((fresh.todaysShare ?? 0) - 100.0 / 7) < 0.000_1)
+        #expect(!fresh.isExceeded)
+        #expect(busy.usedToday == 20)
+        #expect(busy.text == "Heute schon 20 % genutzt, mehr als gleichmäßig verteilt")
+    }
+
+    // MARK: From the history
+
+    /// The week resets on Saturday at 03:00.
+    private static let reset: Date = Berlin.date(month: 12, day: 5, hour: 3)
+
+    @Test func `Takes today's use from the history like the weekly limit per day`() throws {
+        let samples: [UsageSample] = [
+            reading(Berlin.date(day: 29, hour: 20), 30, resetsAt: Self.reset),
+            reading(Berlin.date(day: 29, hour: 22), 32, resetsAt: Self.reset),
+            reading(Berlin.date(day: 30, hour: 9), 40, resetsAt: Self.reset),
+            reading(Berlin.date(day: 30, hour: 14, minute: 30), 46, resetsAt: Self.reset),
+        ]
+        let window = UsageWindowInfo(id: "weekly", usedPercent: 46, resetsAt: Self.reset)
+
+        let result = try #require(DailyAllowance(window: window, samples: samples, now: Berlin.now, calendar: Berlin.calendar))
+        let perDay: WeeklyLimitPerDay = WeeklyLimitPerDay(samples: samples, now: Berlin.now, calendar: Berlin.calendar)
+
+        #expect(result.usedToday == 14)
+        #expect(perDay.days.last?.used == 14)
+        #expect(result.percent == 12)
+        #expect(result.text == "Heute schon 14 % genutzt, mehr als gleichmäßig verteilt")
+    }
+
+    @Test func `Knows nothing of today after more than a day without readings or on the history's first day`() throws {
+        // Off from Friday evening to Monday morning.
+        let afterGap: [UsageSample] = [
+            reading(Berlin.date(day: 26, hour: 20), 10, resetsAt: Self.reset),
+            reading(Berlin.date(day: 27, hour: 20), 20, resetsAt: Self.reset),
+            reading(Berlin.date(day: 30, hour: 9), 40, resetsAt: Self.reset),
+            reading(Berlin.date(day: 30, hour: 14), 46, resetsAt: Self.reset),
+        ]
+        let firstDay: [UsageSample] = Array(afterGap.suffix(2))
+        let window = UsageWindowInfo(id: "weekly", usedPercent: 46, resetsAt: Self.reset)
+
+        for samples in [afterGap, firstDay, []] {
+            let result = try #require(DailyAllowance(window: window, samples: samples, now: Berlin.now, calendar: Berlin.calendar))
+            #expect(result.usedToday == nil)
+            #expect(result.text == "Gleichmäßig verteilt: heute noch etwa 12 %")
+        }
+    }
+
+    @Test func `Leaves a model's weekly limit without today's use, which the history doesn't keep`() throws {
+        let samples: [UsageSample] = [
+            reading(Berlin.date(day: 29, hour: 22), 10, resetsAt: Self.reset),
+            reading(Berlin.date(day: 30, hour: 14), 40, resetsAt: Self.reset),
+        ]
+        let model = UsageWindowInfo(id: "weekly_scoped_fable", modelName: "Fable", usedPercent: 46, resetsAt: Self.reset)
+
+        let result = try #require(DailyAllowance(window: model, samples: samples, now: Berlin.now, calendar: Berlin.calendar))
+
+        #expect(result.usedToday == nil)
+        #expect(result.percent == 12)
+    }
+
+    @MainActor
+    @Test func `Reads the samples of the usage history`() throws {
+        let history = UsageHistory(defaults: nil)
+        for (date, used) in [(Berlin.date(day: 29, hour: 22), 32.0), (Berlin.date(day: 30, hour: 14), 36.0)] {
+            let window = UsageWindowInfo(id: "weekly", usedPercent: used, resetsAt: Self.reset)
+            history.record(UsageSnapshot(session: nil, weekly: window, scopedWeekly: [], breakdown: [], planName: nil), at: date)
+        }
+        let window = UsageWindowInfo(id: "weekly", usedPercent: 36, resetsAt: Self.reset)
+
+        let result = try #require(history.dailyAllowance(for: window, now: Berlin.now, calendar: Berlin.calendar))
+
+        #expect(result.usedToday == 4)
+        #expect(result.percent == 64 / 4.5)
+    }
+}

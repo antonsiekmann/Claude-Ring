@@ -291,8 +291,8 @@ private extension View {
 private struct UsageCard: View {
     let info: UsageWindowInfo
     let thresholds: UsageThresholds
-    /// For the forecast line of the weekly limit; the history keeps no
-    /// limits of single models.
+    /// For the forecast line and the daily allowance of the weekly limit;
+    /// the history keeps no limits of single models.
     var history: UsageHistory?
     var showsPaceMark = true
 
@@ -323,6 +323,13 @@ private struct UsageCard: View {
                     .font(.caption)
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
+            }
+            if let allowance = history?.dailyAllowance(for: info) {
+                Text(allowance.text)
+                    .font(.caption)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .card()

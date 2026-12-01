@@ -32,7 +32,7 @@ struct MenuBarSettingsView: View {
                     }
                 }
                 .disabled(settings.menuBarStyle == .numbers)
-                // A pop-up like the two above: six segments wouldn't fit
+                // A pop-up like the two above: seven segments wouldn't fit
                 // beside the label.
                 Picker("Wert", selection: $settings.menuBarValue) {
                     ForEach(MenuBarValue.allCases) { value in
@@ -55,6 +55,8 @@ struct MenuBarSettingsView: View {
                         Text("„Reset in“ zeigt Stunden und Minuten bis zum Reset der 5-Stunden-Sitzung. Ohne laufende Sitzung steht dort, was übrig ist.")
                     case .weeklyReset:
                         Text("„Reset der Woche in“ zeigt die Zeit bis zum Reset des Wochenlimits, unter einem Tag in Stunden und Minuten, sonst in Tagen und Stunden. Ohne bekannten Reset steht dort, was übrig ist.")
+                    case .workingTimeToday:
+                        Text("„Arbeitszeit heute“ zeigt in Stunden und Minuten, wie lange Claude Code heute auf diesem Mac gearbeitet hat, gemessen wie in der Statistik: die Zeit zwischen den Antworten einer Sitzung, ohne Pausen über \(Int(WorkingTime.pauseLimit / 60)) Minuten. Dafür liest die App die Protokolle von Claude Code, nur die Zeiten der Antworten.")
                     case .remaining, .used:
                         EmptyView()
                     }

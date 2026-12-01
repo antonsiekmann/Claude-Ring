@@ -413,6 +413,65 @@ struct MenuBarDisplayTests {
         #expect(!noSession.accessibilityLabel.contains("API-Kosten"))
         #expect(loading.text == "…")
     }
+
+    // MARK: Working time
+
+    @Test func `Shows today's working time next to the ring, which keeps showing what is left`() {
+        let display = MenuBarDisplay.make(
+            snapshot: snapshot(sessionUsed: 13, sessionResetsIn: 3_600), hasError: false,
+            preferences: preferences(value: .workingTimeToday), activity: nil, workingTimeToday: 4_760, now: now, locale: german
+        )
+
+        // 1 h 19 min 20 s.
+        #expect(display.text == "1:19")
+        #expect(display.graphic == .ring(.init(fraction: 0.87, level: .normal)))
+        #expect(display.accessibilityLabel.contains("Arbeitszeit heute 1 Stunde und 19 Minuten"))
+    }
+
+    /// Rounded to the minute like the token card's tooltip; sessions side
+    /// by side can add up to more than a day.
+    @Test(arguments: [
+        (0.0, "0:00"), (29.0, "0:00"), (4_769.0, "1:19"), (4_771.0, "1:20"), (36_300.0, "10:05"), (93_600.0, "26:00"),
+    ])
+    func `Writes the working time in hours and minutes`(seconds: TimeInterval, text: String) {
+        #expect(MenuBarDisplay.compactWorkingTime(seconds, locale: german) == text)
+    }
+
+    @Test func `Waits for the transcripts with the working time and still marks stale usage data`() {
+        let showsTime: MenuBarDisplay.Preferences = preferences(value: .workingTimeToday)
+        let running: UsageSnapshot = snapshot(sessionUsed: 13, sessionResetsIn: 3_600)
+        let reading = MenuBarDisplay.make(
+            snapshot: running, hasError: false, preferences: showsTime, activity: nil, workingTimeToday: nil, now: now, locale: german
+        )
+        let stale = MenuBarDisplay.make(
+            snapshot: running, hasError: true, preferences: showsTime, activity: nil, workingTimeToday: 4_740, now: now, locale: german
+        )
+        let noUsageData = MenuBarDisplay.make(
+            snapshot: nil, hasError: false, preferences: showsTime, activity: nil, workingTimeToday: 600, now: now, locale: german
+        )
+
+        #expect(reading.text == "…")
+        #expect(!reading.accessibilityLabel.contains("Arbeitszeit"))
+        #expect(stale.text == "1:19 !")
+        #expect(noUsageData.text == "0:10")
+        #expect(noUsageData.graphic == .ring(.init(fraction: 0, level: nil)))
+    }
+
+    @Test func `Shows only the working time in the numbers style and wakes up at midnight for it`() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        let data: UsageSnapshot = snapshot(sessionUsed: 13, sessionResetsIn: 3_600)
+        let numbers = MenuBarDisplay.make(
+            snapshot: data, hasError: false, preferences: preferences(style: .numbers, value: .workingTimeToday),
+            activity: nil, workingTimeToday: 4_740, now: now, locale: german
+        )
+        let midnight: Date = now.addingTimeInterval(86_400 - 53 * 60 - 20)
+
+        #expect(numbers.text == "1:19")
+        #expect(numbers.graphic == .none)
+        // 00:53:20 UTC: the next day begins 23 h later and a bit.
+        #expect(MenuBarDisplay.nextChange(value: .workingTimeToday, snapshot: data, after: now, calendar: calendar) == midnight)
+    }
 }
 
 @MainActor
@@ -500,6 +559,64 @@ struct MenuBarAppStateTests {
 
         #expect(display.text.contains("7,00"))
         #expect(display.graphic == .ring(.init(fraction: 0.87, level: .normal)))
+    }
+
+    private func answer(at date: Date) -> TokenUsageRecord {
+        TokenUsageRecord(date: date, model: "claude-opus-5-5", counts: TokenCounts(output: 1_000), cost: 0.1, sessionID: "main")
+    }
+
+    /// The day began 53 min 20 s ago.
+    @Test func `Measures today's working time from midnight once the transcripts are read`() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        let midnight: Date = now.addingTimeInterval(-3_200)
+        let tokens = TokenUsageStore(directory: URL(filePath: "/nonexistent"))
+        #expect(MenuBarDisplay.workingTimeToday(in: tokens, now: now, calendar: calendar) == nil)
+        #expect(MenuBarDisplay.workingTimeToday(in: nil, now: now, calendar: calendar) == nil)
+
+        var records: [TokenUsageRecord] = []
+        // From 23:58: two of the four minutes to the next answer are today's.
+        for minute in [-2.0, 2, 6, 10] {
+            records.append(answer(at: midnight.addingTimeInterval(minute * 60)))
+        }
+        // After a pause, 12 minutes up to 00:52.
+        for minute in [40.0, 44, 48, 52] {
+            records.append(answer(at: midnight.addingTimeInterval(minute * 60)))
+        }
+        // Read later in the minute the menu bar counts from, 20 s after
+        // `now`, still today's: 1 min 40 s more.
+        records.append(answer(at: midnight.addingTimeInterval(53 * 60 + 40)))
+        tokens.showPreview(records: records)
+
+        let expected: TimeInterval = 23 * 60 + 40
+        #expect(MenuBarDisplay.workingTimeToday(in: tokens, now: now, calendar: calendar) == expected)
+    }
+
+    @Test func `Takes today's working time from the transcripts when shown and reads them for it`() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        let settings = AppSettings(defaults: store.defaults)
+        let monitor = UsageMonitor(settings: settings)
+        monitor.showPreview(snapshot: snapshot(sessionUsed: 13, sessionResetsIn: 3_600))
+        let tokens = TokenUsageStore(directory: URL(filePath: "/nonexistent"))
+        // An answer every four minutes for the last 20 minutes.
+        var records: [TokenUsageRecord] = []
+        for step in 0...5 {
+            records.append(answer(at: now.addingTimeInterval(Double(step - 5) * 240)))
+        }
+        tokens.showPreview(records: records)
+        settings.showsTokenUsage = false
+        #expect(!settings.readsTokenUsage)
+
+        settings.menuBarValue = .workingTimeToday
+        let display = MenuBarDisplay.make(
+            monitor: monitor, settings: settings, activity: nil, tokenUsage: tokens, now: now, calendar: calendar
+        )
+
+        #expect(settings.readsTokenUsage)
+        #expect(display.text == "0:20")
+        #expect(display.graphic == .ring(.init(fraction: 0.87, level: .normal)))
+        #expect(AppSettings(defaults: store.defaults).menuBarValue == .workingTimeToday)
     }
 }
 
@@ -636,6 +753,16 @@ struct MenuBarIconRendererTests {
         #expect(cost.size.width < 70)
     }
 
+    @Test func `Stays narrow with the working time`() {
+        let data: UsageSnapshot = snapshot(sessionUsed: 13, sessionResetsIn: 4 * 3_600)
+        let image = MenuBarIconRenderer.image(for: MenuBarDisplay.make(
+            snapshot: data, hasError: false, preferences: preferences(value: .workingTimeToday), activity: .working,
+            workingTimeToday: 26 * 3_600, now: now, locale: german
+        ))
+
+        #expect(image.size.width < 70)
+    }
+
     @Test func `Puts the dot next to bars and numbers`() throws {
         for style in [MenuBarStyle.bars, .numbers] {
             let plain = MenuBarIconRenderer.image(for: try display(style, activity: nil))
@@ -710,6 +837,31 @@ struct MenuBarSnapshotTests {
             }
         }
         try Self.writeSheet(rows, columns: 2, to: URL(filePath: directory).appending(path: "menubar-values.png"))
+    }
+
+    @Test(.enabled(if: directory != nil))
+    func `Render today's working time in the menu bar`() throws {
+        let directory = try #require(Self.directory)
+        let running: UsageSnapshot = snapshot(sessionUsed: 40, sessionResetsIn: 83 * 60 + 42, weeklyUsed: 85)
+        let cases: [(MenuBarStyle, TimeInterval?, Bool, ClaudeActivity?)] = [
+            (.ring, 4_740, false, .working),
+            (.ring, nil, false, nil),
+            (.ring, 37_500, true, .waiting),
+            (.bars, 600, false, .idle),
+            (.numbers, 4_740, false, .working),
+        ]
+        var rows: [NSImage] = []
+        for (style, seconds, hasError, activity) in cases {
+            let display = MenuBarDisplay.make(
+                snapshot: running, hasError: hasError, preferences: preferences(style: style, value: .workingTimeToday),
+                activity: activity, workingTimeToday: seconds, now: now, locale: german
+            )
+            let image = MenuBarIconRenderer.image(for: display)
+            for appearance in [NSAppearance.Name.aqua, .darkAqua] {
+                rows.append(Self.render(image, appearance: appearance))
+            }
+        }
+        try Self.writeSheet(rows, columns: 2, to: URL(filePath: directory).appending(path: "menubar-working-time.png"))
     }
 
     /// Draws the image at 4x on a menu-bar-like background.
