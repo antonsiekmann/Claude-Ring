@@ -13,7 +13,7 @@ struct WeeklyLimitPerWeekSection: View {
     let planName: String?
 
     var body: some View {
-        StatisticsCard("Wochenlimit pro Woche") {
+        StatisticsCard(.weeklyLimitPerWeek) {
             WeeklyLimitPerWeekChart(perWeek: perWeek, thresholds: thresholds)
             Text("Wie viel vom Wochenlimit jede Woche bis zu ihrem Reset genutzt hat; unter dem Balken steht der Tag des Resets, bei der laufenden Woche „bisher“. „≥“: Claude Ring hat die letzten Stunden vor dem Reset nicht gesehen, die Woche kann mehr genutzt haben. Ein Strich: keine Daten, weil Claude Ring nicht lief oder Claude in der Woche nicht genutzt wurde.")
                 .font(.caption)

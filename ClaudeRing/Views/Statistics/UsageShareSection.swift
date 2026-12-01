@@ -12,7 +12,8 @@ struct UsageShareSection: View {
         let action: (UsageShare) -> Void
     }
 
-    let title: LocalizedStringKey
+    /// Projects, models or branches, which gives the card its title.
+    let card: StatisticsCardID
     let entries: [UsageShare]
     /// A model's color in the daily chart; projects all share one.
     var color: (UsageShare) -> Color = { _ in StatisticsPalette.accent }
@@ -27,7 +28,7 @@ struct UsageShareSection: View {
     var notes: [Text] = []
 
     var body: some View {
-        StatisticsCard(title) {
+        StatisticsCard(card) {
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 9) {
                 ForEach(entries) { entry in
                     let choose = action(for: entry)

@@ -14,7 +14,7 @@ struct ExpensiveAnswersSection: View {
     @Environment(\.locale) private var locale
 
     var body: some View {
-        StatisticsCard("Teuerste Antworten") {
+        StatisticsCard(.expensiveAnswers) {
             HStack(alignment: .firstTextBaseline, spacing: 28) {
                 StatFigure(value: Text(answers.count, format: .number), label: "Antworten in 30 Tagen")
                 StatFigure(

@@ -13,7 +13,7 @@ struct WhatIfSection: View {
     var body: some View {
         let highest = comparison.highestCost
         let actualFraction = highest > 0 ? comparison.actualCost / highest : 0
-        StatisticsCard("Was wäre, wenn …") {
+        StatisticsCard(.whatIf) {
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 9) {
                 GridRow {
                     Text("Tatsächlich")

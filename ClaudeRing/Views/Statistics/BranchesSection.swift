@@ -9,7 +9,7 @@ struct BranchesSection: View {
     var limit = 6
 
     var body: some View {
-        UsageShareSection(title: "Branches", entries: branches.rows(limit: limit), notes: notes)
+        UsageShareSection(card: .branches, entries: branches.rows(limit: limit), notes: notes)
     }
 
     private var notes: [Text] {

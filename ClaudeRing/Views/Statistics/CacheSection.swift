@@ -6,7 +6,7 @@ struct CacheSection: View {
 
     var body: some View {
         let readShare = cache.readShare ?? 0
-        StatisticsCard("Prompt-Cache") {
+        StatisticsCard(.promptCache) {
             HStack(alignment: .firstTextBaseline, spacing: 28) {
                 StatFigure(
                     value: Text(readShare, format: .percent.precision(.fractionLength(0))),

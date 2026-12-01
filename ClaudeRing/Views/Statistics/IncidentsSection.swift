@@ -16,47 +16,51 @@ struct IncidentsSection: View {
     static let rowLimit = 6
 
     var body: some View {
-        StatisticsCard("Störungen bei Claude") {
-            if let answer = store.answer {
-                let history = IncidentHistory(incidents: answer.incidents, now: answer.fetchedAt, calendar: calendar)
-                if history.incidents.isEmpty {
-                    Text("Die Statusseite meldet für die letzten 30 Tage keine Störung.")
-                        .font(.callout)
-                } else {
-                    IncidentFigures(history: history)
-                        .padding(.bottom, 4)
-                    let shown: [IncidentHistory.Incident] = showsAll
-                        ? history.incidents : Array(history.incidents.prefix(Self.rowLimit))
-                    VStack(alignment: .leading, spacing: 10) {
-                        ForEach(shown) { incident in
-                            IncidentRow(incident: incident, now: history.now)
+        StatisticsCard(.incidents) {
+            // Spaced like the card's own rows. One view inside the card, so
+            // that it also asks when the card is shown again after hiding.
+            VStack(alignment: .leading, spacing: 12) {
+                if let answer = store.answer {
+                    let history = IncidentHistory(incidents: answer.incidents, now: answer.fetchedAt, calendar: calendar)
+                    if history.incidents.isEmpty {
+                        Text("Die Statusseite meldet für die letzten 30 Tage keine Störung.")
+                            .font(.callout)
+                    } else {
+                        IncidentFigures(history: history)
+                            .padding(.bottom, 4)
+                        let shown: [IncidentHistory.Incident] = showsAll
+                            ? history.incidents : Array(history.incidents.prefix(Self.rowLimit))
+                        VStack(alignment: .leading, spacing: 10) {
+                            ForEach(shown) { incident in
+                                IncidentRow(incident: incident, now: history.now)
+                            }
+                        }
+                        if history.incidents.count > Self.rowLimit {
+                            let title: LocalizedStringKey = showsAll ? "Weniger zeigen" : "Alle \(history.incidents.count) zeigen"
+                            Button(title) { showsAll.toggle() }
+                                .buttonStyle(.link)
+                                .font(.callout)
                         }
                     }
-                    if history.incidents.count > Self.rowLimit {
-                        let title: LocalizedStringKey = showsAll ? "Weniger zeigen" : "Alle \(history.incidents.count) zeigen"
-                        Button(title) { showsAll.toggle() }
-                            .buttonStyle(.link)
-                            .font(.callout)
+                    // Below the older answer, which stays.
+                    if store.hasFailed {
+                        UnreachableLine(store: store)
                     }
-                }
-                // Below the older answer, which stays.
-                if store.hasFailed {
+                    IncidentNotes(history: history, fetchedAt: answer.fetchedAt)
+                } else if store.hasFailed && !store.isLoading {
                     UnreachableLine(store: store)
+                } else {
+                    HStack(spacing: 8) {
+                        ProgressView()
+                            .controlSize(.small)
+                        Text("Wird geladen …")
+                            .foregroundStyle(.secondary)
+                    }
+                    .font(.callout)
                 }
-                IncidentNotes(history: history, fetchedAt: answer.fetchedAt)
-            } else if store.hasFailed && !store.isLoading {
-                UnreachableLine(store: store)
-            } else {
-                HStack(spacing: 8) {
-                    ProgressView()
-                        .controlSize(.small)
-                    Text("Wird geladen …")
-                        .foregroundStyle(.secondary)
-                }
-                .font(.callout)
             }
+            .onAppear { store.refreshIfStale() }
         }
-        .onAppear { store.refreshIfStale() }
     }
 }
 

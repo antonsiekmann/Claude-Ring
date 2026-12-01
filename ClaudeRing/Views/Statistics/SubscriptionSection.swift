@@ -24,7 +24,7 @@ struct SubscriptionSection: View {
     }
 
     var body: some View {
-        StatisticsCard("Wert deines Abos") {
+        StatisticsCard(.subscription) {
             HStack(spacing: 8) {
                 Text("Monatspreis deines Abos")
                 Spacer(minLength: 12)

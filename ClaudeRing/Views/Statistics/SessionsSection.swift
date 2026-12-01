@@ -19,7 +19,7 @@ struct SessionsSection: View {
         // Read here, not only in the popover's binding, which SwiftUI calls
         // outside the body: a click must draw the card again to open it.
         let shown = shownSession
-        StatisticsCard("Sitzungen") {
+        StatisticsCard(.sessions) {
             Text(summary)
                 .font(.callout)
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 9) {

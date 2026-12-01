@@ -108,7 +108,7 @@ struct DailyCostSection: View {
     }
 
     var body: some View {
-        StatisticsCard("Kosten pro Tag") {
+        StatisticsCard(.dailyCost) {
             // Side by side when there is room; at the window's narrowest the
             // switch goes below the figures, which would be cut off otherwise.
             ViewThatFits(in: .horizontal) {

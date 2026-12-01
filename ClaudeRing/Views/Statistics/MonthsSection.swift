@@ -19,7 +19,7 @@ struct MonthsSection: View {
     var body: some View {
         let shown = Array(months.prefix(Self.limit))
         let highest = shown.map(\.cost).max() ?? 0
-        StatisticsCard("Monate") {
+        StatisticsCard(.months) {
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 9) {
                 ForEach(shown) { month in
                     PeriodRow(name: Text(month.start, format: .dateTime.month(.wide).year()), period: month,

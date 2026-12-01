@@ -24,8 +24,8 @@ final class StatisticsWindowController: NSWindowController, NSWindowDelegate {
         self.tokenUsage = tokenUsage
         self.monitor = monitor
         self.ledger = ledger
-        // With the status checks switched off, the window asks nothing either.
-        incidents = IncidentHistoryStore(isEnabled: { settings.checksAnthropicStatus })
+        // With the status checks switched off or the card hidden, the window asks nothing either.
+        incidents = IncidentHistoryStore(isEnabled: { settings.asksForIncidents })
         let host = NSHostingController(rootView: StatisticsView(tokenUsage: tokenUsage, settings: settings, monitor: monitor))
         // People size the window, not the content.
         host.sizingOptions = []
