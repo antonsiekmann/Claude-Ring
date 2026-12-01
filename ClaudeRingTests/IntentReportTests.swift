@@ -329,6 +329,17 @@ struct ClaudeCodeProjectQueryTests {
         #expect(projects([]).isEmpty)
     }
 
+    /// "Diesen Monat" on the 31st and "30 Tage" later in the day start on
+    /// the 31st calendar day back; no period reaches the 32nd.
+    @Test func `Suggests the projects of the 31st day back too`() {
+        let records: [TokenUsageRecord] = [
+            record(30 * 24 + 2, cost: 3, project: "month"),
+            record(31 * 24 + 10, cost: 40, project: "old"),
+        ]
+
+        #expect(projects(records).map(\.id) == ["-Users-me-month"])
+    }
+
     @Test func `Finds projects by their key, also two of the same name`() {
         let records: [TokenUsageRecord] = [
             record(1, cost: 3, project: "work-api", folder: "/Volumes/Work/api"),

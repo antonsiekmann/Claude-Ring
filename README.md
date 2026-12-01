@@ -117,7 +117,8 @@ Willkommensfenster benutzt hat, bekommt es nach dem Update nicht zu sehen.
   der App Kurzbefehle, in Spotlight und für Siri bereit, etwa um Mitteilungen während eines Termins zu
   pausieren.
 - **Statistik (Rechtsklick ▸ Statistik …):** ein Fenster mit den letzten 30 Tagen von Claude Code:
-  Kosten pro Tag nach Modell, Projekte und Modelle mit ihrem Anteil, die teuersten Sitzungen und Antworten, was der
+  Kosten pro Tag nach Modell, Projekte, Git-Branches und Modelle mit ihrem Anteil, die teuersten Sitzungen und
+  Antworten samt Verlauf, das Wochenlimit pro Woche, was der
   Prompt-Cache gespart hat,
   wann Claude Code arbeitet, der Wert im Vergleich zum Abo, eine Zusammenfassung zum Kopieren und Teilen, als Text oder Bild, und ein
   Export als CSV, für alle Projekte zusammen oder für ein einzelnes.
@@ -192,7 +193,7 @@ mitschreibt. Solange von einer Sitzung noch nichts gelesen ist, etwa kurz nach i
 ohne diese Angaben da.
 
 - **Quelle:** die Protokolle, die Claude Code ohnehin schreibt (`~/.claude/projects/**/*.jsonl`,
-  auch Subagenten und Workflows). Die App liest nur die Zähler aus `message.usage` sowie Modell und
+  auch Subagenten und Workflows). Die App liest nur die Zähler aus `message.usage` sowie Modell, Git-Branch und
   Zeit einer Antwort, nie Eingaben oder Inhalte, und speichert nichts davon auf der Festplatte. Claude
   Code legt jede Antwort mehrfach ab; sie zählt einmal (`message.id` und `requestId`).
 - **Preise:** API-Listenpreise in US-Dollar vom 30. November 2026, wie auf der
@@ -258,7 +259,7 @@ Protokollen, Preisen und Grenzen wie die Karte „Token-Verbrauch“ und lässt 
 
 - **Projekt:** Das Menü rechts neben dem Titel („Alle Projekte“, dann die Projekte der 30 Tage, die
   teuersten zuerst) beschränkt das Fenster auf ein Projekt; ein Klick auf eine Zeile der Karte
-  „Projekte“ wählt es ebenso. Kosten pro Tag, Arbeitszeit, Modelle, „Was wäre, wenn …“, Sitzungen,
+  „Projekte“ wählt es ebenso. Kosten pro Tag, Arbeitszeit, Branches, Modelle, „Was wäre, wenn …“, Sitzungen,
   teuerste Antworten, Prompt-Cache und die Heatmap zeigen dann nur dessen Antworten. „Projekte“, „Wert deines Abos“ und die
   Karten aus den Tagessummen sind so lange ausgeblendet, denn Abo und Tagessummen lassen sich nicht nach
   Projekt aufteilen; der Verlauf der Limits bleibt. Zusammenfassung und CSV-Export gelten dann für das
@@ -298,6 +299,13 @@ Protokollen, Preisen und Grenzen wie die Karte „Token-Verbrauch“ und lässt 
 - **Projekte und Modelle:** Kosten, Tokens und Anteil, die teuersten zuerst. Ein Projekt heißt nach dem
   Ordner, in dem Claude Code gestartet wurde (der kürzeste Arbeitsordner in seinen Protokollen); der
   Tooltip nennt den Pfad und die Tokens nach Art.
+- **Branches:** was Claude Code auf jedem Git-Branch gekostet hat, mit Tokens und Anteil, die
+  teuersten zuerst; die sechs teuersten einzeln, die übrigen in einer Zeile. Jede Antwort zählt für den
+  Branch, den Claude Code mit ihr ins Protokoll schreibt (`gitBranch`), eine Sitzung mit Branch-Wechsel
+  also anteilig bei jedem. Unter „Alle Projekte“ steht das Projekt davor, etwa „claude-ring · main“; ist
+  ein Projekt gewählt, stehen nur dessen Branches da. Antworten ohne Branch (außerhalb eines
+  Git-Repositorys, bei losgelöstem HEAD und aus älteren Versionen von Claude Code) stehen zuletzt unter
+  „Ohne Branch“.
 - **Was wäre, wenn …:** was dieselben Tokens gekostet hätten, wenn jede Antwort Fable 5.2, Opus 5.5,
   Sonnet 5.5 oder Haiku 5.5 genutzt hätte, mit der Differenz zum tatsächlichen Betrag, etwa
   „−463,22 $“. Gerechnet wird zu den Listenpreisen des Modells, ohne die Aufpreise für Fast-Modus und
@@ -307,7 +315,11 @@ Protokollen, Preisen und Grenzen wie die Karte „Token-Verbrauch“ und lässt 
   steht, was das Schreiben in den Cache mehr gekostet hat, und die Bilanz aus beidem.
 - **Sitzungen:** wie viele es in den 30 Tagen gab, was eine im Schnitt gekostet hat, welcher Anteil
   der Kosten auf Subagenten fiel, und die fünf teuersten mit Projekt, Zeitraum, Modell, Tokens und
-  Kosten. Subagenten zählen zu der Sitzung, die sie gestartet hat. Ein Rechtsklick zeigt das Protokoll
+  Kosten. Subagenten zählen zu der Sitzung, die sie gestartet hat. Ein Klick auf eine Sitzung, oder
+  „Verlauf zeigen“ im Kontextmenü, zeigt ihren Verlauf: einen Balken pro Antwort für ihre Kosten, die
+  der Subagenten in einer zweiten Farbe, darunter den Kontext der Hauptunterhaltung als Linie, mit der
+  Marke „komprimiert“, wo er von einer Antwort zur nächsten auf weniger als die Hälfte fiel, dazu
+  Antworten, Dauer, Kosten, teuerste Antwort und größten Kontext. Ein Rechtsklick zeigt das Protokoll
   einer Sitzung im Finder (`~/.claude/projects/<Projekt>/<Sitzungs-ID>.jsonl`), ohne es zu öffnen.
 - **Teuerste Antworten:** wie viele Antworten es in den 30 Tagen gab und was eine im Schnitt gekostet
   hat, darunter die fünf teuersten einzelnen Antworten mit Zeitpunkt, Projekt, Modell, Tokens und
@@ -322,6 +334,14 @@ Protokollen, Preisen und Grenzen wie die Karte „Token-Verbrauch“ und lässt 
   pro Tag und darunter, wie oft
   das Sitzungslimit in den letzten 7 Tagen aufgebraucht war. „Verlauf als CSV exportieren …“ sichert
   jeden Abruf mit Sitzung, Woche und ihren Resets, in Ortszeit nach ISO 8601.
+- **Wochenlimit pro Woche:** ein Balken pro Woche für die letzten bis zu 12 Wochen: wie viel vom
+  Wochenlimit die Woche bis zu ihrem Reset genutzt hat, gefärbt wie der Wochenbalken im Popover; die
+  laufende Woche heißt „bisher“. Dafür merkt sich Claude Ring bei jedem Reset den Höchststand der Woche
+  und den Plan, ein Jahr lang in `~/Library/Application Support/ClaudeRing/weekly-peaks.json`. Ab 4
+  abgeschlossenen Wochen im aktuellen Plan schätzt ein Hinweis grob, ob ein kleinerer Plan gereicht
+  hätte (etwa „Max 5x hätte in diesen Wochen wohl gereicht: höchstens 18 % deines Wochenlimits“) oder
+  ein größerer mehr Spielraum gäbe, mit Wochenlimits etwa im Verhältnis Pro 1, Max 5x 5 und Max 20x 20.
+  Sitzungslimits zählen nicht mit, und die tatsächlichen Limits von Anthropic können abweichen.
 - **Zusammenfassung kopieren und teilen:** „Zusammenfassung kopieren“ legt die wichtigsten Zahlen als
   Text in die Zwischenablage: Kosten und Tokens der 30 Tage, das teuerste Projekt und Modell mit ihrem
   Anteil, was der Prompt-Cache gespart hat, und den Plan. Das Menü daneben teilt diesen Text oder ein

@@ -107,7 +107,8 @@ Applications. Open it again any time via **right-click ▸ Setup…** or **Setti
   Statistics” and “Pause Claude Ring Notifications” are available in the Shortcuts app, in Spotlight
   and for Siri, for example to pause notifications during a meeting.
 - **Statistics (right-click ▸ Statistics…):** a window with Claude Code's last 30 days: cost per day by
-  model, projects and models with their share, the most expensive sessions and answers, what the prompt cache
+  model, projects, git branches and models with their share, the most expensive sessions and answers
+  with their course, the weekly limit per week, what the prompt cache
   saved, when Claude Code works, the
   value compared with your subscription, a summary to copy and share, as text or as an image, and a CSV export, for all projects
   together or a single one.
@@ -170,7 +171,7 @@ are matched by the session ID that the status dot's hook records. Until anything
 read, such as right after it started, it shows without these values.
 
 - **Source:** the transcripts Claude Code writes anyway (`~/.claude/projects/**/*.jsonl`, subagents
-  and workflows included). The app reads only the counts in `message.usage` plus an answer's model and
+  and workflows included). The app reads only the counts in `message.usage` plus an answer's model, git branch and
   time, never any input or content, and stores none of it on disk. Claude Code writes each answer
   several times; it counts once (`message.id` and `requestId`).
 - **Prices:** API list prices in US dollars as of 30 November 2026, as on the
@@ -235,7 +236,7 @@ as the “Token usage” card, and it can be resized.
 
 - **Project:** the menu next to the title (“All Projects”, then the 30 days' projects, the most
   expensive first) limits the window to one project; clicking a row of the “Projects” card chooses it
-  as well. Cost per day, working time, models, “What if…”, sessions, most expensive answers, prompt cache and the heat map then
+  as well. Cost per day, working time, branches, models, “What if…”, sessions, most expensive answers, prompt cache and the heat map then
   show only its answers. “Projects”, “Your subscription's value” and the cards from the daily totals
   are hidden meanwhile, as the subscription and the daily totals can't be split by project; the limits'
   history stays. The summary and the CSV export then cover the project. Answers without a project
@@ -274,6 +275,12 @@ as the “Token usage” card, and it can be resized.
 - **Projects and models:** cost, tokens and share, the most expensive first. A project is named after
   the folder Claude Code was started in (the shortest working folder in its transcripts); the tooltip
   shows the path and the tokens by kind.
+- **Branches:** what Claude Code cost on each git branch, with tokens and share, the most expensive
+  first; the six most expensive get a row each, the others share one. Each answer counts for the branch
+  Claude Code writes into its transcript with it (`gitBranch`), so a session that switched branches is
+  split across them. Under “All Projects” each branch carries its project, such as “claude-ring ·
+  main”; with a project chosen, only its branches show. Answers without a branch (outside a Git
+  repository, on a detached HEAD and from older versions of Claude Code) come last as “No branch”.
 - **What if…:** what the same tokens would have cost if every answer had used Fable 5.2, Opus 5.5,
   Sonnet 5.5 or Haiku 5.5, with the difference to the actual amount, such as “−$463.22”. It uses each
   model's list prices, without the surcharges for fast mode and US-only inference. It compares prices,
@@ -283,7 +290,11 @@ as the “Token usage” card, and it can be resized.
   extra, and the balance of both.
 - **Sessions:** how many there were in the 30 days, what one cost on average, the share of the cost
   that fell on subagents, and the five most expensive with project, period, model, tokens and cost.
-  Subagents count for the session that started them. Right-clicking shows a session's transcript in
+  Subagents count for the session that started them. Clicking a session, or “Show Timeline” in its
+  context menu, shows its course: a bar per answer for its cost, the subagents' in a second color, and
+  below them the main conversation's context as a line, marked “compacted” where it fell to less than
+  half from one answer to the next, with the answers, duration, cost, most expensive answer and
+  largest context. Right-clicking shows a session's transcript in
   Finder (`~/.claude/projects/<project>/<session ID>.jsonl`) without opening it.
 - **Most expensive answers:** how many answers there were in the 30 days and what one cost on average,
   and below them the five most expensive single answers with time, project, model, tokens and cost;
@@ -298,6 +309,14 @@ as the “Token usage” card, and it can be resized.
   day, and below it how often the
   session limit was used up in the last 7 days. “Export History as CSV…” saves every reading with the
   session, the week and their resets, in local time as ISO 8601.
+- **Weekly limit per week:** a bar per week for the last up to 12 weeks: how much of the weekly limit
+  the week used up to its reset, colored like the popover's weekly bar; the current week says “so far”.
+  For this, Claude Ring keeps each week's highest level and the plan at every reset, for a year, in
+  `~/Library/Application Support/ClaudeRing/weekly-peaks.json`. With at least 4 complete weeks on the
+  current plan, a hint roughly estimates whether a smaller plan would have been enough (such as “Max 5x
+  would probably have been enough in these weeks: at most 18% of your weekly limit”) or a larger one
+  would give more room, taking the weekly limits as roughly Pro 1, Max 5x 5 and Max 20x 20. Session
+  limits aren't included, and Anthropic's actual limits may differ.
 - **Copy and share the summary:** “Copy Summary” puts the main numbers on the clipboard as text: the
   30 days' cost and tokens, the top project and model with their share, what the prompt cache saved,
   and the plan. The menu next to it shares this text or an image, for example with Messages or

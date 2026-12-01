@@ -269,10 +269,13 @@ struct ClaudeCodeProjectQuery: EntityQuery {
         return Self.projects(in: tokenUsage.records, now: .now)
     }
 
-    /// The projects with answers in the 30 days up to `now`, the most
-    /// expensive first; answers without a project count for none.
+    /// The projects with answers in the days the action's periods reach,
+    /// the most expensive first; answers without a project count for none.
+    /// A calendar day more than the statistics' 30: "Diesen Monat" on the
+    /// 31st and "30 Tage" later in the day start on the 31st day back.
     static func projects(in records: [TokenUsageRecord], now: Date, calendar: Calendar = .current) -> [ClaudeCodeProjectEntity] {
-        ProjectFilter.options(in: TokenStatistics(records: records, now: now, calendar: calendar)).map { option in
+        let statistics = TokenStatistics(records: records, now: now, calendar: calendar, dayCount: TokenStatistics.dayCount + 1)
+        return ProjectFilter.options(in: statistics).map { option in
             ClaudeCodeProjectEntity(id: option.id, name: option.name, title: option.title)
         }
     }

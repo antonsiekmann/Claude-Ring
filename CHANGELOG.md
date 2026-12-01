@@ -55,6 +55,12 @@ Release-Job ab.
 - Statistik: Das Menü neben „Zusammenfassung kopieren“ teilt die Zahlen auch als Bild oder kopiert es.
 - Kurzbefehle: „Arbeitszeit von Claude Code“ und „Tagesrückblick von Claude Code“ sind neu; „API-Kosten
   von Claude Code“ lässt sich auf ein Projekt der letzten 30 Tage beschränken.
+- Statistik: Die Karte „Wochenlimit pro Woche“ zeigt für bis zu 12 Wochen, wie viel vom Wochenlimit jede
+  genutzt hat; ab 4 Wochen schätzt ein Hinweis grob, ob ein kleinerer Plan gereicht hätte oder ein
+  größerer mehr Spielraum gäbe.
+- Statistik: Ein Klick auf eine Sitzung zeigt ihren Verlauf: Kosten pro Antwort, Subagenten, den
+  wachsenden Kontext und wo Claude Code komprimiert hat.
+- Statistik: Die Karte „Branches“ zeigt, was Claude Code auf jedem Git-Branch gekostet hat.
 
 ### Behoben
 

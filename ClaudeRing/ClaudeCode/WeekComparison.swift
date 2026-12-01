@@ -70,9 +70,10 @@ struct WeekComparison: Equatable, Sendable {
 extension CostLedger {
     /// Each week's change against the week before, by the week's start, for
     /// the weeks card. The running week compares with the week before up to
-    /// the same moment, which `costBetween` tells from the answers: the
-    /// ledger knows only whole days, and today so far against all of the
-    /// same weekday a week earlier would read as a steep drop every morning.
+    /// the same moment: its whole days from the ledger, and the day of that
+    /// moment from the answers, which `costBetween` tells. The ledger knows
+    /// only whole days, and today so far against all of the same weekday a
+    /// week earlier would read as a steep drop every morning.
     /// Without `costBetween` the running week has no comparison. Left out for
     /// a week the ledger doesn't know in full, and where the days to compare
     /// with aren't all known or cost nothing. The days are counted in the
@@ -92,8 +93,14 @@ extension CostLedger {
             guard count > 0, let earlier = cost(ofDays: count, from: previous, calendar: calendar) else { continue }
             let comparison: WeekComparison?
             if now < next {
-                guard let costBetween, let sameMoment = calendar.date(byAdding: .weekOfYear, value: -1, to: now) else { continue }
-                comparison = WeekComparison(cost: week.cost, previousCost: costBetween(previous..<max(previous, sameMoment)),
+                // The whole days before from the ledger, like the week's own
+                // row, which keeps them after Claude Code deleted the
+                // transcripts; only the day of the same moment from the answers.
+                guard let costBetween, let sameMoment = calendar.date(byAdding: .weekOfYear, value: -1, to: now),
+                      let wholeDays = cost(ofDays: count - 1, from: previous, calendar: calendar)
+                else { continue }
+                let dayStart = calendar.startOfDay(for: sameMoment)
+                comparison = WeekComparison(cost: week.cost, previousCost: wholeDays + costBetween(dayStart..<max(dayStart, sameMoment)),
                                             until: sameMoment)
             } else {
                 comparison = WeekComparison(cost: week.cost, previousCost: earlier)

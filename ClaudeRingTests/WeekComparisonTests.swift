@@ -196,6 +196,20 @@ struct WeekComparisonLedgerTests {
         #expect(autumn(now: wednesday).weekComparisons(now: wednesday, calendar: Berlin.calendar)[week] == nil)
     }
 
+    /// Claude Code deleted last week's transcripts (cleanupPeriodDays under
+    /// 14): the ledger still has those days, as in last week's own row.
+    @Test func `Takes the whole days a week earlier from the ledger`() throws {
+        let wednesday = Berlin.date(11, 25, hour: 15)
+        let thisWeek: Date = Berlin.date(11, 23, hour: 0)
+        let left: [TokenUsageRecord] = autumnRecords().filter { $0.date >= thisWeek }
+
+        let comparisons = autumn(now: wednesday).weekComparisons(now: wednesday, calendar: Berlin.calendar, costBetween: costBetween(left))
+
+        let running = try #require(comparisons[thisWeek])
+        #expect(running.previousCost == 24)
+        #expect(running.weekHelp == "Vorwoche bis zu diesem Zeitpunkt: \(dollars(24))")
+    }
+
     @Test func `Names what the week before cost in the help`() throws {
         let now = Berlin.date(11, 25, hour: 15)
         let comparisons = autumn(now: now).weekComparisons(now: now, calendar: Berlin.calendar, costBetween: costBetween(autumnRecords()))

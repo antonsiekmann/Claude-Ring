@@ -108,8 +108,9 @@ struct ShareCard: View {
                 .padding(.bottom, 26)
             HStack(alignment: .top, spacing: 56) {
                 ShareCardFigure(value: tokensText, label: "Tokens")
-                // Single answers measure no time; zero would look like a fault.
-                if content.workingTime > 0 {
+                // Single answers measure no time, and under half a minute reads
+                // "0 Min."; either would look like a fault.
+                if content.workingTime >= DailyDigest.minimumWorkingTime {
                     ShareCardFigure(value: WorkingTime.text(content.workingTime, locale: locale), label: "Arbeitszeit")
                 }
                 if let model = content.topModel {
