@@ -212,6 +212,42 @@ struct WorkingTimeTests {
         #expect(time.costPerHour == 18)
     }
 
+    @Test func `Measures one interval like a day of the statistics`() {
+        var records = sessionWithSubagents()
+        // A gap across midnight, a single answer and a session beside the main one.
+        records.append(answer(Berlin.date(day: 29, hour: 23, minute: 58), session: "late"))
+        records.append(answer(Berlin.date(day: 30, hour: 0, minute: 2), session: "late"))
+        records.append(answer(Berlin.date(day: 30, hour: 7), session: "single"))
+        records.append(answer(Berlin.date(day: 30, hour: 11, minute: 2), session: "beside"))
+        records.append(answer(Berlin.date(day: 30, hour: 11, minute: 6), session: "beside"))
+        let today = DateInterval(start: Berlin.date(day: 30, hour: 0), end: Berlin.now)
+
+        #expect(WorkingTime.seconds(in: today, records: records) == workingTime(records).today)
+        #expect(WorkingTime.seconds(in: today, records: records) == 120 + 600 + 240)
+    }
+
+    @Test func `Counts only the parts of gaps within the interval`() {
+        let records: [TokenUsageRecord] = [
+            answer(Berlin.date(day: 30, hour: 9, minute: 50)),
+            answer(Berlin.date(day: 30, hour: 9, minute: 57)),
+            // Four minutes across the start: one of them inside.
+            answer(Berlin.date(day: 30, hour: 10, minute: 1)),
+            answer(Berlin.date(day: 30, hour: 10, minute: 4)),
+            answer(Berlin.date(day: 30, hour: 10, minute: 11)),
+            answer(Berlin.date(day: 30, hour: 10, minute: 14)),
+            // Four minutes across the end: one of them inside.
+            answer(Berlin.date(day: 30, hour: 10, minute: 18)),
+            answer(Berlin.date(day: 30, hour: 12)),
+        ]
+        let interval = DateInterval(start: Berlin.date(day: 30, hour: 10), end: Berlin.date(day: 30, hour: 10, minute: 15))
+
+        #expect(WorkingTime.seconds(in: interval, records: records) == (1 + 3 + 3 + 1) * 60)
+        // Answers more than a pause away change nothing.
+        #expect(WorkingTime.seconds(in: interval, records: records.dropFirst().dropLast()) == 480)
+        // A shorter limit leaves the two gaps of three minutes.
+        #expect(WorkingTime.seconds(in: interval, records: records, pauseLimit: 180) == 360)
+    }
+
     @Test func `Writes hours and minutes, whole hours from ten hours on`() {
         let german = Locale(identifier: "de_DE")
 

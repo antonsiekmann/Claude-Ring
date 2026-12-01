@@ -197,6 +197,17 @@ struct TokenUsageWindow: Identifiable, Equatable, Sendable {
 
     let id: ID
     let totals: TokenUsageTotals
+    /// Today's and the week's rows: the most expensive projects, at most
+    /// `projectLimit`, for the tooltip.
+    var topProjects: [UsageShare] = []
+    /// The week's row: what the same span a week earlier cost, which its
+    /// tooltip compares with.
+    var previousWeekCost: Double?
+    /// Today's row: how long Claude Code worked today.
+    var workingTime: TimeInterval?
+
+    /// A few names keep the tooltip short; the statistics list them all.
+    static let projectLimit = 3
 
     var title: String {
         switch id {
@@ -293,23 +304,55 @@ final class TokenUsageStore {
 
     /// The windows the popover shows. The session and the week follow the
     /// limits' reset times, so they cover the same span as the ring and the
-    /// weekly card; without them, the week is the last seven days.
+    /// weekly card; without them, the week is the last seven days. Today's
+    /// and the week's rows also bring what their tooltips name: the most
+    /// expensive projects, today's working time and what the week cost a
+    /// week earlier up to the same point.
     func windows(for snapshot: UsageSnapshot?, now: Date = .now, calendar: Calendar = .current) -> [TokenUsageWindow] {
         var windows: [TokenUsageWindow] = []
         if let resetsAt = snapshot?.session?.resetsAt, resetsAt > now {
             windows.append(.init(id: .session, totals: totals(since: resetsAt.addingTimeInterval(-5 * 3_600))))
         }
-        windows.append(.init(id: .today, totals: totals(since: calendar.startOfDay(for: now))))
+        let today = calendar.startOfDay(for: now)
+        windows.append(.init(id: .today, totals: totals(since: today),
+                             topProjects: topProjects(since: today, limit: TokenUsageWindow.projectLimit),
+                             workingTime: workingTime(since: today, now: now)))
         if let resetsAt = snapshot?.weekly?.resetsAt, resetsAt > now {
-            windows.append(.init(id: .week, totals: totals(since: resetsAt.addingTimeInterval(-7 * 86_400))))
+            windows.append(week(.week, since: resetsAt.addingTimeInterval(-7 * 86_400), now: now))
         } else {
-            windows.append(.init(id: .sevenDays, totals: totals(since: now.addingTimeInterval(-7 * 86_400))))
+            windows.append(week(.sevenDays, since: now.addingTimeInterval(-7 * 86_400), now: now))
         }
         if let month = calendar.dateInterval(of: .month, for: now)?.start {
             windows.append(.init(id: .month, totals: totals(since: month)))
         }
         windows.append(.init(id: .thirtyDays, totals: totals(since: now.addingTimeInterval(-30 * 86_400))))
         return windows
+    }
+
+    /// The week's row from `start` up to now, with its most expensive
+    /// projects and what the same span a week earlier cost.
+    private func week(_ id: TokenUsageWindow.ID, since start: Date, now: Date) -> TokenUsageWindow {
+        TokenUsageWindow(id: id, totals: totals(since: start),
+                         topProjects: topProjects(since: start, limit: TokenUsageWindow.projectLimit),
+                         previousWeekCost: cost(in: WeekComparison.previousSpan(start: start, now: now)))
+    }
+
+    /// What the answers in `span` cost: from its start up to, not including, its end.
+    func cost(in span: Range<Date>) -> Double {
+        var cost = 0.0
+        for record in records[firstIndex(atOrAfter: span.lowerBound)...] {
+            guard record.date < span.upperBound else { break }
+            cost += record.cost
+        }
+        return cost
+    }
+
+    /// How long Claude Code worked from `start` up to `now`, measured like the
+    /// statistics' working time, for the tooltip of today's row.
+    func workingTime(since start: Date, now: Date = .now) -> TimeInterval {
+        // Only answers from a pause before the start on can reach into the span.
+        let nearby = records[firstIndex(atOrAfter: start.addingTimeInterval(-WorkingTime.pauseLimit))...]
+        return WorkingTime.seconds(in: DateInterval(start: start, end: max(start, now)), records: nearby)
     }
 
     /// What the answers of one session in `interval` cost, subagents included.
@@ -356,8 +399,8 @@ final class TokenUsageStore {
     }
 
     /// The most expensive projects from `start` up to now, at most `limit`,
-    /// for the tooltip of today's row. Named like in the statistics window,
-    /// after the shortest working folder among these answers.
+    /// for the tooltips of today's and the week's rows. Named like in the
+    /// statistics window, after the shortest working folder among these answers.
     func topProjects(since start: Date, limit: Int) -> [UsageShare] {
         var projects: [String: UsageShare] = [:]
         var total = 0.0

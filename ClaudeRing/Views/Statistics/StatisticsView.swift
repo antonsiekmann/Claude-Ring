@@ -93,7 +93,7 @@ struct StatisticsContent: View {
                 if let ledger, !ledger.days.isEmpty {
                     MonthsSection(months: ledger.months(calendar: calendar), coveredSince: ledger.coveredSinceDate(calendar: calendar),
                                   export: exportMonthsCSV)
-                    WeeksSection(weeks: ledger.weeks(calendar: calendar))
+                    WeeksSection(weeks: ledger.weeks(calendar: calendar), comparisons: ledger.weekComparisons(calendar: calendar))
                 }
 
                 UsageShareSection(
