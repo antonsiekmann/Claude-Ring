@@ -10,6 +10,7 @@ struct StatisticsView: View {
     let monitor: UsageMonitor
     var ledger: CostLedger?
     var exportCSV: (ProjectFilter.Option?) -> Void = { _ in }
+    var exportReport: (ProjectFilter.Option?) -> Void = { _ in }
     var exportHistoryCSV: () -> Void = {}
     var exportMonthsCSV: () -> Void = {}
 
@@ -21,7 +22,7 @@ struct StatisticsView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 StatisticsContent(tokenUsage: tokenUsage, settings: settings, monitor: monitor, ledger: ledger, exportCSV: exportCSV,
-                                  exportHistoryCSV: exportHistoryCSV, exportMonthsCSV: exportMonthsCSV,
+                                  exportReport: exportReport, exportHistoryCSV: exportHistoryCSV, exportMonthsCSV: exportMonthsCSV,
                                   scrollToTop: { proxy.scrollTo(Self.top, anchor: .top) })
                     .padding(20)
                     // Lines of numbers get hard to follow across a wide screen.
@@ -44,6 +45,8 @@ struct StatisticsContent: View {
     var ledger: CostLedger?
     /// Saves the daily rows of all projects, or of the one shown.
     var exportCSV: (ProjectFilter.Option?) -> Void = { _ in }
+    /// Saves the 30 days as a PDF report, of all projects or of the one shown.
+    var exportReport: (ProjectFilter.Option?) -> Void = { _ in }
     var exportHistoryCSV: () -> Void = {}
     var exportMonthsCSV: () -> Void = {}
     /// A day whose details show as if the pointer rested on it, for snapshot tests.
@@ -78,6 +81,7 @@ struct StatisticsContent: View {
             let summary = statistics.summary(planName: monitor.planName, projectName: project?.title)
             StatisticsHeader(
                 lastScan: tokenUsage.lastScan, canExport: !statistics.isEmpty, export: { exportCSV(project) },
+                exportReport: { exportReport(project) },
                 copySummary: {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(summary, forType: .string)
@@ -215,6 +219,7 @@ private struct StatisticsHeader: View {
     let lastScan: Date?
     let canExport: Bool
     let export: () -> Void
+    var exportReport: () -> Void = {}
     var copySummary: () -> Void = {}
     /// For sharing, as text.
     var summary = ""
@@ -231,22 +236,28 @@ private struct StatisticsHeader: View {
     @Environment(\.calendar) private var calendar
 
     var body: some View {
-        // Side by side when there is room, else the buttons below the title.
+        // Side by side when there is room, else the buttons below the title,
+        // and where even they don't fit, both exports in one menu.
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .center, spacing: 12) {
                 title
                 Spacer(minLength: 0)
                 projectPicker
                 buttons
+                exports(inMenu: false)
             }
             VStack(alignment: .leading, spacing: 10) {
-                HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    title
-                    Spacer(minLength: 0)
-                    projectPicker
-                }
+                titleRow
                 HStack(spacing: 8) {
                     buttons
+                    exports(inMenu: false)
+                }
+            }
+            VStack(alignment: .leading, spacing: 10) {
+                titleRow
+                HStack(spacing: 8) {
+                    buttons
+                    exports(inMenu: true)
                 }
             }
         }
@@ -266,6 +277,14 @@ private struct StatisticsHeader: View {
             // Numbers that changed meanwhile are being rendered already.
             guard !Task.isCancelled else { return }
             cardImage = image
+        }
+    }
+
+    private var titleRow: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            title
+            Spacer(minLength: 0)
+            projectPicker
         }
     }
 
@@ -328,12 +347,11 @@ private struct StatisticsHeader: View {
         StatisticsShareMenu(summary: summary, image: cardImage)
             .disabled(!canExport)
             .help("Die wichtigsten Zahlen als Text oder Bild teilen, etwa per Nachrichten oder AirDrop")
-        let exportHelp: LocalizedStringKey = project == nil
-            ? "Tokens und Kosten pro Tag und Modell als Tabelle sichern"
-            : "Tokens und Kosten dieses Projekts pro Tag und Modell als Tabelle sichern"
-        Button("Als CSV exportieren …", action: export)
-            .disabled(!canExport)
-            .help(exportHelp)
+    }
+
+    private func exports(inMenu: Bool) -> StatisticsExportButtons {
+        StatisticsExportButtons(isEnabled: canExport, isProject: project != nil, exportCSV: export, exportReport: exportReport,
+                                inMenu: inMenu)
     }
 }
 

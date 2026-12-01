@@ -1,4 +1,5 @@
 import AppKit
+import PDFKit
 import ServiceManagement
 import SwiftUI
 import Testing
@@ -937,6 +938,47 @@ struct ViewSnapshotTests {
         var longProject: ShareCardContent = project
         longProject.projectName = longName
         try Self.write(ShareCard(content: longProject), name: "statistics-share-card-project-long-name")
+    }
+
+    /// The PDF report of the busy month with branches, every page for all
+    /// projects, then the first page of one project, which leaves the
+    /// projects out. The pages are always light, so both halves look the
+    /// same; the PDF and its pages as drawn from it are written beside them.
+    /// Built step by step for the CI's compiler.
+    @Test(.enabled(if: directory != nil))
+    func `Render the statistics as a PDF report`() throws {
+        let folder: URL = try URL(filePath: #require(Self.directory))
+        var records: [TokenUsageRecord] = Self.statisticsRecords() + Self.workingTimeRecords()
+        for index in records.indices where index % 3 != 0 {
+            records[index].gitBranch = index % 2 == 0 ? "main" : "feature/pdf-report"
+        }
+        let statistics = TokenStatistics(records: records)
+        let report = StatisticsReport(records: records, statistics: statistics, projectName: nil, planName: "Max 5x", created: .now)
+        let pages: [StatisticsReportLayout.Page] = StatisticsReportLayout(report: report).pages
+        for (index, page) in pages.enumerated() {
+            try Self.write(StatisticsReportPage(report: report, page: page, number: index + 1, count: pages.count),
+                           name: "statistics-report-\(index + 1)")
+        }
+
+        let pdf: Data = try StatisticsReportPDF.data(report)
+        try pdf.write(to: folder.appending(path: "statistics-report.pdf"))
+        let document: PDFDocument = try #require(PDFDocument(data: pdf))
+        for index in 0..<document.pageCount {
+            let page: PDFPage = try #require(document.page(at: index))
+            let image: NSImage = page.thumbnail(of: NSSize(width: 1_191, height: 1_684), for: .mediaBox)
+            let png: Data = try #require(image.tiffRepresentation.flatMap(NSBitmapImageRep.init(data:))?
+                .representation(using: .png, properties: [:]))
+            try png.write(to: folder.appending(path: "statistics-report-pdf-\(index + 1).png"))
+        }
+
+        let projectRecords: [TokenUsageRecord] = ProjectFilter.records(records, of: "-Users-me-claude-ring")
+        let projectStatistics = TokenStatistics(records: projectRecords)
+        let project = StatisticsReport(records: projectRecords, statistics: projectStatistics, projectName: "claude-ring",
+                                       planName: nil, created: .now)
+        let projectPages: [StatisticsReportLayout.Page] = StatisticsReportLayout(report: project).pages
+        let projectFirst: StatisticsReportLayout.Page = try #require(projectPages.first)
+        try Self.write(StatisticsReportPage(report: project, page: projectFirst, number: 1, count: projectPages.count),
+                       name: "statistics-report-project")
     }
 
     /// Wide and at the window's minimum width with a day under the pointer,

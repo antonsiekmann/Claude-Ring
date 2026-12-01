@@ -42,6 +42,7 @@ final class StatisticsWindowController: NSWindowController, NSWindowDelegate {
         host.rootView = StatisticsView(
             tokenUsage: tokenUsage, settings: settings, monitor: monitor, ledger: ledger,
             exportCSV: { [weak self] project in self?.exportCSV(project: project) },
+            exportReport: { [weak self] project in self?.exportReport(project: project) },
             exportHistoryCSV: { [weak self] in self?.exportHistoryCSV() },
             exportMonthsCSV: { [weak self] in self?.exportMonthsCSV() }
         )
@@ -86,6 +87,22 @@ final class StatisticsWindowController: NSWindowController, NSWindowDelegate {
         save(csv, name: TokenUsageCSV.fileName(for: .now, calendar: calendar, project: project?.title))
     }
 
+    /// Saves the window's 30 days as a PDF report, where people choose: like
+    /// the CSV export only the project the window shows, if it shows one.
+    /// The numbers are those of the click; the pages are drawn once people
+    /// chose where they go.
+    private func exportReport(project: ProjectFilter.Option?) {
+        let calendar = Calendar.current
+        let now = Date.now
+        let records = ProjectFilter.records(tokenUsage.records, of: project?.id)
+        let statistics = TokenStatistics(records: records, now: now, calendar: calendar)
+        let report = StatisticsReport(records: records, statistics: statistics, projectName: project?.title,
+                                      planName: monitor.planName, created: now)
+        save(name: StatisticsReport.fileName(for: now, calendar: calendar, project: project?.title), type: .pdf) {
+            try StatisticsReportPDF.data(report, calendar: calendar)
+        }
+    }
+
     /// Saves every reading of the limits' history as CSV.
     private func exportHistoryCSV() {
         guard let history = monitor.history else { return }
@@ -103,15 +120,20 @@ final class StatisticsWindowController: NSWindowController, NSWindowDelegate {
     }
 
     private func save(_ csv: String, name: String) {
+        save(name: name, type: .commaSeparatedText) { Data(csv.utf8) }
+    }
+
+    /// Asks where to save a file of `type`, then writes what `contents` makes there.
+    private func save(name: String, type: UTType, contents: @escaping @MainActor () throws -> Data) {
         guard let window else { return }
         let panel = NSSavePanel()
-        panel.allowedContentTypes = [.commaSeparatedText]
+        panel.allowedContentTypes = [type]
         panel.canCreateDirectories = true
         panel.nameFieldStringValue = name
         Task {
             guard await panel.beginSheetModal(for: window) == .OK, let url = panel.url else { return }
             do {
-                try Data(csv.utf8).write(to: url, options: .atomic)
+                try contents().write(to: url, options: .atomic)
             } catch {
                 _ = await NSAlert(error: error).beginSheetModal(for: window)
             }

@@ -3121,6 +3121,26 @@
         }
       }
     },
+    "Bericht als PDF sichern …" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save Report as PDF…"
+          }
+        }
+      }
+    },
+    "Exportieren" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export"
+          }
+        }
+      }
+    },
     "Tokens und Kosten pro Tag und Modell als Tabelle sichern" : {
       "localizations" : {
         "en" : {
@@ -3137,6 +3157,166 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Save this project’s tokens and cost per day and model as a spreadsheet"
+          }
+        }
+      }
+    },
+    "Die 30 Tage als PDF-Bericht sichern, mit Kosten, Modellen, Projekten und den teuersten Sitzungen, etwa für eine Spesenabrechnung" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save the 30 days as a PDF report with cost, models, projects and the most expensive sessions, for example for an expense report"
+          }
+        }
+      }
+    },
+    "Die 30 Tage dieses Projekts als PDF-Bericht sichern, etwa um sie einem Kunden in Rechnung zu stellen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save this project’s 30 days as a PDF report, for example to bill a client"
+          }
+        }
+      }
+    },
+    "Die Tagesdaten als CSV-Tabelle oder die 30 Tage als PDF-Bericht sichern" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save the daily rows as a CSV spreadsheet or the 30 days as a PDF report"
+          }
+        }
+      }
+    },
+    "Claude Code · Bericht" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code · Report"
+          }
+        }
+      }
+    },
+    "Erstellt am" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Created"
+          }
+        }
+      }
+    },
+    "Kosten zu API-Listenpreisen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cost at API list prices"
+          }
+        }
+      }
+    },
+    "Alle Beträge in US-Dollar zu den API-Listenpreisen von Anthropic vom %@: so viel hätten dieselben Tokens über die API gekostet. Das ist nicht, was ein Claude-Abo kostet: Mit einem Abo fallen diese Beträge nicht an. Erfasst ist nur Claude Code auf diesem Mac." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All amounts in US dollars at Anthropic’s API list prices as of %@: what the same tokens would have cost through the API. This is not what a Claude subscription costs: with a subscription, these amounts aren’t charged. Only Claude Code on this Mac is counted."
+          }
+        }
+      }
+    },
+    "Arbeitszeit: die Zeit zwischen den Antworten derselben Sitzung, ihre Subagenten eingeschlossen. Pausen über %lld Minuten zählen nicht, gleichzeitige Sitzungen zählen jede für sich." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Working time: the time between the answers of the same session, its subagents included. Pauses of more than %lld minutes don’t count, and sessions running at the same time each count on their own."
+          }
+        }
+      }
+    },
+    "Teuerste Sitzungen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Most expensive sessions"
+          }
+        }
+      }
+    },
+    "Fortsetzung" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "continued"
+          }
+        }
+      }
+    },
+    "Branch" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Branch"
+          }
+        }
+      }
+    },
+    "Anteil" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share"
+          }
+        }
+      }
+    },
+    "Summe" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Total"
+          }
+        }
+      }
+    },
+    "„geschätzt“: Für dieses Modell kennt die App keine Listenpreise; sie sind nach seiner Modellfamilie geschätzt." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“estimated”: the app doesn’t know this model’s list prices and estimates them from its model family."
+          }
+        }
+      }
+    },
+    "Seite %lld von %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Page %1$lld of %2$lld"
+          }
+        }
+      }
+    },
+    "bericht" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "report"
           }
         }
       }
