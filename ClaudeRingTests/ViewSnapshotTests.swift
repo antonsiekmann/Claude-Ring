@@ -513,6 +513,11 @@ struct ViewSnapshotTests {
         settings.notifiesDailyDigest = true
         settings.dailyDigestHour = 21
         try Self.write(CostSettingsView(settings: settings).frame(width: 520), name: "settings-costs-daily-digest")
+
+        // 22:00 in the quiet hours from 22 to 7: the hint below the time.
+        settings.quietHoursEnabled = true
+        settings.dailyDigestHour = 22
+        try Self.write(CostSettingsView(settings: settings).frame(width: 520), name: "settings-costs-daily-digest-quiet-hours")
     }
 
     /// Long names and waits, a working folder and more sessions than rows.

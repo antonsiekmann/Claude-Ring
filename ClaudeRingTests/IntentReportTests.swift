@@ -292,6 +292,78 @@ struct DailyDigestReportTests {
     }
 }
 
+/// What the pause action answers, also when the quiet hours still hold
+/// notifications back once the pause is over.
+@MainActor
+struct PauseAnswerTests {
+    private let store = TestDefaults()
+
+    private func makeSettings(quietHours: Bool) -> AppSettings {
+        let settings = AppSettings(defaults: store.defaults)
+        settings.notificationsEnabled = true
+        settings.quietHoursEnabled = quietHours
+        return settings
+    }
+
+    /// Like the action: sets the pause, then answers.
+    private func answer(_ duration: PauseDuration, at now: Date, settings: AppSettings) -> String {
+        let until: Date? = duration.end(now: now, calendar: Berlin.calendar)
+        settings.notificationsPausedUntil = until
+        return PauseNotificationsIntent.answer(pausedUntil: until, settings: settings, now: now, calendar: Berlin.calendar)
+    }
+
+    private func pauseEnd(_ end: Date, now: Date) -> String {
+        StatusItemController.pauseEndText(end, now: now, calendar: Berlin.calendar)
+    }
+
+    /// The end of the night's quiet hours, 7:00, as the popover shows it.
+    private var morning: String {
+        var style = Date.FormatStyle(date: .omitted, time: .shortened)
+        style.timeZone = Berlin.calendar.timeZone
+        return Berlin.date(day: 2, hour: 7).formatted(style)
+    }
+
+    @Test func `Says until when the pause lasts`() {
+        let afternoon: Date = Berlin.date(hour: 14)
+        let quiet = makeSettings(quietHours: true)
+        let untilThree: String = pauseEnd(Berlin.date(hour: 15), now: afternoon)
+
+        #expect(answer(.oneHour, at: afternoon, settings: quiet) == "Mitteilungen von Claude Ring pausiert bis \(untilThree).")
+        #expect(answer(.resume, at: afternoon, settings: quiet) == "Mitteilungen von Claude Ring laufen wieder.")
+
+        // At night without quiet hours.
+        let night: Date = Berlin.date(hour: 23)
+        let open = makeSettings(quietHours: false)
+        let untilMidnight: String = pauseEnd(Berlin.date(day: 2, hour: 0), now: night)
+        #expect(answer(.oneHour, at: night, settings: open) == "Mitteilungen von Claude Ring pausiert bis \(untilMidnight).")
+    }
+
+    /// At 23:00, in the quiet hours from 22 to 7.
+    @Test func `Names the quiet hours that still hold notifications after the pause`() {
+        let settings = makeSettings(quietHours: true)
+        let night: Date = Berlin.date(hour: 23)
+        let untilMidnight: String = pauseEnd(Berlin.date(day: 2, hour: 0), now: night)
+
+        #expect(answer(.oneHour, at: night, settings: settings)
+            == "Mitteilungen von Claude Ring pausiert bis \(untilMidnight), danach Ruhezeit bis \(morning).")
+        #expect(answer(.resume, at: night, settings: settings) == "Pause beendet, aber bis \(morning) gilt noch die Ruhezeit.")
+
+        // A pause until 8:00 outlasts them.
+        let untilEight: String = pauseEnd(Berlin.date(day: 2, hour: 8), now: night)
+        #expect(answer(.untilTomorrow, at: night, settings: settings) == "Mitteilungen von Claude Ring pausiert bis \(untilEight).")
+    }
+
+    /// From 21:30, an hour reaches into the quiet hours from 22:00.
+    @Test func `Names the quiet hours a pause runs into`() {
+        let settings = makeSettings(quietHours: true)
+        let evening: Date = Berlin.date(hour: 21, minute: 30)
+        let untilHalfPastTen: String = pauseEnd(Berlin.date(hour: 22, minute: 30), now: evening)
+
+        #expect(answer(.oneHour, at: evening, settings: settings)
+            == "Mitteilungen von Claude Ring pausiert bis \(untilHalfPastTen), danach Ruhezeit bis \(morning).")
+    }
+}
+
 /// The projects the cost action offers, and how it finds them again by key.
 struct ClaudeCodeProjectQueryTests {
     /// 30 Nov 2026, 09:00 in Berlin.

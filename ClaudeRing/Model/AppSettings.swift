@@ -284,7 +284,12 @@ final class AppSettings {
     /// Monthly budgets of single projects, in the order they were added;
     /// none sends nothing.
     var projectBudgets: [ProjectBudget] {
-        didSet { defaults.set(try? JSONEncoder().encode(projectBudgets), forKey: Key.projectBudgets) }
+        didSet {
+            // An amount JSON can't hold, such as infinity, keeps what is stored
+            // rather than removing every budget.
+            guard let data = try? JSONEncoder().encode(projectBudgets) else { return }
+            defaults.set(data, forKey: Key.projectBudgets)
+        }
     }
     /// A look back at the week after the weekly limit started over.
     var notifiesWeeklyDigest: Bool {

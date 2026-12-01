@@ -433,11 +433,16 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
-    /// Announces the summary of a week that just ended.
-    func announceWeeklyDigest(_ summary: WeeklyDigest.Summary) {
-        guard settings.notificationsEnabled, settings.notifiesWeeklyDigest, isAuthorized else { return }
-        let text = WeeklyDigest.text(for: summary)
-        post(id: WeeklyDigest.notificationID, title: text.title, body: text.body)
+    /// After a weekly reset and after each scan: the week that ended, once.
+    /// Only asked while it can go out, so a pause, the quiet hours or
+    /// missing permission keep it for later.
+    func checkWeeklyDigest(samples: [UsageSample], records: [TokenUsageRecord], now: Date = .now, calendar: Calendar = .current) {
+        guard settings.notificationsEnabled, settings.notifiesWeeklyDigest,
+              !settings.notificationsArePaused(at: now, calendar: calendar), isAuthorized,
+              let end = WeeklyDigest.due(now: now, defaults: defaults)
+        else { return }
+        let text = WeeklyDigest.text(for: WeeklyDigest.summary(end: end, samples: samples, records: records))
+        post(id: WeeklyDigest.notificationID, title: text.title, body: text.body, now: now, calendar: calendar)
     }
 
     /// After each scan: the month before, once. Only asked while it can go
@@ -478,9 +483,10 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
     /// Announces every new version `availableVersion` reports, once each,
     /// until the task is cancelled. Also looks again when notifications
     /// become possible, so a version that arrived while they were off or not
-    /// allowed yet is announced then.
+    /// allowed yet is announced then, and when a pause or the quiet hours
+    /// change, so one they held comes when they are lifted.
     func announceUpdates(of availableVersion: @escaping @MainActor @Sendable () -> AppVersion?) async {
-        for await (version, _) in Observations({ (availableVersion(), self.canAnnounceUpdates) }) {
+        for await (version, _, _) in Observations({ (availableVersion(), self.canAnnounceUpdates, self.settings.notificationHold()) }) {
             if let version {
                 announceUpdate(version)
             }
@@ -491,6 +497,10 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
         settings.notificationsEnabled && settings.notifiesAboutUpdates && isAuthorized
     }
 
+    /// Tries a held update announcement again when the pause or the quiet
+    /// hours end.
+    @ObservationIgnored private var heldUpdateAnnouncement: Task<Void, Never>?
+
     /// Remembers the announced version, so it doesn't come again.
     private func announceUpdate(_ version: AppVersion) {
         guard settings.notificationsEnabled, settings.notifiesAboutUpdates else { return }
@@ -499,6 +509,19 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
             return
         }
         if let announced = defaults.string(forKey: Self.announcedVersionKey).flatMap(AppVersion.init), announced >= version {
+            return
+        }
+        // Held: not remembered yet, or posting would drop it for good.
+        if let hold = settings.notificationHold() {
+            let end = switch hold {
+            case .paused(let until), .quietHours(let until): until
+            }
+            heldUpdateAnnouncement?.cancel()
+            heldUpdateAnnouncement = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(max(0, end.timeIntervalSinceNow)))
+                guard !Task.isCancelled else { return }
+                self?.announceUpdate(version)
+            }
             return
         }
         defaults.set(version.description, forKey: Self.announcedVersionKey)

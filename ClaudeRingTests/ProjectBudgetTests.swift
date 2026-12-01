@@ -317,6 +317,16 @@ struct ProjectBudgetSettingsTests {
         #expect(AppSettings(defaults: store.defaults).projectBudgets.isEmpty)
     }
 
+    /// JSON has no infinity: writing nothing would remove every budget.
+    @Test func `Keeps the stored budgets when an amount can't be written`() {
+        let settings = AppSettings(defaults: store.defaults)
+        settings.projectBudgets = [budget(), budget(shop, name: "shop", amount: 300)]
+
+        settings.projectBudgets[1].amount = .infinity
+
+        #expect(AppSettings(defaults: store.defaults).projectBudgets == [budget(), budget(shop, name: "shop", amount: 300)])
+    }
+
     @Test func `Reads the transcripts for project budgets only with notifications on`() {
         let settings = AppSettings(defaults: store.defaults)
         settings.showsTokenUsage = false
@@ -328,5 +338,26 @@ struct ProjectBudgetSettingsTests {
         #expect(settings.readsTokenUsage)
         settings.projectBudgets = []
         #expect(!settings.readsTokenUsage)
+    }
+}
+
+/// What the amount fields under Einstellungen ▸ Kosten keep.
+struct BudgetAmountTests {
+    /// "1e309" or "∞" typed into a field parse as infinity.
+    @Test func `Keeps an amount typed as infinity finite`() throws {
+        let format = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(0...2))
+        let typed: Double = try format.parseStrategy.parse("1e309")
+
+        #expect(BudgetAmount.clamped(typed) == 1_000_000)
+        #expect(BudgetAmount.clamped(.infinity) == 1_000_000)
+        #expect(BudgetAmount.clamped(-.infinity) == 1)
+        #expect(BudgetAmount.clamped(.nan) == 1)
+    }
+
+    @Test func `Keeps amounts from 1 to 1,000,000 dollars as they are`() {
+        #expect(BudgetAmount.clamped(250.5) == 250.5)
+        #expect(BudgetAmount.clamped(1_000_000) == 1_000_000)
+        #expect(BudgetAmount.clamped(0) == 1)
+        #expect(BudgetAmount.clamped(2_500_000) == 1_000_000)
     }
 }

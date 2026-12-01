@@ -90,6 +90,85 @@ struct DailyDigestTests {
         #expect(due(wednesday, at: Berlin.date(day: 2, hour: 20)) != nil)
     }
 
+    /// Quiet hours from 22:00 held the day's digest past midnight.
+    @Test func `Brings the day before the next morning when it was held past midnight`() throws {
+        let summary = try #require(due(tuesday, at: Berlin.date(day: 2, hour: 7), hour: 22))
+
+        #expect(summary.day == midnight)
+        #expect(summary.cost == 2)
+        #expect(summary.isYesterday)
+        #expect(DailyDigest.text(for: summary).title == "Dein gestriger Tag mit Claude Code")
+        #expect(due(tuesday, at: Berlin.date(day: 2, hour: 7, minute: 2), hour: 22) == nil)
+
+        // In the evening it's the new day's turn.
+        let wednesday: [TokenUsageRecord] = tuesday + [answer(Berlin.date(day: 2, hour: 9), cost: 3)]
+        let evening: DailyDigest.Summary? = due(wednesday, at: Berlin.date(day: 2, hour: 22), hour: 22)
+        #expect(evening?.cost == 3)
+        #expect(evening?.isYesterday == false)
+    }
+
+    @Test func `Brings the day before only until noon`() {
+        #expect(due(tuesday, at: Berlin.date(day: 2, hour: 12), hour: 22) == nil)
+        #expect(due(tuesday, at: Berlin.date(day: 2, hour: 11, minute: 59), hour: 22)?.day == midnight)
+    }
+
+    @Test func `Doesn't bring a day again the next morning that came in the evening`() {
+        #expect(due(tuesday, at: Berlin.date(day: 1, hour: 22), hour: 22) != nil)
+        #expect(due(tuesday, at: Berlin.date(day: 2, hour: 7), hour: 22) == nil)
+    }
+
+    /// Like a day without answers in the evening; the morning's own answers
+    /// wait for their evening.
+    @Test func `Only marks a day before without answers`() {
+        let early: [TokenUsageRecord] = [answer(Berlin.date(day: 2, hour: 6)), answer(Berlin.date(day: 2, hour: 6, minute: 3))]
+
+        #expect(due(early, at: Berlin.date(day: 2, hour: 7), hour: 22) == nil)
+        #expect(store.defaults.string(forKey: DailyDigest.reportedKey) == "2026-12-01")
+        #expect(due(early, at: Berlin.date(day: 2, hour: 22), hour: 22)?.day == Berlin.date(day: 2, hour: 0))
+    }
+
+    /// Up to midnight, with the day's bar as "Wochenlimit pro Tag" shows it
+    /// in the morning: what came after midnight is today's.
+    @Test func `Sums up the whole day before`() throws {
+        let records: [TokenUsageRecord] = [
+            answer(Berlin.date(day: 1, hour: 23, minute: 50)),
+            answer(Berlin.date(day: 1, hour: 23, minute: 54)),
+            answer(Berlin.date(day: 1, hour: 23, minute: 58)),
+            answer(Berlin.date(day: 2, hour: 0, minute: 1), cost: 4),
+        ]
+        let samples: [UsageSample] = [
+            weekly(Berlin.date(month: 11, day: 30, hour: 23), 40),
+            weekly(Berlin.date(day: 1, hour: 19), 46),
+            weekly(Berlin.date(day: 2, hour: 6, minute: 30), 47),
+        ]
+        let morning: Date = Berlin.date(day: 2, hour: 7)
+
+        let summary = try #require(DailyDigest.due(hour: 22, records: records, samples: samples, now: morning,
+                                                   calendar: Berlin.calendar, defaults: store.defaults))
+
+        #expect(summary.day == midnight)
+        #expect(summary.cost == 3)
+        #expect(summary.tokens == 30_000)
+        // Ten minutes up to midnight; the one after it belongs to today.
+        #expect(summary.workingTime == 600)
+        #expect(summary.weeklyPoints == 6)
+    }
+
+    /// From 22:00 the night's quiet hours keep the digest until the morning;
+    /// quiet hours that end the same evening only delay it.
+    @Test func `Knows when quiet hours hold the digest overnight`() {
+        let night: QuietHours = .standard
+        #expect(DailyDigest.isHeldOvernight(hour: 22, by: night, calendar: Berlin.calendar))
+        #expect(DailyDigest.isHeldOvernight(hour: 23, by: night, calendar: Berlin.calendar))
+        #expect(!DailyDigest.isHeldOvernight(hour: 21, by: night, calendar: Berlin.calendar))
+        #expect(!DailyDigest.isHeldOvernight(hour: 22, by: nil, calendar: Berlin.calendar))
+
+        let evening = QuietHours(start: 18 * 60, end: 21 * 60)
+        #expect(!DailyDigest.isHeldOvernight(hour: 20, by: evening, calendar: Berlin.calendar))
+        let untilMidnight = QuietHours(start: 22 * 60, end: 0)
+        #expect(DailyDigest.isHeldOvernight(hour: 22, by: untilMidnight, calendar: Berlin.calendar))
+    }
+
     @Test func `Sums up the day so far, with its working time and the weekly limit`() throws {
         let records: [TokenUsageRecord] = [
             answer(Berlin.date(month: 11, day: 30, hour: 23, minute: 58), cost: 5),
@@ -358,6 +437,56 @@ struct DailyDigestNotifierTests {
         check(relaunched, at: Berlin.date(day: 1, hour: 22))
 
         #expect(identifiers == [DailyDigest.notificationID])
+    }
+
+    /// Every two minutes, like the scans of the transcripts.
+    private func scan(_ notifier: UsageNotifier, from start: Date, to end: Date) {
+        var now: Date = start
+        while now <= end {
+            check(notifier, at: now)
+            now = now.addingTimeInterval(120)
+        }
+    }
+
+    /// 22:00 lies in the quiet hours from 22 to 7, which hold every
+    /// evening's digest past midnight.
+    @Test func `Sends the day the quiet hours held past midnight the next morning`() async throws {
+        let settings = makeSettings()
+        settings.dailyDigestHour = 22
+        settings.quietHoursEnabled = true
+        let notifier = await makeNotifier(settings)
+
+        scan(notifier, from: Berlin.date(day: 1, hour: 18), to: Berlin.date(day: 2, hour: 6, minute: 58))
+        #expect(collected.requests.isEmpty)
+
+        scan(notifier, from: Berlin.date(day: 2, hour: 7), to: Berlin.date(day: 2, hour: 12))
+        let request = try #require(collected.requests.first)
+        #expect(identifiers == [DailyDigest.notificationID])
+        #expect(request.content.title == "Dein gestriger Tag mit Claude Code")
+        #expect(request.content.body.contains("zu API-Preisen"))
+    }
+
+    /// "Bis morgen früh" in the evening: the day comes when the pause ends.
+    @Test func `Sends the day before after a pause that lasted past midnight`() async {
+        let settings = makeSettings()
+        settings.notificationsPausedUntil = Berlin.date(day: 2, hour: 8)
+        let notifier = await makeNotifier(settings)
+
+        scan(notifier, from: Berlin.date(day: 1, hour: 19), to: Berlin.date(day: 2, hour: 7, minute: 58))
+        #expect(collected.requests.isEmpty)
+
+        scan(notifier, from: Berlin.date(day: 2, hour: 8), to: Berlin.date(day: 2, hour: 10))
+        #expect(collected.requests.map(\.content.title) == ["Dein gestriger Tag mit Claude Code"])
+    }
+
+    @Test func `Sends the day before when the Mac slept through the evening`() async {
+        let notifier = await makeNotifier(makeSettings())
+
+        check(notifier, at: Berlin.date(day: 1, hour: 18))
+        check(notifier, at: Berlin.date(day: 2, hour: 9))
+        check(notifier, at: Berlin.date(day: 2, hour: 9, minute: 2))
+
+        #expect(collected.requests.map(\.content.title) == ["Dein gestriger Tag mit Claude Code"])
     }
 
     @Test func `Opens the statistics when clicked, like the other digests`() {

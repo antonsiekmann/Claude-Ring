@@ -109,11 +109,14 @@ struct NotificationPauseTests {
         await notifier.refreshAuthorization()
 
         settings.notifiesWeeklyDigest = true
-        let summary = WeeklyDigest.Summary(end: .now, peakPercent: 80, tokens: 5_000, cost: 12)
+        // The weekly limit started over an hour ago.
+        let end: Date = Date.now.addingTimeInterval(-3_600)
+        WeeklyDigest.endedWeek(newReset: end, defaults: store.defaults)
+        WeeklyDigest.endedWeek(newReset: end.addingTimeInterval(7 * 86_400), defaults: store.defaults)
 
         settings.notificationsPausedUntil = .now.addingTimeInterval(3_600)
         #expect(settings.notificationsArePaused())
-        notifier.announceWeeklyDigest(summary)
+        notifier.checkWeeklyDigest(samples: [], records: [])
         #expect(collected.requests.isEmpty)
         // Asked for, so it comes anyway.
         notifier.sendTest()
@@ -121,7 +124,7 @@ struct NotificationPauseTests {
 
         settings.notificationsPausedUntil = .now.addingTimeInterval(-1)
         #expect(!settings.notificationsArePaused())
-        notifier.announceWeeklyDigest(summary)
+        notifier.checkWeeklyDigest(samples: [], records: [])
         #expect(collected.requests.map(\.identifier) == ["test", WeeklyDigest.notificationID])
     }
 }

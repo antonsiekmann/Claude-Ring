@@ -25,7 +25,7 @@ struct CostSettingsView: View {
     private var budget: Binding<Double> {
         Binding(
             get: { settings.dailyBudget ?? 100 },
-            set: { settings.dailyBudget = max(1, $0) }
+            set: { settings.dailyBudget = BudgetAmount.clamped($0) }
         )
     }
 
@@ -40,7 +40,7 @@ struct CostSettingsView: View {
     private var weeklyBudget: Binding<Double> {
         Binding(
             get: { settings.weeklyBudget ?? 500 },
-            set: { settings.weeklyBudget = max(1, $0) }
+            set: { settings.weeklyBudget = BudgetAmount.clamped($0) }
         )
     }
 
@@ -55,7 +55,7 @@ struct CostSettingsView: View {
     private var expensiveSessionAmount: Binding<Double> {
         Binding(
             get: { settings.expensiveSessionAmount ?? 50 },
-            set: { settings.expensiveSessionAmount = max(1, $0) }
+            set: { settings.expensiveSessionAmount = BudgetAmount.clamped($0) }
         )
     }
 
@@ -133,6 +133,12 @@ struct CostSettingsView: View {
                             Text(DailyDigest.hourText(hour)).tag(hour)
                         }
                     }
+                    // The quiet hours hold it past midnight; the morning brings the day before.
+                    if DailyDigest.isHeldOvernight(hour: settings.dailyDigestHour, by: settings.quietHours) {
+                        Label("Diese Uhrzeit liegt in der Ruhezeit, daher kommt der Tagesrückblick erst am nächsten Morgen.",
+                              systemImage: "moon.zzz")
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 Toggle("Wochenrückblick nach dem Reset", isOn: $settings.notifiesWeeklyDigest)
                 Toggle("Monatsrückblick am Monatsanfang", isOn: $settings.notifiesMonthlyDigest)
@@ -145,6 +151,18 @@ struct CostSettingsView: View {
             .disabled(!settings.notificationsEnabled)
         }
         .formStyle(.grouped)
+    }
+}
+
+/// What the amount fields keep: 1 to 1,000,000 US dollars. "∞" or "1e309"
+/// typed into one parse as infinity, which the settings can't store.
+enum BudgetAmount {
+    static let range: ClosedRange<Double> = 1...1_000_000
+
+    static func clamped(_ amount: Double) -> Double {
+        // NaN would pass min and max unchanged.
+        guard !amount.isNaN else { return range.lowerBound }
+        return min(max(amount, range.lowerBound), range.upperBound)
     }
 }
 
@@ -214,7 +232,7 @@ private struct ProjectBudgetRows: View {
             get: { settings.projectBudgets.first { $0.project == project }?.amount ?? ProjectBudget.defaultAmount },
             set: { amount in
                 guard let index = settings.projectBudgets.firstIndex(where: { $0.project == project }) else { return }
-                settings.projectBudgets[index].amount = max(1, amount)
+                settings.projectBudgets[index].amount = BudgetAmount.clamped(amount)
             }
         )
     }
