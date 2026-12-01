@@ -38,6 +38,7 @@ struct ViewSnapshotTests {
             ))),
             ("settings-popover", AnyView(PopoverSettingsView(settings: settings))),
             ("settings-notifications", AnyView(NotificationSettingsView(settings: settings, notifier: notifier))),
+            ("settings-costs", AnyView(CostSettingsView(settings: settings))),
             ("settings-claudecode", AnyView(ClaudeCodeSettingsView(
                 monitor: monitor,
                 installer: HookInstaller(paths: .init(home: FileManager.default.temporaryDirectory.appending(path: "home-\(UUID())"))),
@@ -399,19 +400,36 @@ struct ViewSnapshotTests {
                        name: "settings-notifications-forecast")
     }
 
+    /// The Kosten tab with notifications off: the note that leads to the
+    /// Mitteilungen tab above the dimmed groups, which keep their amounts.
+    /// Then with notifications on and everything in it switched on.
+    @Test(.enabled(if: directory != nil))
+    func `Render the cost tab`() throws {
+        let settings = AppSettings(defaults: store.defaults)
+        settings.dailyBudget = 100
+        settings.expensiveSessionAmount = 50
+        settings.notifiesDailyDigest = true
+        try Self.write(CostSettingsView(settings: settings).frame(width: 520), name: "settings-costs-notifications-off")
+
+        settings.notificationsEnabled = true
+        settings.weeklyBudget = 500
+        let budgets: [ProjectBudget] = [ProjectBudget(project: "-Users-me-claude-ring", name: "claude-ring", amount: 200)]
+        settings.projectBudgets = budgets
+        settings.notifiesWeeklyDigest = true
+        settings.notifiesMonthlyDigest = true
+        try Self.write(CostSettingsView(settings: settings).frame(width: 520), name: "settings-costs-everything")
+    }
+
     /// The daily and the weekly budget and expensive sessions switched on,
     /// each with its amount.
     @Test(.enabled(if: directory != nil))
-    func `Render the budgets in the notification settings`() async throws {
+    func `Render the budgets in the cost settings`() throws {
         let settings = AppSettings(defaults: store.defaults)
         settings.notificationsEnabled = true
         settings.dailyBudget = 100
         settings.weeklyBudget = 500
         settings.expensiveSessionAmount = 50
-        let notifier = UsageNotifier(settings: settings, defaults: store.defaults, authorizationStatus: { .authorized })
-        await notifier.refreshAuthorization()
-        try Self.write(NotificationSettingsView(settings: settings, notifier: notifier).frame(width: 520),
-                       name: "settings-notifications-budgets")
+        try Self.write(CostSettingsView(settings: settings).frame(width: 520), name: "settings-costs-budgets")
     }
 
     /// Monthly budgets below the weekly one: for a project with a long name
@@ -420,7 +438,7 @@ struct ViewSnapshotTests {
     /// notification, which show only that project. Built step by step for
     /// the CI's compiler.
     @Test(.enabled(if: directory != nil))
-    func `Render the project budgets`() async throws {
+    func `Render the project budgets`() throws {
         let settings = AppSettings(defaults: store.defaults)
         settings.notificationsEnabled = true
         settings.weeklyBudget = 500
@@ -438,10 +456,8 @@ struct ViewSnapshotTests {
         records.append(longAnswer)
         let tokens = TokenUsageStore(directory: FileManager.default.temporaryDirectory.appending(path: "budgets-\(UUID())"))
         tokens.showPreview(records: records)
-        let notifier = UsageNotifier(settings: settings, defaults: store.defaults, authorizationStatus: { .authorized })
-        await notifier.refreshAuthorization()
-        try Self.write(NotificationSettingsView(settings: settings, notifier: notifier, tokenUsage: tokens).frame(width: 520),
-                       name: "settings-notifications-project-budgets")
+        try Self.write(CostSettingsView(settings: settings, tokenUsage: tokens).frame(width: 520),
+                       name: "settings-costs-project-budgets")
 
         let request = StatisticsProjectRequest()
         request.show("-Users-me-claude-ring")
@@ -450,18 +466,15 @@ struct ViewSnapshotTests {
             .padding(20).frame(width: StatisticsView.minimumSize.width), name: "statistics-project-from-budget")
     }
 
-    /// The evening summary switched on, with its time and its paragraph
-    /// under the cost section.
+    /// The evening summary switched on, with its time and the summaries'
+    /// footer.
     @Test(.enabled(if: directory != nil))
-    func `Render the daily digest in the notification settings`() async throws {
+    func `Render the daily digest in the cost settings`() throws {
         let settings = AppSettings(defaults: store.defaults)
         settings.notificationsEnabled = true
         settings.notifiesDailyDigest = true
         settings.dailyDigestHour = 21
-        let notifier = UsageNotifier(settings: settings, defaults: store.defaults, authorizationStatus: { .authorized })
-        await notifier.refreshAuthorization()
-        try Self.write(NotificationSettingsView(settings: settings, notifier: notifier).frame(width: 520),
-                       name: "settings-notifications-daily-digest")
+        try Self.write(CostSettingsView(settings: settings).frame(width: 520), name: "settings-costs-daily-digest")
     }
 
     /// Long names and waits, a working folder and more sessions than rows.

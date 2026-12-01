@@ -1,7 +1,7 @@
 import Foundation
 
 /// A monthly budget for one project: US dollars at API list prices per
-/// calendar month, from Settings ▸ Mitteilungen ▸ Kosten.
+/// calendar month, from Settings ▸ Kosten.
 struct ProjectBudget: Codable, Equatable, Sendable, Identifiable {
     /// The key of the project's transcripts folder, as in the statistics'
     /// project menu.

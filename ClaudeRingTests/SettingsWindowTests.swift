@@ -41,7 +41,7 @@ struct SettingsWindowTests {
         defer { window.orderOut(nil) }
         spin(0.3)
 
-        for index in [1, 2, 3, 4, 0, 4, 1, 2, 3, 0] {
+        for index in [1, 2, 3, 4, 5, 0, 5, 4, 1, 2, 3, 0] {
             tabs.selectedTabViewItemIndex = index
             spin(0.35) // the animation takes 0.2 s
             let expected = fitted(try #require(tabs.tabViewItems[index].viewController).preferredContentSize.height, in: window)
@@ -59,7 +59,7 @@ struct SettingsWindowTests {
         defer { window.orderOut(nil) }
         spin(0.3)
 
-        for index in [1, 3, 0, 2, 4, 1, 2] {
+        for index in [1, 3, 0, 5, 2, 4, 1, 2] {
             tabs.selectedTabViewItemIndex = index
             spin(0.04) // faster than the animation
         }
@@ -130,12 +130,55 @@ struct SettingsWindowTests {
         let controller = makeController()
         let window = try #require(controller.window)
         let tabs = try #require(window.contentViewController as? NSTabViewController)
+        window.alphaValue = 0
+        window.orderFrontRegardless()
+        defer { window.orderOut(nil) }
 
-        tabs.selectedTabViewItemIndex = 3
+        tabs.selectedTabViewItemIndex = 4
+        spin(0.3)
 
         let toolbar = try #require(window.toolbar)
-        #expect(toolbar.items.map(\.label) == ["Allgemein", "Menüleiste", "Popover", "Mitteilungen", "Claude Code"])
-        #expect(toolbar.selectedItemIdentifier == toolbar.items[3].itemIdentifier)
+        #expect(toolbar.items.map(\.label) == ["Allgemein", "Menüleiste", "Popover", "Mitteilungen", "Kosten", "Claude Code"])
+        #expect(toolbar.selectedItemIdentifier == toolbar.items[4].itemIdentifier)
+        // All of them fit the window's width, none in an overflow menu.
+        #expect(toolbar.visibleItems?.count == toolbar.items.count)
+    }
+
+    /// Notifications and buttons open a tab by its case, so each case has to
+    /// match the tab's place in the toolbar.
+    @Test func `Opens each tab by its case`() throws {
+        let controller = makeController()
+        let window = try #require(controller.window)
+        let tabs = try #require(window.contentViewController as? SettingsTabViewController)
+        let toolbar = try #require(window.toolbar)
+        let expected: [(SettingsWindowController.Tab, String)] = [
+            (.general, "Allgemein"), (.menuBar, "Menüleiste"), (.popover, "Popover"),
+            (.notifications, "Mitteilungen"), (.costs, "Kosten"), (.claudeCode, "Claude Code"),
+        ]
+
+        #expect(tabs.tabViewItems.count == expected.count)
+        for (tab, label) in expected {
+            tabs.select(tab)
+            #expect(tabs.tabViewItems[tabs.selectedTabViewItemIndex].label == label)
+            #expect(toolbar.selectedItemIdentifier == toolbar.items[tab.rawValue].itemIdentifier)
+        }
+    }
+
+    /// With notifications off, the note in the Kosten tab leads to the
+    /// Mitteilungen tab, where they get switched on.
+    @Test func `Leads from the cost tab to the switch for notifications`() throws {
+        let controller = makeController()
+        let window = try #require(controller.window)
+        let tabs = try #require(window.contentViewController as? SettingsTabViewController)
+        tabs.select(.costs)
+        let item = tabs.tabViewItems[SettingsWindowController.Tab.costs.rawValue]
+        let costs = try #require(item.viewController as? NSHostingController<SettingsTabContent<CostSettingsView>>)
+
+        costs.rootView.content.openNotifications()
+
+        let notifications = SettingsWindowController.Tab.notifications.rawValue
+        #expect(tabs.selectedTabViewItemIndex == notifications)
+        #expect(window.toolbar?.selectedItemIdentifier == window.toolbar?.items[notifications].itemIdentifier)
     }
 
     private func spin(_ seconds: TimeInterval) {
