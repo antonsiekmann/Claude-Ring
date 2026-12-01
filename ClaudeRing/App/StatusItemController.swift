@@ -99,9 +99,13 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
             settings: settings,
             sessions: sessions,
             updater: updater,
-            openSettings: { [weak self] in self?.openSettingsFromPopover() },
-            // A session row brought its terminal forward, which keeps the
-            // focus. Torn off as a window, the popover stays.
+            openSettings: { [weak self] in
+                guard let self else { return }
+                self.openWindowFromPopover(self.openSettings)
+            },
+            // A session row brought its terminal forward, or a link the
+            // browser, which keeps the focus. Torn off as a window, the
+            // popover stays.
             closePopover: { [weak self] in
                 guard let self, !self.popover.isDetached else { return }
                 self.previousApp = nil
@@ -114,12 +118,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
             layout: popoverLayout,
             openStatistics: { [weak self] in
                 guard let self else { return }
-                // Its window takes the focus, also when it was open already.
-                self.previousApp = nil
-                if !self.popover.isDetached {
-                    self.popover.performClose(nil)
-                }
-                self.openStatistics()
+                self.openWindowFromPopover(self.openStatistics)
             }
         ))
         hostingController.sizingOptions = .preferredContentSize
@@ -305,6 +304,9 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         monitor.refreshIfStale()
         tokenUsage?.refreshIfStale()
         anthropicStatus?.refreshIfStale()
+        // Opening it doesn't activate the app; what reads System Settings
+        // again on activation, such as the login item, does so now.
+        NotificationCenter.default.post(name: AppActivation.popoverWillShowNotification, object: nil)
         if let screen = button.window?.screen ?? NSScreen.main {
             popoverLayout.maxHeight = screen.visibleFrame.height - Self.popoverScreenMargin
         }
@@ -551,11 +553,17 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         openStatistics()
     }
 
-    private func openSettingsFromPopover() {
+    /// The settings or the statistics take the focus, also when their window
+    /// was open already. Activation is only a request; it goes out while the
+    /// popover still holds the keyboard after the click or ⌘, in it. The
+    /// window's own request comes after it took the keyboard from the
+    /// popover, which leaves the app, not yet active, without a key window.
+    private func openWindowFromPopover(_ open: () -> Void) {
         previousApp = nil
+        NSApp.activate()
         if !popover.isDetached {
             popover.performClose(nil)
         }
-        openSettings()
+        open()
     }
 }

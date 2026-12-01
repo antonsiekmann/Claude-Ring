@@ -97,12 +97,12 @@ final class AppUpdater {
         Task { await check(isManual: true) }
     }
 
-    /// Installs the available release and restarts, or opens its page when
-    /// the app cannot replace itself.
-    func install() {
+    /// Installs the available release and restarts, or opens its page with
+    /// `openPage` when the app cannot replace itself.
+    func install(openPage: (URL) -> Void = { NSWorkspace.shared.open($0) }) {
         guard let release = availableRelease, !isInstalling else { return }
         guard canInstall, let download = release.download else {
-            NSWorkspace.shared.open(release.pageURL)
+            openPage(release.pageURL)
             return
         }
 

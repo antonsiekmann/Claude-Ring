@@ -161,6 +161,19 @@ struct LaunchAtLoginTests {
         #expect(!launchAtLogin.isEnabled)
         #expect(!launchAtLogin.requiresApproval)
     }
+
+    /// The popover takes the keyboard without activating the app, so coming
+    /// back to it alone posts no `didBecomeActiveNotification`.
+    @Test func `Notices a change in System Settings when the popover opens`() {
+        var systemStatus = SMAppService.Status.requiresApproval
+        let launchAtLogin = LaunchAtLogin(readStatus: { systemStatus }, notificationCenter: center)
+        #expect(launchAtLogin.requiresApproval)
+
+        systemStatus = .enabled
+        center.post(name: AppActivation.popoverWillShowNotification, object: nil)
+
+        #expect(launchAtLogin.isEnabled)
+    }
 }
 
 struct AppMoverTests {

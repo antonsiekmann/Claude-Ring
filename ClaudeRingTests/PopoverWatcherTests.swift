@@ -101,11 +101,13 @@ struct PopoverWatcherTests {
     private let workspaceCenter = NotificationCenter()
     private let clock = TestClock()
 
-    private func makeWatcher(focus: PopoverFocus = FocusRecorder().focus, screenshot: Bool = false) -> PopoverWatcher {
+    private func makeWatcher(
+        focus: PopoverFocus = FocusRecorder().focus, screenshotUI: @escaping @MainActor (NSPoint) -> Bool = { _ in false }
+    ) -> PopoverWatcher {
         let clock = clock
         return PopoverWatcher(
             focus: focus, monitoring: monitoring, appCenter: appCenter, workspaceCenter: workspaceCenter,
-            ownProcess: ProcessInfo.processInfo.processIdentifier, uptime: { clock.now }, isTakingScreenshot: { screenshot }
+            ownProcess: ProcessInfo.processInfo.processIdentifier, uptime: { clock.now }, isScreenshotUI: screenshotUI
         )
     }
 
@@ -203,15 +205,48 @@ struct PopoverWatcherTests {
         #expect(!popover.isShown)
     }
 
-    @Test func `Leaves the popover to the screenshot overlay`() throws {
+    @Test func `Leaves the popover to a click on the screenshot UI`() throws {
         var events: [PopoverOutsideEvent] = []
-        let watcher = makeWatcher(screenshot: true)
+        let watcher = makeWatcher(screenshotUI: { _ in true })
         watcher.start(windows: Self.noWindows) { events.append($0) }
         defer { watcher.stop() }
 
         monitoring.clickInOtherApp(try #require(PopoverFixture.mouseDown(in: nil, .rightMouseDown)))
 
         #expect(events == [.mouseDown(.screenshot)])
+    }
+
+    /// The screenshot UI's process runs on for seconds after a capture and
+    /// through a whole recording; the click back into the app in front, which
+    /// switches no app, must close the popover all the same.
+    @Test func `A click elsewhere closes the popover while the screenshot UI still runs`() async throws {
+        let anchor = PopoverFixture.window(x: -10_000)
+        defer { anchor.orderOut(nil) }
+        let popover = PopoverFixture.popover()
+        let anchorView = try #require(anchor.contentView)
+        popover.show(relativeTo: anchorView.bounds, of: anchorView, preferredEdge: .minY)
+        defer { popover.performClose(nil) }
+        // The first click goes to the screenshot overlay, the next one elsewhere.
+        var screenshotUIUnderPointer = [true, false]
+        var events: [PopoverOutsideEvent] = []
+        let watcher = makeWatcher(screenshotUI: { _ in screenshotUIUnderPointer.removeFirst() })
+        watcher.start(windows: .init(popover: { popover.contentViewController?.view.window }, statusItem: { anchor })) { event in
+            events.append(event)
+            if PopoverDismissal.shouldClose(after: event, isAttached: popover.isShown && !popover.isDetached) {
+                popover.performClose(nil)
+            }
+        }
+        defer { watcher.stop() }
+
+        monitoring.clickInOtherApp(try #require(PopoverFixture.mouseDown(in: nil)))
+        #expect(popover.isShown)
+        monitoring.clickInOtherApp(try #require(PopoverFixture.mouseDown(in: nil)))
+        for _ in 0..<3_000 where popover.isShown {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+
+        #expect(events == [.mouseDown(.screenshot), .mouseDown(.otherApp)])
+        #expect(!popover.isShown)
     }
 
     @Test func `Tells clicks in the popover and on the icon from the app's other windows, without taking them`() throws {
@@ -299,6 +334,35 @@ struct PopoverWatcherTests {
         NSApp.sendEvent(try #require(PopoverFixture.mouseDown(in: window, .otherMouseDown)))
 
         #expect(seen == [.otherMouseDown])
+    }
+}
+
+/// Whose window a click in another app went to, from the window server.
+struct ScreenshotUITests {
+    /// Windows on screen, such as the menu bar's, the Dock's or the desktop
+    /// picture's; the test host's own lie off screen, where no click goes. A
+    /// window that closed in between has no owner any more.
+    @Test func `Reads the owner of a window on screen, also without Screen Recording permission`() {
+        let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+        var found = 0
+        for window in windows.suffix(20) {
+            guard let number = window[kCGWindowNumber as String] as? NSNumber,
+                  let owner = window[kCGWindowOwnerPID as String] as? NSNumber,
+                  let read = ScreenshotUI.owner(ofWindow: number.uint32Value)
+            else { continue }
+            #expect(read == owner.int32Value)
+            found += 1
+        }
+
+        #expect(found > 0)
+        #expect(ScreenshotUI.owner(ofWindow: kCGNullWindowID) == nil)
+    }
+
+    @Test func `Takes only the screenshot UI's process for it`() {
+        #expect(!ScreenshotUI.isScreenshotUI(ProcessInfo.processInfo.processIdentifier))
+        for app in NSRunningApplication.runningApplications(withBundleIdentifier: ScreenshotUI.bundleIdentifier) {
+            #expect(ScreenshotUI.isScreenshotUI(app.processIdentifier))
+        }
     }
 }
 

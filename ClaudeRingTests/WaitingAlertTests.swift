@@ -91,4 +91,22 @@ struct HostAppTests {
         #expect(HostApp.parentPID(of: 0) == nil)
         #expect(HostApp.parentPID(of: 99_999) == nil)
     }
+
+    private static let terminal = URL(filePath: "/Applications/Utilities/Terminal.app", directoryHint: .isDirectory)
+
+    /// The popover holds the keyboard without activating Claude Ring, and
+    /// only the active app can hand the activation over.
+    @Test func `Opens a session's app through LaunchServices while Claude Ring isn't the active app`() {
+        #expect(HostApp.activation(appIsActive: false, bundleURL: Self.terminal, claudeRingIsActive: false) == .open(Self.terminal))
+    }
+
+    /// As after Esc, when the focus goes back to the app from before.
+    @Test func `Hands the activation over while Claude Ring is the active app`() {
+        #expect(HostApp.activation(appIsActive: false, bundleURL: Self.terminal, claudeRingIsActive: true) == .handOver)
+        #expect(HostApp.activation(appIsActive: false, bundleURL: nil, claudeRingIsActive: false) == .handOver)
+    }
+
+    @Test func `Leaves an app alone that is in front already`() {
+        #expect(HostApp.activation(appIsActive: true, bundleURL: Self.terminal, claudeRingIsActive: false) == .alreadyInFront)
+    }
 }

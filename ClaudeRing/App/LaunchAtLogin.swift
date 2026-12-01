@@ -32,7 +32,7 @@ final class LaunchAtLogin {
     /// Nil keeps nothing, as in tests.
     @ObservationIgnored private let defaults: UserDefaults?
     @ObservationIgnored private let build: String
-    @ObservationIgnored private var activationObserver: NSObjectProtocol?
+    @ObservationIgnored private var comebackObservers: [NSObjectProtocol] = []
     @ObservationIgnored private let logger = Logger(subsystem: "eu.siekmann.ClaudeRing", category: "login-item")
 
     /// The version and build number: every release has its own signature.
@@ -65,11 +65,12 @@ final class LaunchAtLogin {
         restoreAfterUpdate()
         updateQuestion()
         // The approval, or switching the item off, happens in System Settings;
-        // the welcome window and the settings show it once people come back.
-        activationObserver = notificationCenter.addObserver(
-            forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.refresh() }
+        // the welcome window, the settings and the popover show it once people
+        // come back, and an update after it leaves the item as they set it.
+        comebackObservers = AppActivation.comebackNotifications.map { name in
+            notificationCenter.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.refresh() }
+            }
         }
     }
 

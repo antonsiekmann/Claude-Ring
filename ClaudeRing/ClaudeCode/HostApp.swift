@@ -46,11 +46,40 @@ extension HostApp {
         return of(pid: session.pid)
     }
 
-    /// Brings `app` to the front. Activation is cooperative since macOS 14,
-    /// so the menu bar app hands it over first.
+    /// Brings `app` to the front.
     @MainActor
     static func activate(_ app: NSRunningApplication) {
-        NSApp.yieldActivation(to: app)
-        app.activate()
+        switch activation(appIsActive: app.isActive, bundleURL: app.bundleURL,
+                          claudeRingIsActive: NSWorkspace.shared.frontmostApplication == .current) {
+        case .alreadyInFront:
+            break
+        case .handOver:
+            NSApp.yieldActivation(to: app)
+            app.activate()
+        case .open(let url):
+            let configuration = NSWorkspace.OpenConfiguration()
+            configuration.addsToRecentItems = false
+            NSWorkspace.shared.openApplication(at: url, configuration: configuration, completionHandler: nil)
+        }
+    }
+
+    /// How `activate(_:)` brings an app to the front.
+    enum Activation: Equatable {
+        case alreadyInFront
+        /// Activation is cooperative since macOS 14: the active app hands it over.
+        case handOver
+        /// Only the active app can hand the activation over, and Claude Ring
+        /// isn't, as while its popover holds the keyboard without activating
+        /// it. LaunchServices opens the app, which brings it forward as a
+        /// click in the Dock does.
+        case open(URL)
+    }
+
+    static func activation(appIsActive: Bool, bundleURL: URL?, claudeRingIsActive: Bool) -> Activation {
+        if appIsActive { return .alreadyInFront }
+        if claudeRingIsActive { return .handOver }
+        // Without a bundle there is nothing to open; the request is all that's left.
+        guard let bundleURL else { return .handOver }
+        return .open(bundleURL)
     }
 }

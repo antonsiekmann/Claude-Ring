@@ -43,8 +43,38 @@ enum PopoverClickTarget: Equatable, Sendable {
     /// Another app, the desktop, the Dock, another menu bar item; on macOS 27,
     /// where the menu bar runs in a process of its own, the icon too.
     case otherApp
-    /// The screenshot overlay (⌘⇧4): the popover stays for the picture.
+    /// The screenshot UI, such as the overlay of ⌘⇧4: the popover stays for
+    /// the picture.
     case screenshot
+}
+
+/// The screenshot UI of macOS: the overlay of ⌘⇧4, the toolbar of ⌘⇧5, the
+/// floating thumbnail and the controls of a recording.
+enum ScreenshotUI {
+    static let bundleIdentifier = "com.apple.screencaptureui"
+
+    /// Whether the window at `point`, in screen coordinates, belongs to it.
+    /// Its process runs on for seconds after a capture and through a whole
+    /// recording, so only the window under a click tells whether the click
+    /// went to it.
+    @MainActor
+    static func isShown(at point: NSPoint) -> Bool {
+        let window = NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0)
+        guard window > 0, let owner = owner(ofWindow: CGWindowID(window)) else { return false }
+        return isScreenshotUI(owner)
+    }
+
+    /// The process of a window on screen, in any app. A window's owner needs
+    /// no Screen Recording permission, unlike its title.
+    static func owner(ofWindow window: CGWindowID) -> pid_t? {
+        let info = CGWindowListCopyWindowInfo([.optionIncludingWindow], window) as? [[String: Any]] ?? []
+        let entry = info.first { ($0[kCGWindowNumber as String] as? NSNumber)?.uint32Value == window }
+        return (entry?[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value
+    }
+
+    static func isScreenshotUI(_ process: pid_t) -> Bool {
+        NSRunningApplication(processIdentifier: process)?.bundleIdentifier == bundleIdentifier
+    }
 }
 
 /// Which of those close the popover. NSPopover's transient behavior closes
@@ -131,8 +161,6 @@ final class PopoverWatcher {
     /// Mouse-downs only: keys would need Accessibility, and the mouse-up of
     /// the click that opened the popover must not count.
     static let mouseDowns: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
-    /// Runs while macOS takes a screenshot (⌘⇧4, ⌘⇧5); launched on demand.
-    static let screenshotApp = "com.apple.screencaptureui"
 
     private let focus: PopoverFocus
     private let monitoring: any EventMonitoring
@@ -140,7 +168,7 @@ final class PopoverWatcher {
     private let workspaceCenter: NotificationCenter
     private let ownProcess: pid_t
     private let uptime: @MainActor () -> TimeInterval
-    private let isTakingScreenshot: @MainActor () -> Bool
+    private let isScreenshotUI: @MainActor (NSPoint) -> Bool
 
     private var windows: Windows?
     private var onOutside: (@MainActor (PopoverOutsideEvent) -> Void)?
@@ -155,9 +183,7 @@ final class PopoverWatcher {
         workspaceCenter: NotificationCenter = NSWorkspace.shared.notificationCenter,
         ownProcess: pid_t = ProcessInfo.processInfo.processIdentifier,
         uptime: @escaping @MainActor () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
-        isTakingScreenshot: @escaping @MainActor () -> Bool = {
-            !NSRunningApplication.runningApplications(withBundleIdentifier: PopoverWatcher.screenshotApp).isEmpty
-        }
+        isScreenshotUI: @escaping @MainActor (NSPoint) -> Bool = { ScreenshotUI.isShown(at: $0) }
     ) {
         self.focus = focus
         self.monitoring = monitoring
@@ -165,7 +191,7 @@ final class PopoverWatcher {
         self.workspaceCenter = workspaceCenter
         self.ownProcess = ownProcess
         self.uptime = uptime
-        self.isTakingScreenshot = isTakingScreenshot
+        self.isScreenshotUI = isScreenshotUI
     }
 
     /// Call right after the popover showed: gives it the keyboard and watches
@@ -179,7 +205,9 @@ final class PopoverWatcher {
 
         if let monitor = monitoring.addGlobalMonitor(matching: Self.mouseDowns, handler: { [weak self] _ in
             guard let self else { return }
-            report(.mouseDown(isTakingScreenshot() ? .screenshot : .otherApp))
+            // The event names no window of the app; the one under the pointer,
+            // a moment after the press, tells whose the click was.
+            report(.mouseDown(isScreenshotUI(NSEvent.mouseLocation) ? .screenshot : .otherApp))
         }) {
             monitors.append(monitor)
         }

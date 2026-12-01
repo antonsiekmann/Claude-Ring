@@ -85,3 +85,42 @@ struct PopoverShortcutTests {
         #expect(!popover.isShown)
     }
 }
+
+/// A link in the popover opens in the browser and closes the popover, as a
+/// session row does: with the browser in front already, neither an app
+/// switch nor a click elsewhere follows to close it.
+@MainActor
+struct PopoverLinkTests {
+    /// Opens its link as soon as it shows, the way a `Link` does when clicked.
+    private struct LinkProbe: View {
+        let url: URL
+        @Environment(\.openURL) private var openURL
+
+        var body: some View {
+            Color.clear
+                .frame(width: 40, height: 20)
+                .onAppear { openURL(url) }
+        }
+    }
+
+    @Test func `Opens a link below with the popover's opener, then closes the popover`() async throws {
+        var steps: [String] = []
+        let url = try #require(URL(string: "https://status.claude.com"))
+        let host = NSHostingController(rootView: LinkProbe(url: url)
+            .opensLinks(with: { steps.append("open \($0.absoluteString)") }, thenCloses: { steps.append("close") })
+            // Only reached if the popover's opener were missing; never the browser.
+            .environment(\.openURL, OpenURLAction { _ in
+                steps.append("opened elsewhere")
+                return .handled
+            }))
+        let window = NSWindow(contentViewController: host)
+        window.setFrameOrigin(NSPoint(x: -10_000, y: -10_000))
+        window.orderFrontRegardless()
+        defer { window.orderOut(nil) }
+        for _ in 0..<3_000 where steps.count < 2 {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+
+        #expect(steps == ["open https://status.claude.com", "close"])
+    }
+}

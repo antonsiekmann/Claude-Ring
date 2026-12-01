@@ -285,4 +285,18 @@ struct AppUpdaterTests {
         #expect(settings.checksForUpdates)
         #expect(settings.notifiesAboutUpdates)
     }
+
+    /// "Herunterladen …" in the popover opens the page like a link, which
+    /// closes the popover; a release without a disk image never installs.
+    @Test func `Opens the release page the way it is told when it can't install`() {
+        let defaults = makeDefaults()
+        let updater = AppUpdater(settings: AppSettings(defaults: defaults), defaults: defaults, currentVersion: AppVersion("1.0.0"))
+        updater.showPreview(release: release)
+        var opened: [URL] = []
+
+        updater.install(openPage: { opened.append($0) })
+
+        #expect(opened == [release.pageURL])
+        #expect(!updater.isInstalling)
+    }
 }

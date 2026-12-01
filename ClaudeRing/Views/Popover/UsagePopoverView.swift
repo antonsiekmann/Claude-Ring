@@ -10,8 +10,11 @@ struct UsagePopoverView: View {
     let sessions: ClaudeSessionStore
     let updater: AppUpdater
     let openSettings: () -> Void
-    /// Closes the popover after a click brought another app forward.
+    /// Closes the popover after a click brought another app forward, or
+    /// opened a link.
     var closePopover: () -> Void = {}
+    /// Opens a link from the popover in the browser.
+    var openLink: (URL) -> Void = { NSWorkspace.shared.open($0) }
     /// Offers setting up the status dot right here while it isn't.
     var installer: HookInstaller?
     var tokenUsage: TokenUsageStore?
@@ -65,6 +68,7 @@ struct UsagePopoverView: View {
         .frame(width: 340)
         .frame(maxHeight: layout?.maxHeight)
         .containerShape(.rect(cornerRadius: Self.containerRadius))
+        .opensLinks(with: openLink, thenCloses: closePopover)
     }
 
     private var cards: some View {
@@ -1129,6 +1133,8 @@ private struct ClaudeStatusCard: View {
 private struct UpdateBanner: View {
     let release: AppRelease
     let updater: AppUpdater
+    /// Opens the release page like a link, which closes the popover.
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         Label {
@@ -1152,7 +1158,9 @@ private struct UpdateBanner: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     } else {
-                        Button(updater.canInstall ? "Installieren" : "Herunterladen …") { updater.install() }
+                        Button(updater.canInstall ? "Installieren" : "Herunterladen …") {
+                            updater.install(openPage: { openURL($0) })
+                        }
                             .buttonStyle(.borderedProminent)
                             .help(updater.canInstall ? "Neue Version installieren und Claude Ring neu starten" : "Seite der neuen Version öffnen")
                         Button("Später") { updater.dismiss() }
@@ -1259,5 +1267,18 @@ enum CompactDuration {
         return Duration.seconds(seconds).formatted(
             .units(allowed: [.days, .hours, .minutes], width: .abbreviated, maximumUnitCount: 2)
         )
+    }
+}
+
+extension View {
+    /// Every link below opens with `open`, then `close` closes the popover, as
+    /// after a session row: with the browser in front already, neither an app
+    /// switch nor a click elsewhere follows to close it.
+    func opensLinks(with open: @escaping (URL) -> Void, thenCloses close: @escaping () -> Void) -> some View {
+        environment(\.openURL, OpenURLAction { url in
+            open(url)
+            close()
+            return .handled
+        })
     }
 }
