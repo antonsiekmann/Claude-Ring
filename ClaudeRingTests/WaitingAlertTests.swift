@@ -239,6 +239,15 @@ struct HostAppTests {
         }
     }
 
+    /// claude ← orca-provider-exec ← Orca Agents ← launchd: Orca's terminals
+    /// and chats run in a server of its own, which Orca shows.
+    @Test func `Maps Orca's server for terminals and chats to Orca`() {
+        #expect(HostApp.serverAppBundleID(forProcessName: "Orca Agents") == OrcaApp.bundleID)
+        for name in ["Orca", "Orca Helper", "orca-provider-ex", "orca", "Orca Agents 2", "Orca Agent"] {
+            #expect(HostApp.serverAppBundleID(forProcessName: name) == nil, "\(name)")
+        }
+    }
+
     @Test func `Reads a process's name and start from the kernel`() throws {
         let info = try #require(KernelProcess.info(of: getpid()))
 

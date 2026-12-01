@@ -1,8 +1,9 @@
 import AppKit
 
 /// What a session's notification remembers for a click: the claude process,
-/// its terminal device and the app it ran in, from the time it was posted.
-/// A click after the session ended then still finds the tab.
+/// its terminal device and the app it ran in, from the time it was posted,
+/// and in tmux or Orca where it ran there. A click after the session ended
+/// then still finds the tab.
 struct SessionNotificationInfo: Equatable, Sendable {
     var pid: pid_t?
     /// For a session in tmux, the tty of the terminal that showed its pane.
@@ -11,6 +12,9 @@ struct SessionNotificationInfo: Equatable, Sendable {
     var hostBundleID: String?
     /// The pane of a session in tmux, which tmux is asked about at the click.
     var tmuxPane: TmuxPane?
+    /// What Orca knows a session in it by, which Orca's CLI is asked to show
+    /// at the click.
+    var orca: OrcaAgent?
 
     private static let pidKey = "pid"
     private static let ttyKey = "tty"
@@ -18,12 +22,16 @@ struct SessionNotificationInfo: Equatable, Sendable {
     private static let tmuxSocketKey = "tmuxSocket"
     private static let tmuxServerKey = "tmuxServer"
     private static let tmuxPaneKey = "tmuxPane"
+    private static let orcaTerminalKey = "orcaTerminal"
+    private static let orcaPaneKey = "orcaPane"
+    private static let orcaSessionKey = "orcaSession"
 
-    init(pid: pid_t? = nil, tty: String? = nil, hostBundleID: String? = nil, tmuxPane: TmuxPane? = nil) {
+    init(pid: pid_t? = nil, tty: String? = nil, hostBundleID: String? = nil, tmuxPane: TmuxPane? = nil, orca: OrcaAgent? = nil) {
         self.pid = pid
         self.tty = tty
         self.hostBundleID = hostBundleID
         self.tmuxPane = tmuxPane
+        self.orca = orca
     }
 
     init(userInfo: [AnyHashable: Any]) {
@@ -36,7 +44,9 @@ struct SessionNotificationInfo: Equatable, Sendable {
             pid: (userInfo[Self.pidKey] as? Int).map(pid_t.init),
             tty: userInfo[Self.ttyKey] as? String,
             hostBundleID: userInfo[Self.hostKey] as? String,
-            tmuxPane: pane
+            tmuxPane: pane,
+            orca: OrcaAgent(terminal: userInfo[Self.orcaTerminalKey] as? String, pane: userInfo[Self.orcaPaneKey] as? String,
+                            session: userInfo[Self.orcaSessionKey] as? String)
         )
     }
 
@@ -50,23 +60,31 @@ struct SessionNotificationInfo: Equatable, Sendable {
             userInfo[Self.tmuxServerKey] = Int(tmuxPane.server.pid)
             userInfo[Self.tmuxPaneKey] = tmuxPane.id
         }
+        if let orca {
+            userInfo[Self.orcaTerminalKey] = orca.terminal
+            userInfo[Self.orcaPaneKey] = orca.pane
+            userInfo[Self.orcaSessionKey] = orca.session
+        }
         return userInfo
     }
 
     /// Looked up while the session runs; only the pid once it is gone or
     /// its pid belongs to another program. For a session in tmux the pane:
     /// its own tty is no tab of any terminal, and tmux names the terminal
-    /// that shows it as the notification goes out (`showing(_:)`). A
-    /// background session runs in no pane, wherever it was started.
+    /// that shows it as the notification goes out (`showing(_:)`). For a
+    /// session in Orca what Orca knows it by. A background session runs in
+    /// no pane or terminal, wherever it was started.
     @MainActor
     static func of(_ session: ClaudeSession, probe: any ProcessProbing = SystemProcessProbe()) -> SessionNotificationInfo {
         guard probe.isAlive(pid: session.pid, recordedAt: session.since) else { return SessionNotificationInfo(pid: session.pid) }
         let pane = session.isBackground ? nil : TmuxPane.of(pid: session.pid)
+        let host = HostApp.of(pid: session.pid)
         return SessionNotificationInfo(
             pid: session.pid,
             tty: pane == nil ? TerminalDevice.path(ofPID: session.pid) : nil,
-            hostBundleID: HostApp.of(pid: session.pid)?.bundleIdentifier,
-            tmuxPane: pane
+            hostBundleID: host?.bundleIdentifier,
+            tmuxPane: pane,
+            orca: !session.isBackground && host?.bundleIdentifier == OrcaApp.bundleID ? OrcaAgent.of(pid: session.pid) : nil
         )
     }
 
@@ -77,6 +95,7 @@ struct SessionNotificationInfo: Equatable, Sendable {
         var info = self
         info.tty = terminal.tty
         info.hostBundleID = terminal.app.bundleIdentifier
+        info.orca = terminal.orca
         return info
     }
 }
@@ -88,6 +107,8 @@ struct SessionLocation: Equatable, Sendable {
     let tty: String?
     /// For a session in tmux, what the terminal's client is to show.
     var tmux: TmuxSelection?
+    /// For a session in Orca, what Orca is to show.
+    var orca: OrcaAgent?
 }
 
 /// Finds where a session's notification leads. The lookups are injected for
@@ -110,23 +131,29 @@ struct SessionLocator {
     var allowsServer: @MainActor (TmuxServer, Date) -> Bool = { TmuxServerCheck.allows($0, startedBy: $1) }
     /// Asks tmux about a pane.
     var tmux = TmuxLookup()
+    /// What Orca knows a process by whose app is Orca; see `OrcaAgent.of(pid:)`.
+    var orcaAgent: @MainActor (pid_t) -> OrcaAgent? = { OrcaAgent.of(pid: $0) }
 
     /// While the session runs, its process leads the way. Afterwards what
     /// the notification stored: the app if it still runs, with the tab if
-    /// no later tab took its tty. Nil when nothing is known.
+    /// no later tab took its tty. Nil when nothing is known. In Orca with
+    /// what Orca knows the session by: the stored values, or for a
+    /// notification from before Orca counted, the running process's.
     func locate(_ info: SessionNotificationInfo, deliveredAt date: Date) -> SessionLocation? {
         if let pid = info.pid, isAlive(pid, date), let app = hostApp(pid) {
-            return SessionLocation(app: app, tty: terminal(pid) ?? info.tty)
+            return SessionLocation(app: app, tty: terminal(pid) ?? info.tty, orca: OrcaApp.isOrca(app) ? info.orca ?? orcaAgent(pid) : nil)
         }
         guard let bundleID = info.hostBundleID, let app = runningApp(bundleID) else { return nil }
-        return SessionLocation(app: app, tty: info.tty.flatMap { isHeld($0, date) ? $0 : nil })
+        return SessionLocation(app: app, tty: info.tty.flatMap { isHeld($0, date) ? $0 : nil }, orca: OrcaApp.isOrca(app) ? info.orca : nil)
     }
 
     /// A session in the popover, only while it runs: nil once its pid
-    /// belongs to another program or it has no app.
+    /// belongs to another program or it has no app. A background session
+    /// runs in no terminal of Orca, wherever it was started.
     func locate(_ session: ClaudeSession) -> SessionLocation? {
         guard isAlive(session.pid, session.since), let app = hostApp(session.pid) else { return nil }
-        return SessionLocation(app: app, tty: terminal(session.pid))
+        return SessionLocation(app: app, tty: terminal(session.pid),
+                               orca: OrcaApp.isOrca(app) && !session.isBackground ? orcaAgent(session.pid) : nil)
     }
 
     /// The pane of a notification's session in tmux: the one it stored, or
@@ -144,15 +171,17 @@ struct SessionLocator {
 
     /// Where tmux shows a pane: the terminal of the client people used last,
     /// among those with an app here, with its tab and what its client is to
-    /// show. Nil while no terminal shows the session, as when it's detached,
-    /// and unless the server passes the check for one that ran by `date`.
+    /// show; in Orca the terminal the client runs in. Nil while no terminal
+    /// shows the session, as when it's detached, and unless the server passes
+    /// the check for one that ran by `date`.
     func locate(_ pane: TmuxPane, startedBy date: Date = .now) async -> SessionLocation? {
         guard allowsServer(pane.server, date), let found = await tmux.candidates(for: pane) else { return nil }
         for client in found.clients {
             // Such as a client over ssh, which runs in no app here.
             guard let app = hostApp(client.pid) else { continue }
             let selection = TmuxSelection(pane: pane, window: found.place.window, session: client.session, clientTTY: client.tty)
-            return SessionLocation(app: app, tty: client.isControlMode ? nil : client.tty, tmux: selection)
+            return SessionLocation(app: app, tty: client.isControlMode ? nil : client.tty, tmux: selection,
+                                   orca: OrcaApp.isOrca(app) ? orcaAgent(client.pid) : nil)
         }
         return nil
     }

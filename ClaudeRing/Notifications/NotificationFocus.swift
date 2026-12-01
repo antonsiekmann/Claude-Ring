@@ -5,11 +5,13 @@ import os
 struct AppTarget: Equatable, Sendable {
     let processIdentifier: pid_t
     let bundleIdentifier: String?
+    /// Where the app is, for Orca, whose CLI lies in its bundle.
+    var bundleURL: URL?
 }
 
 extension AppTarget {
     init(_ app: NSRunningApplication) {
-        self.init(processIdentifier: app.processIdentifier, bundleIdentifier: app.bundleIdentifier)
+        self.init(processIdentifier: app.processIdentifier, bundleIdentifier: app.bundleIdentifier, bundleURL: app.bundleURL)
     }
 }
 
@@ -118,6 +120,7 @@ final class NotificationFocus {
     private let activator: any AppActivating
     private let runner: any ScriptRunning
     private let tmux: TmuxLookup
+    private let orca: OrcaLookup
     private let opener: any PageOpening
     private let center: NotificationCenter
     private let now: () -> Date
@@ -129,6 +132,9 @@ final class NotificationFocus {
     private(set) var scriptTask: Task<Void, Never>?
     /// Has tmux show the pane of the latest click. Internal for tests.
     private(set) var paneTask: Task<Void, Never>?
+    /// Has Orca show the terminal or chat of the latest click. Internal for
+    /// tests.
+    private(set) var orcaTask: Task<Void, Never>?
     /// Asks tmux which terminal shows the session of the latest click.
     /// Internal for tests.
     private(set) var lookupTask: Task<Void, Never>?
@@ -143,6 +149,7 @@ final class NotificationFocus {
         activator: any AppActivating = SystemActivator(),
         runner: any ScriptRunning = OSAScriptRunner(),
         tmux: TmuxLookup = TmuxLookup(),
+        orca: OrcaLookup = OrcaLookup(),
         opener: any PageOpening = WorkspacePageOpener(),
         center: NotificationCenter = .default,
         now: @escaping () -> Date = Date.init
@@ -150,6 +157,7 @@ final class NotificationFocus {
         self.activator = activator
         self.runner = runner
         self.tmux = tmux
+        self.orca = orca
         self.opener = opener
         self.center = center
         self.now = now
@@ -187,11 +195,13 @@ final class NotificationFocus {
     /// A session's terminal: at once and once more if Claude Ring becomes
     /// active right after. In iTerm2 and Terminal the session's tab comes
     /// forward too; without permission, or if the tab is gone, the app alone.
-    /// For a session in tmux the terminal's client shows its pane.
+    /// For a session in tmux the terminal's client shows its pane, in Orca
+    /// Orca shows its terminal or chat.
     func showTerminal(_ location: SessionLocation) {
         let broughtForward = beginClick()
         let app = location.app
         selectPane(of: location)
+        showInOrca(location)
         activator.handOver(to: app)
         if !broughtForward {
             handOverOnActivation { app }
@@ -204,6 +214,7 @@ final class NotificationFocus {
     func showSession(_ location: SessionLocation) {
         cancelPendingHandOver()
         selectPane(of: location)
+        showInOrca(location)
         activator.handOver(to: location.app)
         selectTab(of: location)
     }
@@ -348,6 +359,23 @@ final class NotificationFocus {
         paneTask = Task {
             let selected = await tmux.select(selection)
             Self.logger.notice("Pane in tmux: \(selected ? "selected" : "tmux failed", privacy: .public)")
+        }
+    }
+
+    /// Right away too, as Orca switches while it comes forward. Its CLI takes
+    /// a moment to start, so if usernoted left the focus with Claude Ring
+    /// meanwhile, Orca gets it afterwards.
+    private func showInOrca(_ location: SessionLocation) {
+        orcaTask?.cancel()
+        guard let agent = location.orca, OrcaApp.isOrca(location.app), let bundle = location.app.bundleURL else { return }
+        let orca = orca
+        let app = location.app
+        let generation = generation
+        orcaTask = Task { [weak self] in
+            let shown = await orca.show(agent, inApp: bundle)
+            Self.logger.notice("Orca: \(String(describing: shown), privacy: .public)")
+            guard !Task.isCancelled, let self else { return }
+            self.handOverIfStillInFront(to: app, generation: generation)
         }
     }
 
