@@ -215,27 +215,6 @@ struct SystemTmuxRunner: TmuxRunning {
     }
 }
 
-/// A file's owner and mode, as stat reports them.
-struct FileStatus: Equatable, Sendable {
-    let owner: uid_t
-    let mode: mode_t
-
-    /// Nil for a path that doesn't exist; follows symbolic links.
-    static func of(_ path: String) -> FileStatus? {
-        var info = stat()
-        guard stat(path, &info) == 0 else { return nil }
-        return FileStatus(owner: info.st_uid, mode: info.st_mode)
-    }
-
-    var type: mode_t { mode & S_IFMT }
-    var isWritableByOthers: Bool { mode & (S_IWGRP | S_IWOTH) != 0 }
-
-    /// Owned by root or `user`, and nobody else may write to it.
-    func isGuarded(for user: uid_t) -> Bool {
-        (owner == 0 || owner == user) && !isWritableByOthers
-    }
-}
-
 /// Whether Claude Ring may ask a tmux server: its socket is a socket of this
 /// user in a folder only this user can write to, and its pid is still a
 /// tmux process of this user that started by the time the pane was found.
@@ -303,32 +282,18 @@ enum TmuxBinary {
 
     /// Whether a program may run: an executable file called tmux, which like
     /// the folders that hold it and its link belongs to root or this user and
-    /// can't be written by others. Missing statuses count as no. Internal for
-    /// tests.
+    /// can't be written by others. Internal for tests.
     static func mayRun(_ program: String, status: FileStatus?, folders: [FileStatus?], user: uid_t) -> Bool {
-        guard program.hasPrefix("/"), (program as NSString).lastPathComponent == "tmux",
-              let status, status.type == S_IFREG, status.mode & 0o111 != 0, status.isGuarded(for: user),
-              !folders.isEmpty
-        else { return false }
-        return folders.allSatisfy { folder in
-            guard let folder else { return false }
-            return folder.type == S_IFDIR && folder.isGuarded(for: user)
-        }
+        TrustedProgram.mayRun(program, named: "tmux", status: status, folders: folders, user: user)
     }
 
     /// The program at `path` with its links resolved, so the file that was
     /// checked is the one that runs; nil if it may not run.
     private static func runnableProgram(at path: String, user: uid_t) -> String? {
-        guard let resolved = resolvedPath(path) else { return nil }
+        guard let resolved = TrustedProgram.resolvedPath(path) else { return nil }
         let folders = Set([path, resolved].map { ($0 as NSString).deletingLastPathComponent })
         guard mayRun(resolved, status: FileStatus.of(resolved), folders: folders.map(FileStatus.of), user: user) else { return nil }
         return resolved
-    }
-
-    private static func resolvedPath(_ path: String) -> String? {
-        guard let resolved = realpath(path, nil) else { return nil }
-        defer { free(resolved) }
-        return String(cString: resolved)
     }
 
     /// The program a process runs, as the kernel knows it.

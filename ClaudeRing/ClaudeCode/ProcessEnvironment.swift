@@ -3,15 +3,21 @@ import Foundation
 
 /// The environment a process started with, which the kernel keeps next to
 /// its arguments (KERN_PROCARGS2) and hands out for the processes of the
-/// same user, as for `ps -E`. Claude Ring asks only for the variables it
-/// needs: the rest may hold secrets.
+/// same user, as for `ps -E`. Claude Ring reads only the variables on its
+/// allow-list: the rest may hold secrets, such as the tokens and pairing
+/// codes Orca gives its agents.
 enum ProcessEnvironment {
-    /// The values of `names` in the environment `pid` started with. Empty for
-    /// a process of another user, one that is gone, or one without them.
+    /// Where tmux and Orca run a session, and nothing else.
+    static let allowList: Set<String> = ["TMUX", "TMUX_PANE", "ORCA_TERMINAL_HANDLE", "ORCA_PANE_KEY", "ORCA_AGENT_SESSION_ID"]
+
+    /// The values of `names` in the environment `pid` started with, for the
+    /// names on the allow-list. Empty for a process of another user, one
+    /// that is gone, or one without them.
     static func values(_ names: Set<String>, ofPID pid: pid_t) -> [String: String] {
+        let allowed = names.intersection(allowList)
         // Tests read no environment but their own.
-        guard !AppEnvironment.isRunningTests || pid == getpid(), let record = record(of: pid) else { return [:] }
-        return values(names, in: record)
+        guard !allowed.isEmpty, !AppEnvironment.isRunningTests || pid == getpid(), let record = record(of: pid) else { return [:] }
+        return values(allowed, in: record)
     }
 
     /// Internal for tests.
@@ -58,6 +64,15 @@ enum ProcessEnvironment {
             index = end + 1
         }
         return environment
+    }
+
+    /// The names in the environment `pid` started with, without a value:
+    /// tests check the kernel's record of their own process with it.
+    static func names(ofPID pid: pid_t) -> Set<String> {
+        guard !AppEnvironment.isRunningTests || pid == getpid(), let record = record(of: pid) else { return [] }
+        return Set((environment(in: record) ?? []).compactMap { entry in
+            entry.firstIndex(of: "=").map { String(entry[..<$0]) }
+        })
     }
 
     /// Nil for a process of another user, one that is gone, and pid 0.

@@ -146,14 +146,22 @@ struct ProcessEnvironmentTests {
 
     /// The only process the tests look at is their own.
     @Test func `Reads the environment the test process started with`() {
-        let names: Set<String> = ["HOME", "PATH", "XCTestConfigurationFilePath"]
-        let found = ProcessEnvironment.values(names, ofPID: getpid())
+        let names = ProcessEnvironment.names(ofPID: getpid())
 
-        #expect(!found.isEmpty)
-        for (name, value) in found {
+        #expect(!names.intersection(["HOME", "PATH", "XCTestConfigurationFilePath"]).isEmpty)
+        #expect(!names.contains { $0.contains("=") })
+        #expect(ProcessEnvironment.names(ofPID: 0).isEmpty)
+        // Those of the allowed variables the tests started with, if any, come back as they are.
+        for (name, value) in ProcessEnvironment.values(ProcessEnvironment.allowList, ofPID: getpid()) {
             #expect(ProcessInfo.processInfo.environment[name] == value, "\(name)")
         }
-        #expect(ProcessEnvironment.values(names, ofPID: 0).isEmpty)
+    }
+
+    /// Orca gives its agents tokens and pairing codes next to the variables
+    /// Claude Ring reads.
+    @Test func `Reads no variable outside the allow-list, not even of its own process`() {
+        #expect(ProcessEnvironment.allowList == ["TMUX", "TMUX_PANE", "ORCA_TERMINAL_HANDLE", "ORCA_PANE_KEY", "ORCA_AGENT_SESSION_ID"])
+        #expect(ProcessEnvironment.values(["HOME", "PATH", "XCTestConfigurationFilePath", "ORCA_GITEA_TOKEN"], ofPID: getpid()).isEmpty)
     }
 }
 

@@ -4,10 +4,11 @@ import Darwin
 /// Finds the app a process runs in, such as the terminal or the editor of a
 /// Claude Code session, by following its parent processes.
 enum HostApp {
-    /// - Returns: The first app with a Dock icon among the parents of `pid`;
-    ///   nil for sessions without one, such as background sessions or those
-    ///   inside tmux, whose server does not run in the terminal. For those
-    ///   tmux names the terminal; see `TmuxPane`.
+    /// - Returns: The first app with a Dock icon among the parents of `pid`,
+    ///   or the app whose session server comes first; nil for sessions
+    ///   without one, such as background sessions or those inside tmux,
+    ///   whose server does not run in the terminal. For those tmux names the
+    ///   terminal; see `TmuxPane`.
     @MainActor
     static func of(pid: pid_t) -> NSRunningApplication? {
         var current = pid
@@ -32,7 +33,9 @@ enum HostApp {
     }
 
     /// iTerm2 keeps its sessions in a server process that outlives a restart
-    /// of the app and then belongs to launchd; the new iTerm2 shows them again.
+    /// of the app and then belongs to launchd; the new iTerm2 shows them
+    /// again. Orca's terminals and chats run in such a process from the
+    /// start. Nil while the app doesn't run.
     @MainActor
     private static func appOfOrphanedServer(_ pid: pid_t) -> NSRunningApplication? {
         guard let info = KernelProcess.info(of: pid),
@@ -41,10 +44,13 @@ enum HostApp {
         return NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first { !$0.isTerminated }
     }
 
-    /// The app whose session server a process is: "iTermServer-3.7.9", which
-    /// the kernel cuts to 16 characters. Internal for tests.
+    /// The app whose session server a process is: iTerm2's
+    /// "iTermServer-3.7.9", which the kernel cuts to 16 characters, or
+    /// Orca's "Orca Agents". Internal for tests.
     static func serverAppBundleID(forProcessName name: String) -> String? {
-        name.hasPrefix("iTermServer") ? TerminalTab.iTermBundleID : nil
+        if name.hasPrefix("iTermServer") { return TerminalTab.iTermBundleID }
+        if name == OrcaApp.serverName { return OrcaApp.bundleID }
+        return nil
     }
 }
 
