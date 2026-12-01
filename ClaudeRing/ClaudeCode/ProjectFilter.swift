@@ -1,0 +1,53 @@
+import Foundation
+
+/// The statistics window can show the answers of one project instead of all
+/// of them. A project is the folder of its transcripts under
+/// `~/.claude/projects`, as in the projects card; answers without one count
+/// only for all projects together.
+enum ProjectFilter {
+    /// A project to choose in the window's menu.
+    struct Option: Equatable, Sendable, Identifiable {
+        /// The key of the project's transcripts folder.
+        let id: String
+        /// The project's name, as in the projects card.
+        let name: String
+        /// What the menu shows: the name, and where two projects share it,
+        /// the folder each of them lies in.
+        let title: String
+    }
+
+    /// The projects with answers in the period, the most expensive first as
+    /// in the projects card.
+    static func options(in statistics: TokenStatistics) -> [Option] {
+        let projects = statistics.projects.filter { !$0.id.isEmpty }
+        var namesakes: [String: Int] = [:]
+        for project in projects {
+            namesakes[project.name, default: 0] += 1
+        }
+        return projects.map { project in
+            let isShared = namesakes[project.name, default: 0] > 1
+            return Option(id: project.id, name: project.name,
+                          title: isShared ? "\(project.name) (\(place(of: project)))" : project.name)
+        }
+    }
+
+    /// The chosen project while it has answers in the period; nil, which
+    /// stands for all projects, once it has none left.
+    static func option(_ id: String?, in options: [Option]) -> Option? {
+        guard let id else { return nil }
+        return options.first { $0.id == id }
+    }
+
+    /// The answers of one project, or all of them for nil.
+    static func records(_ records: [TokenUsageRecord], of project: String?) -> [TokenUsageRecord] {
+        guard let project else { return records }
+        return records.filter { $0.projectKey == project }
+    }
+
+    /// The folder a project's folder lies in, with ~ for the home folder, or
+    /// the key of its transcripts when the answers named no folder.
+    private static func place(of project: UsageShare) -> String {
+        guard let path = project.path else { return project.id }
+        return ((path as NSString).deletingLastPathComponent as NSString).abbreviatingWithTildeInPath
+    }
+}

@@ -609,6 +609,60 @@ struct ViewSnapshotTests {
         }
     }
 
+    /// One project chosen, wide and at the window's minimum width: the cards
+    /// from the transcripts show only its answers and the subtitle names it.
+    /// The projects, the subscription and the daily totals' months and weeks
+    /// stay out; the limits' history stays. Built step by step for the CI's compiler.
+    @Test(.enabled(if: directory != nil))
+    func `Render the statistics of one project`() throws {
+        let settings = AppSettings(defaults: store.defaults)
+        // A day of five-hour sessions, each filling up to 70 %.
+        let history = UsageHistory(defaults: nil)
+        let now: Date = .now
+        let window: TimeInterval = 5 * 3_600
+        var date: Date = now.addingTimeInterval(-24 * 3_600)
+        while date <= now {
+            let windowsAhead: Double = (now.addingTimeInterval(3_600).timeIntervalSince(date) / window).rounded(.down)
+            let reset: Date = now.addingTimeInterval(3_600 - windowsAhead * window)
+            let elapsed: TimeInterval = date.timeIntervalSince(reset.addingTimeInterval(-window))
+            let session = UsageWindowInfo(id: "session", usedPercent: elapsed / window * 70, resetsAt: reset)
+            let weekly = UsageWindowInfo(id: "weekly", usedPercent: 64 - now.timeIntervalSince(date) / 3_600 * 0.8,
+                                         resetsAt: now.addingTimeInterval(300_000))
+            history.record(UsageSnapshot(session: session, weekly: weekly, scopedWeekly: [], breakdown: [], planName: nil), at: date)
+            date.addTimeInterval(900)
+        }
+        let monitor = UsageMonitor(settings: settings, history: history)
+        let tokens = TokenUsageStore(directory: FileManager.default.temporaryDirectory.appending(path: "statistics-\(UUID())"))
+        tokens.showPreview(records: Self.statisticsRecords())
+        let ledger = CostLedger(fileURL: nil)
+        let today: Date = Calendar.current.startOfDay(for: now)
+        var ledgerRecords: [TokenUsageRecord] = []
+        for offset in 0..<60 {
+            let day: Date = today.addingTimeInterval(Double(offset) * -86_400 + 43_200)
+            ledgerRecords.append(TokenUsageRecord(date: day, model: "claude-opus-5-5", counts: TokenCounts(output: 4_000_000), cost: 30))
+        }
+        ledger.update(from: ledgerRecords, coveredSince: today.addingTimeInterval(-61 * 86_400))
+
+        let project = "-Users-me-claude-ring"
+        try Self.write(StatisticsContent(tokenUsage: tokens, settings: settings, monitor: monitor, ledger: ledger,
+                                         initialProject: project)
+            .padding(20).frame(width: 720), name: "statistics-project")
+        try Self.write(StatisticsContent(tokenUsage: tokens, settings: settings, monitor: monitor, ledger: ledger,
+                                         initialProject: project)
+            .padding(20).frame(width: StatisticsView.minimumSize.width), name: "statistics-project-narrow")
+
+        // A long folder name: the menu keeps to its width, the subtitle wraps.
+        let longName = "ein-projekt-mit-einem-wirklich-sehr-langen-ordnernamen"
+        var records: [TokenUsageRecord] = Self.statisticsRecords()
+        records.append(TokenUsageRecord(date: today.addingTimeInterval(36_000), model: "claude-opus-5-5",
+                                        counts: TokenCounts(output: 900_000), cost: 12, sessionID: "long",
+                                        projectKey: "-Users-me-\(longName)", cwd: "/Users/me/\(longName)"))
+        tokens.showPreview(records: records)
+        try Self.write(StatisticsContent(tokenUsage: tokens, settings: settings, monitor: monitor, ledger: ledger,
+                                         initialProject: "-Users-me-\(longName)")
+            .padding(20).frame(width: StatisticsView.minimumSize.width), name: "statistics-project-long-name-narrow")
+    }
+
     /// Wide and at the window's minimum width with a day under the pointer,
     /// then without data and while the first scan runs. The daily costs end
     /// with the date of the prices and the link to Anthropic's pricing page.

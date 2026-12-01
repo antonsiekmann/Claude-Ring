@@ -3001,6 +3001,16 @@
         }
       }
     },
+    "Projekt „%@“" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Project “%@”"
+          }
+        }
+      }
+    },
     "Letzte 30 Tage zu API-Listenpreisen" : {
       "localizations" : {
         "en" : {
@@ -3037,6 +3047,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Save tokens and cost per day and model as a spreadsheet"
+          }
+        }
+      }
+    },
+    "Tokens und Kosten dieses Projekts pro Tag und Modell als Tabelle sichern" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save this project’s tokens and cost per day and model as a spreadsheet"
           }
         }
       }
@@ -3207,6 +3227,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Projects"
+          }
+        }
+      }
+    },
+    "Alle Projekte" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All Projects"
+          }
+        }
+      }
+    },
+    "Die Statistik auf ein Projekt beschränken" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limit the statistics to one project"
+          }
+        }
+      }
+    },
+    "Ein Klick zeigt nur dieses Projekt." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Click to show only this project."
           }
         }
       }
@@ -4597,6 +4647,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Claude Code, last %lld days: %@ at API list prices, %@ tokens"
+          }
+        }
+      }
+    },
+    "Claude Code im Projekt „%@“, letzte %lld Tage: %@ zu API-Listenpreisen, %@ Tokens" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code in the project “%1$@”, last %2$lld days: %3$@ at API list prices, %4$@ tokens"
           }
         }
       }

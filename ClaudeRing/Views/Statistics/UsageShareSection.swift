@@ -3,17 +3,29 @@ import SwiftUI
 /// Projects or models by cost: their share as a bar and in percent, their
 /// tokens and their cost. The tooltip of a row has the details.
 struct UsageShareSection: View {
+    /// What a click on a row does, such as showing only that project.
+    struct Choice {
+        /// The entries that can be chosen; the other rows stay plain.
+        let ids: Set<String>
+        /// The last line of a row's tooltip, which tells what a click does.
+        let help: String
+        let action: (UsageShare) -> Void
+    }
+
     let title: LocalizedStringKey
     let entries: [UsageShare]
     /// A model's color in the daily chart; projects all share one.
     var color: (UsageShare) -> Color = { _ in StatisticsPalette.accent }
     /// Puts a dot in the entry's color before its name, to find it in the chart.
     var showsColors = false
+    /// Nil leaves all rows plain.
+    var choice: Choice?
 
     var body: some View {
         StatisticsCard(title) {
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 9) {
                 ForEach(entries) { entry in
+                    let choose = action(for: entry)
                     GridRow {
                         HStack(spacing: 6) {
                             if showsColors {
@@ -36,6 +48,11 @@ struct UsageShareSection: View {
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
+                        // A grid row hands its modifiers to each cell, so the name
+                        // combines its dot and tag here and carries the click
+                        // for VoiceOver alone, not once per cell.
+                        .accessibilityElement(children: .combine)
+                        .modifier(ChooseByVoiceOver(action: choose))
                         ShareBar(fraction: entry.share, color: color(entry))
                             .frame(width: 80)
                         Text(Self.percent(entry.share))
@@ -47,8 +64,8 @@ struct UsageShareSection: View {
                             .gridColumnAlignment(.trailing)
                     }
                     .foregroundStyle(entry.isRemainder ? .secondary : .primary)
-                    .help(Self.details(entry))
-                    .accessibilityElement(children: .combine)
+                    .help(Self.details(entry, clickHelp: choose == nil ? nil : choice?.help))
+                    .modifier(ChooseOnClick(action: choose))
                 }
             }
             .font(.callout)
@@ -56,19 +73,58 @@ struct UsageShareSection: View {
         }
     }
 
+    /// What a click on the entry's row does; nil for a plain row.
+    private func action(for entry: UsageShare) -> (() -> Void)? {
+        guard let choice, choice.ids.contains(entry.id) else { return nil }
+        return { choice.action(entry) }
+    }
+
     /// Whole percent, one decimal below one percent, so small shares don't read as nothing.
     private static func percent(_ share: Double) -> String {
         share.formatted(.percent.precision(.fractionLength(share < 0.01 ? 1 : 0)))
     }
 
-    /// The tooltip: the project's folder and the tokens by kind.
-    private static func details(_ entry: UsageShare) -> String {
+    /// The tooltip: the project's folder, the tokens by kind and what a click does.
+    private static func details(_ entry: UsageShare, clickHelp: String?) -> String {
         let counts = entry.counts
         let tokens = { (value: Int) in value.formatted(.number.notation(.compactName)) }
         let lines = [
             entry.path,
             String(localized: "Eingabe \(tokens(counts.input)) · Ausgabe \(tokens(counts.output)) · Cache schreiben \(tokens(counts.cacheWrite)) · Cache lesen \(tokens(counts.cacheRead))"),
+            clickHelp,
         ]
         return lines.compactMap(\.self).joined(separator: "\n")
+    }
+}
+
+/// A click anywhere on a cell of the row chooses its entry; the pointer
+/// shows that it can.
+private struct ChooseOnClick: ViewModifier {
+    let action: (() -> Void)?
+
+    func body(content: Content) -> some View {
+        if let action {
+            content
+                .contentShape(.rect)
+                .onTapGesture(perform: action)
+                .pointerStyle(.link)
+        } else {
+            content
+        }
+    }
+}
+
+/// The row's name acts as a button for VoiceOver.
+private struct ChooseByVoiceOver: ViewModifier {
+    let action: (() -> Void)?
+
+    func body(content: Content) -> some View {
+        if let action {
+            content
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction(.default, action)
+        } else {
+            content
+        }
     }
 }
