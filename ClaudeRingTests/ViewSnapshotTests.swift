@@ -418,6 +418,61 @@ struct ViewSnapshotTests {
             .frame(width: StatisticsView.minimumSize.width), name: "statistics-sessions")
     }
 
+    /// The statistics' most expensive answers at the window's minimum width
+    /// and wider: a dearer model, an unknown one at an estimated price, a
+    /// long folder name and a conversation whose answers grow with it. The
+    /// first two have a transcript for the context menu, which leaves the
+    /// rows as they were. Built step by step for the CI's compiler.
+    @Test(.enabled(if: directory != nil))
+    func `Render the most expensive answers of the statistics`() throws {
+        let today: Date = Calendar.current.startOfDay(for: .now)
+        let opus: TokenRates = APIPricing.pricing(for: "claude-opus-5-5").pricing.standard
+        let fable: TokenRates = APIPricing.pricing(for: "claude-fable-5-2").pricing.standard
+        let sonnet: TokenRates = APIPricing.pricing(for: "claude-sonnet-5-5").pricing.standard
+        var records: [TokenUsageRecord] = []
+        let shop: [(reads: Int, output: Int)] = [(520_000, 6_000), (410_000, 4_500)]
+        for (index, answer) in shop.enumerated() {
+            let date: Date = today.addingTimeInterval(Double(-86_400 + 10 * 3_600 + index * 1_500))
+            let counts: TokenCounts = TokenCounts(input: 12, output: answer.output, cacheWrite5m: 8_000, cacheRead: answer.reads)
+            let cost: Double = TokenCosts(counts, at: fable).total
+            records.append(TokenUsageRecord(date: date, model: "claude-fable-5-2", counts: counts, cost: cost,
+                                            sessionID: "shop", projectKey: "-Users-me-shop-app", cwd: "/Users/me/shop-app"))
+        }
+        let unknownDate: Date = today.addingTimeInterval(Double(-3 * 86_400 + 9 * 3_600 + 1_800))
+        let unknown: TokenCounts = TokenCounts(input: 20, output: 18_000, cacheWrite5m: 40_000, cacheRead: 950_000)
+        let unknownCost: Double = TokenCosts(unknown, at: sonnet).total
+        records.append(TokenUsageRecord(date: unknownDate, model: "claude-sonnet-9", counts: unknown, cost: unknownCost, isEstimate: true,
+                                        sessionID: "website", projectKey: "-Users-me-website", cwd: "/Users/me/website"))
+        let longName: String = "ein-projekt-mit-einem-wirklich-sehr-langen-ordnernamen"
+        let longDate: Date = today.addingTimeInterval(Double(-4 * 86_400 + 16 * 3_600 + 1_080))
+        let long: TokenCounts = TokenCounts(input: 8, output: 7_000, cacheWrite5m: 10_000, cacheRead: 700_000)
+        let longCost: Double = TokenCosts(long, at: opus).total
+        records.append(TokenUsageRecord(date: longDate, model: "claude-opus-5-5", counts: long, cost: longCost, sessionID: "long",
+                                        projectKey: "-Users-me-\(longName)", cwd: "/Users/me/\(longName)"))
+        // A conversation of two hours, read again with every answer.
+        for step in 0..<40 {
+            let date: Date = today.addingTimeInterval(Double(-2 * 86_400 + 14 * 3_600 + step * 180))
+            let output: Int = 2_000 + (step * 397) % 3_000
+            let counts: TokenCounts = TokenCounts(input: 6, output: output, cacheWrite5m: 4_000, cacheRead: 40_000 + step * 21_000)
+            let cost: Double = TokenCosts(counts, at: opus).total
+            records.append(TokenUsageRecord(date: date, model: "claude-opus-5-5", counts: counts, cost: cost,
+                                            sessionID: "conversation", projectKey: "-Users-me-claude-ring", cwd: "/Users/me/claude-ring"))
+        }
+        let answers = ExpensiveAnswers(records: records, statistics: TokenStatistics(records: records))
+        let folder = TemporaryFolder("statistics-answers")
+        for answer in answers.top.prefix(2) {
+            let session = try #require(answer.record.sessionID)
+            let projectKey = try #require(answer.record.projectKey)
+            let transcript = folder.url.appending(path: "\(projectKey)/\(session).jsonl")
+            try FileManager.default.createDirectory(at: transcript.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data().write(to: transcript)
+        }
+        try Self.write(ExpensiveAnswersSection(answers: answers, projects: folder.url).padding(20)
+            .frame(width: StatisticsView.minimumSize.width), name: "statistics-answers-narrow")
+        try Self.write(ExpensiveAnswersSection(answers: answers, projects: folder.url).padding(20).frame(width: 720),
+                       name: "statistics-answers")
+    }
+
     /// The working time alone, two by two at the window's minimum width and
     /// in one row with the busiest day under the pointer, then in the window
     /// below the daily cost.

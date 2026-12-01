@@ -5141,6 +5141,106 @@
         }
       }
     },
+    "Teuerste Antworten" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Most expensive answers"
+          }
+        }
+      }
+    },
+    "Antworten in 30 Tagen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Answers in 30 days"
+          }
+        }
+      }
+    },
+    "im Schnitt pro Antwort" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "per answer on average"
+          }
+        }
+      }
+    },
+    "Für jede Antwort liest das Modell die ganze bisherige Unterhaltung noch einmal, meist aus dem Cache. Darum steigt der Preis pro Antwort, je länger die Unterhaltung wird; „%@“ oder eine neue Sitzung setzen ihn zurück." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For every answer, the model reads the whole conversation so far again, mostly from the cache. So the price per answer rises as the conversation grows; “%@” or a new session resets it."
+          }
+        }
+      }
+    },
+    "Eingabe %@ · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Input %@ · %@"
+          }
+        }
+      }
+    },
+    "Cache lesen %@ · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cache reads %@ · %@"
+          }
+        }
+      }
+    },
+    "Cache schreiben %@ · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cache writes %@ · %@"
+          }
+        }
+      }
+    },
+    "Ausgabe %@ · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Output %@ · %@"
+          }
+        }
+      }
+    },
+    "Aufpreise (Fast-Modus, US-Inferenz) und Websuchen · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Surcharges (fast mode, US-only inference) and web searches · %@"
+          }
+        }
+      }
+    },
+    "Geschätzter Preis für ein unbekanntes Modell." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estimated price for an unknown model."
+          }
+        }
+      }
+    },
     "Kommt, wenn eine Sitzung im Terminal fertig ist, nachdem sie mindestens so lange gearbeitet hat, mit Projektordner und Dauer; nicht, solange ihr Terminal vorn ist, und nicht nach einem Abbruch mit Esc. Ein Klick holt das Terminal nach vorn. Braucht die Statusanzeige unter Claude Code." : {
       "localizations" : {
         "en" : {
