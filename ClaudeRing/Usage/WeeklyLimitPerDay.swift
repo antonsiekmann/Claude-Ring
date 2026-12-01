@@ -12,7 +12,9 @@ import Foundation
 /// it. Days between two readings of the same week at the same usage are 0,
 /// though: nothing was used on them, and the history keeps an unchanged
 /// reading only as the start and the end of a pause, so a day without usage
-/// often has no reading of its own. Pure, so it is easy to test.
+/// often has no reading of its own. The day of the history's first reading
+/// has no value either: what it used before that reading is unknown. Pure,
+/// so it is easy to test.
 struct WeeklyLimitPerDay: Equatable, Sendable {
     /// One calendar day.
     struct Day: Equatable, Sendable, Identifiable {
@@ -23,6 +25,10 @@ struct WeeklyLimitPerDay: Equatable, Sendable {
         /// Percent of the weekly limit used on the day; nil when that is
         /// unknown, as without a weekly reading in it.
         let used: Double?
+        /// Whether `used` may hold usage of the days before: a rise after more
+        /// than a day without readings, while the Mac slept or was off and
+        /// other devices may have used the limit.
+        var mayIncludeEarlierDays = false
 
         var id: Date { start }
 
@@ -34,6 +40,10 @@ struct WeeklyLimitPerDay: Equatable, Sendable {
     /// doesn't count again when the usage climbs back; a larger drop, as after
     /// a change of plan, starts over from there, like in the forecast.
     static let dropTolerance: Double = 1
+
+    /// A rise after a longer time without readings may hold usage of the
+    /// days before.
+    static let earlierDaysGap: TimeInterval = 24 * 3_600
 
     /// Oldest first; the last one is today, so far.
     let days: [Day]
@@ -55,39 +65,62 @@ struct WeeklyLimitPerDay: Equatable, Sendable {
         intervals.reverse()
 
         var used = [Double?](repeating: nil, count: intervals.count)
+        var includesEarlierDays = [Bool](repeating: false, count: intervals.count)
         var previous: (date: Date, reading: UsageSample.Reading)?
+        // The reset time of the week the readings are in, kept across readings
+        // without one, as of an unused week or after a hiccup of the API.
+        var knownReset: Date?
         // What the next rise counts from.
         var level = 0.0
+        // What the day of the first reading used before it is unknown.
+        var firstDay: Int?
         for sample in samples.sorted(by: { $0.date < $1.date }) {
             guard sample.date <= now else { break }
             guard let reading = sample.weekly else { continue }
+            let index = intervals.firstIndex { $0.start <= sample.date && sample.date < $0.end }
             var rise = 0.0
-            if let previous, Self.startsNewWeek(reading, at: sample.date, after: previous.reading) {
-                rise = reading.usedPercent
-                level = reading.usedPercent
-            } else if let previous {
-                let isUnchanged = reading.usedPercent <= level && level - reading.usedPercent <= Self.dropTolerance
-                if isUnchanged {
-                    // Nothing was used since the previous reading, so neither
-                    // on the days in between.
-                    for index in intervals.indices
-                    where intervals[index].start > previous.date && intervals[index].end <= sample.date {
-                        used[index] = 0
-                    }
-                } else {
-                    rise = max(0, reading.usedPercent - level)
+            if let previous {
+                let known = UsageSample.Reading(usedPercent: previous.reading.usedPercent,
+                                                resetsAt: previous.reading.resetsAt ?? knownReset)
+                if Self.startsNewWeek(reading, at: sample.date, after: known) {
+                    rise = reading.usedPercent
                     level = reading.usedPercent
+                    knownReset = reading.resetsAt
+                } else {
+                    let isUnchanged = reading.usedPercent <= level && level - reading.usedPercent <= Self.dropTolerance
+                    if isUnchanged {
+                        // Nothing was used since the previous reading, so neither
+                        // on the days in between.
+                        for day in intervals.indices
+                        where intervals[day].start > previous.date && intervals[day].end <= sample.date {
+                            used[day] = 0
+                        }
+                    } else {
+                        rise = max(0, reading.usedPercent - level)
+                        level = reading.usedPercent
+                    }
+                    knownReset = reading.resetsAt ?? knownReset
+                }
+                if rise > 0, let index, previous.date < intervals[index].start.addingTimeInterval(-Self.earlierDaysGap) {
+                    includesEarlierDays[index] = true
                 }
             } else {
-                // What came before the first reading is unknown.
                 level = reading.usedPercent
+                knownReset = reading.resetsAt
+                firstDay = index
             }
             previous = (sample.date, reading)
-            if let index = intervals.firstIndex(where: { $0.start <= sample.date && sample.date < $0.end }) {
+            if let index {
                 used[index] = (used[index] ?? 0) + rise
             }
         }
-        days = zip(intervals, used).map { Day(start: $0.start, end: $0.end, used: $1) }
+        if let firstDay {
+            used[firstDay] = nil
+        }
+        days = intervals.indices.map { index in
+            Day(start: intervals[index].start, end: intervals[index].end, used: used[index],
+                mayIncludeEarlierDays: includesEarlierDays[index])
+        }
     }
 
     /// The most a day used; 0 without any reading.
@@ -100,7 +133,8 @@ struct WeeklyLimitPerDay: Equatable, Sendable {
     /// `previous`: another reset time, after the earlier one passed or later
     /// than it. A reading without a reset time before then, or one whose
     /// reset time moves back, stays in the week rather than counting its
-    /// whole percent again.
+    /// whole percent again. `previous` carries the week's last known reset
+    /// time, so a reading without one just before a reset doesn't hide it.
     private static func startsNewWeek(_ reading: UsageSample.Reading, at date: Date, after previous: UsageSample.Reading) -> Bool {
         guard !UsageSample.Reading.isSameWindow(previous, reading), let ended = previous.resetsAt else { return false }
         if ended <= date { return true }

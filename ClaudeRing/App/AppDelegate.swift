@@ -263,12 +263,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 notifier.checkDailyDigest(records: tokenUsage.records, samples: monitor.history?.samples ?? [])
                 // The token card's "Woche" row, and after a reset the week that began then.
                 let now = Date.now
-                let week = WeeklyBudgetAlert.checkedWeek(
+                if let week = WeeklyBudgetAlert.checkedWeek(
                     weeklyReset: monitor.snapshot?.weekly?.resetsAt,
                     lastReset: UserDefaults.standard.object(forKey: WeeklyDigest.lastResetKey) as? Date,
                     now: now
-                )
-                notifier.weeklyCostChanged(tokenUsage.totals(since: week.start).cost, in: week, now: now)
+                ) {
+                    notifier.weeklyCostChanged(tokenUsage.totals(since: week.start).cost, in: week, now: now)
+                }
             }
         }
     }

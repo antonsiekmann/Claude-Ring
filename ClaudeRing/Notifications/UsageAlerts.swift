@@ -94,20 +94,23 @@ struct WeeklyBudgetAlert {
         return Week(start: now.addingTimeInterval(-7 * 86_400), isLimitWindow: false)
     }
 
-    /// The week to check the budget against now: while a weekly reset lies
-    /// ahead, the limit's window. Without one, such as between a reset and the
-    /// next reading while the screen is locked, the Mac sleeps or the app was
-    /// quit across the reset, the week that began with the reset seen last
-    /// (`WeeklyDigest.lastResetKey`), counted on in steps of 7 days after a
-    /// longer time without a reading. The last 7 days would then mostly be the
-    /// week before and could use up the new week's notification; they stand
-    /// in only when no weekly reset was ever seen.
-    static func checkedWeek(weeklyReset: Date?, lastReset: Date?, now: Date) -> Week {
-        // Before a reading, such as after switching accounts, the reset as last read.
-        if let reset = weeklyReset ?? lastReset, reset > now {
-            return week(weeklyReset: reset, now: now)
+    /// The week to check the budget against now, or nil to wait: while a
+    /// weekly reset lies ahead, the limit's window. Without one, such as
+    /// between a reset and the next reading while the screen is locked, the
+    /// Mac sleeps or the app was quit across the reset, the week that began
+    /// with the reset seen last (`WeeklyDigest.lastResetKey`), counted on in
+    /// steps of 7 days after a longer time without a reading. The last 7 days
+    /// would then mostly be the week before and could use up the new week's
+    /// notification; they stand in only when no weekly reset was ever seen.
+    static func checkedWeek(weeklyReset: Date?, lastReset: Date?, now: Date) -> Week? {
+        if let weeklyReset, weeklyReset > now {
+            return week(weeklyReset: weeklyReset, now: now)
         }
         guard let lastReset else { return week(weeklyReset: nil, now: now) }
+        // No reset ahead in the reading, although the one seen last still is:
+        // the limit started over early and its new week is still unused, or
+        // another account wasn't read yet. Its week would be the one before.
+        guard lastReset <= now else { return nil }
         let length: TimeInterval = 7 * 86_400
         let passed = (now.timeIntervalSince(lastReset) / length).rounded(.down)
         return Week(start: lastReset.addingTimeInterval(passed * length), isLimitWindow: true)

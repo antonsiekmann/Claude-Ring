@@ -76,8 +76,9 @@ struct WeeklyLimitPerDayTests {
             reading(Berlin.date(day: 27, hour: 12), 9, resetsAt: newWeek),
         ]
 
-        // Thursday: 10 points of the old week until the reset, 6 of the new one.
-        #expect(perDay(samples).days.map(\.used) == [nil, 0, 16, 3, nil, nil, nil])
+        // Thursday: 10 points of the old week until the reset, 6 of the new one. Wednesday
+        // had the first reading, so what it used before is unknown.
+        #expect(perDay(samples).days.map(\.used) == [nil, nil, 16, 3, nil, nil, nil])
     }
 
     @Test func `Counts the new week from zero after a reset between two readings`() {
@@ -95,8 +96,8 @@ struct WeeklyLimitPerDayTests {
             reading(Berlin.date(day: 26, hour: 14), 4, resetsAt: newWeek),
         ]
 
-        #expect(perDay(overnight).days.map(\.used) == [nil, 0, 4, nil, nil, nil, nil])
-        #expect(perDay(unused).days.map(\.used) == [nil, 0, 4, nil, nil, nil, nil])
+        #expect(perDay(overnight).days.map(\.used) == [nil, nil, 4, nil, nil, nil, nil])
+        #expect(perDay(unused).days.map(\.used) == [nil, nil, 4, nil, nil, nil, nil])
     }
 
     @Test func `Shows no value for days without readings and gives their usage to the next day with one`() {
@@ -126,7 +127,7 @@ struct WeeklyLimitPerDayTests {
             reading(Berlin.date(day: 30, hour: 10), 21.5, resetsAt: Self.week),
         ]
 
-        #expect(perDay(samples).days.map(\.used) == [0, 0, 0, 2, 0, 0, 0])
+        #expect(perDay(samples).days.map(\.used) == [nil, 0, 0, 2, 0, 0, 0])
     }
 
     @Test func `Leaves the days between two readings unknown across a reset`() {
@@ -137,7 +138,7 @@ struct WeeklyLimitPerDayTests {
             reading(Berlin.date(day: 27, hour: 9), 0, resetsAt: nil),
         ]
 
-        #expect(perDay(samples).days.map(\.used) == [0, nil, nil, 0, nil, nil, nil])
+        #expect(perDay(samples).days.map(\.used) == [nil, nil, nil, 0, nil, nil, nil])
     }
 
     /// The history keeps an unchanged reading only as the start and the end
@@ -166,12 +167,17 @@ struct WeeklyLimitPerDayTests {
         #expect(perDay(samples).days.map(\.used) == [8, 8, 0, 8, 8, 8, 6.5])
     }
 
-    @Test func `Starts from the first reading, as what came before is unknown`() {
-        let first: [UsageSample] = [reading(Berlin.date(day: 30, hour: 10), 40, resetsAt: Self.week)]
-        let more: [UsageSample] = first + [reading(Berlin.date(day: 30, hour: 14), 43, resetsAt: Self.week)]
+    /// Installed, the account switched or the data deleted at 22:00 after a
+    /// day that used 20 points: that day mustn't read 0 %.
+    @Test func `Knows nothing of the day of the first reading, as what came before is unknown`() {
+        let first: [UsageSample] = [reading(Berlin.date(day: 29, hour: 22), 40, resetsAt: Self.week)]
+        let more: [UsageSample] = first + [
+            reading(Berlin.date(day: 29, hour: 23), 43, resetsAt: Self.week),
+            reading(Berlin.date(day: 30, hour: 14), 47, resetsAt: Self.week),
+        ]
 
-        #expect(perDay(first).days.map(\.used) == [nil, nil, nil, nil, nil, nil, 0])
-        #expect(perDay(more).days.map(\.used) == [nil, nil, nil, nil, nil, nil, 3])
+        #expect(perDay(first).days.map(\.used) == [nil, nil, nil, nil, nil, nil, nil])
+        #expect(perDay(more).days.map(\.used) == [nil, nil, nil, nil, nil, nil, 4])
         #expect(perDay([]).isEmpty)
         #expect(perDay([]).highest == 0)
         #expect(perDay([]).days.count == 7)
@@ -191,12 +197,13 @@ struct WeeklyLimitPerDayTests {
         ]
 
         // Sunday: 6 points before the drop and 5 after it, not 25 − 40 or 25 from 0.
-        #expect(perDay(samples).days.map(\.used) == [nil, nil, nil, nil, 0, 11, 1])
+        #expect(perDay(samples).days.map(\.used) == [nil, nil, nil, nil, nil, 11, 1])
     }
 
     @Test func `Starts no new week from a reset time that is missing or moves back`() {
         let week: Date = Berlin.date(month: 12, day: 3, hour: 10)
         let samples: [UsageSample] = [
+            reading(Berlin.date(day: 29, hour: 22), 30, resetsAt: week),
             reading(Berlin.date(day: 30, hour: 9), 30, resetsAt: week),
             reading(Berlin.date(day: 30, hour: 10), 30, resetsAt: nil),
             reading(Berlin.date(day: 30, hour: 11), 31, resetsAt: week),
@@ -206,10 +213,53 @@ struct WeeklyLimitPerDayTests {
         #expect(perDay(samples).days.map(\.used) == [nil, nil, nil, nil, nil, nil, 2])
     }
 
+    /// A reading without a reset time on Saturday evening, then the Mac
+    /// slept across Sunday's reset.
+    @Test func `Keeps the reset time across a reading without one`() {
+        let reset: Date = Berlin.date(day: 29, hour: 3)
+        let nextReset: Date = Berlin.date(month: 12, day: 6, hour: 3)
+        let samples: [UsageSample] = [
+            reading(Berlin.date(day: 27, hour: 20), 90, resetsAt: reset),
+            reading(Berlin.date(day: 28, hour: 10), 95, resetsAt: reset),
+            reading(Berlin.date(day: 28, hour: 20), 95, resetsAt: nil),
+            reading(Berlin.date(day: 29, hour: 9), 5, resetsAt: nextReset),
+            reading(Berlin.date(day: 29, hour: 12), 8, resetsAt: nextReset),
+        ]
+
+        #expect(perDay(samples).days.map(\.used) == [nil, nil, nil, nil, 5, 8, nil])
+    }
+
+    /// Off from Friday evening to Monday: what grew meanwhile may have been
+    /// used on another device on the days without readings.
+    @Test func `Marks a rise after more than a day without readings`() {
+        let samples: [UsageSample] = [
+            reading(Berlin.date(day: 26, hour: 20), 10, resetsAt: Self.week),
+            reading(Berlin.date(day: 27, hour: 20), 20, resetsAt: Self.week),
+            reading(Berlin.date(day: 30, hour: 9), 30, resetsAt: Self.week),
+            reading(Berlin.date(day: 30, hour: 12), 34, resetsAt: Self.week),
+        ]
+        let unchanged: [UsageSample] = [
+            reading(Berlin.date(day: 26, hour: 20), 10, resetsAt: Self.week),
+            reading(Berlin.date(day: 27, hour: 20), 20, resetsAt: Self.week),
+            reading(Berlin.date(day: 30, hour: 9), 20, resetsAt: Self.week),
+            reading(Berlin.date(day: 30, hour: 12), 24, resetsAt: Self.week),
+        ]
+
+        let days: [WeeklyLimitPerDay.Day] = perDay(samples).days
+        #expect(days.map(\.used) == [nil, nil, nil, 10, nil, nil, 14])
+        #expect(days.map(\.mayIncludeEarlierDays) == [false, false, false, false, false, false, true])
+        // The same usage after the gap: nothing was used on the days without readings.
+        let known: [WeeklyLimitPerDay.Day] = perDay(unchanged).days
+        #expect(known.map(\.used) == [nil, nil, nil, 10, 0, 0, 4])
+        #expect(known.allSatisfy { !$0.mayIncludeEarlierDays })
+    }
+
     @Test func `Dates the days in the calendar's time zone`() throws {
         let week: Date = Berlin.date(month: 12, day: 3, hour: 10)
         // 03:00 on Monday in Berlin is 21:00 on Sunday in New York.
         let samples: [UsageSample] = [
+            // A day earlier, so the first reading's unknown day is out of the way.
+            reading(Berlin.date(day: 28, hour: 20), 10, resetsAt: week),
             reading(Berlin.date(day: 29, hour: 20), 10, resetsAt: week),
             reading(Berlin.date(day: 30, hour: 3), 15, resetsAt: week),
             reading(Berlin.date(day: 30, hour: 10), 18, resetsAt: week),

@@ -188,7 +188,7 @@ struct WeeklyBudgetWindowTests {
 
     @Test func `Counts the limit's window while its reset lies ahead`() {
         let reset: Date = now.addingTimeInterval(3 * day)
-        let week: WeeklyBudgetAlert.Week = WeeklyBudgetAlert.checkedWeek(weeklyReset: reset, lastReset: reset, now: now)
+        let week: WeeklyBudgetAlert.Week? = WeeklyBudgetAlert.checkedWeek(weeklyReset: reset, lastReset: reset, now: now)
 
         #expect(week == WeeklyBudgetAlert.Week(start: now.addingTimeInterval(-4 * day), isLimitWindow: true))
     }
@@ -196,22 +196,30 @@ struct WeeklyBudgetWindowTests {
     @Test func `Counts from the reset seen last until the next reading`() {
         // The reset passed an hour ago, and the screen is still locked.
         let reset: Date = now.addingTimeInterval(-3_600)
-        let justAfter: WeeklyBudgetAlert.Week = WeeklyBudgetAlert.checkedWeek(weeklyReset: nil, lastReset: reset, now: now)
+        let justAfter: WeeklyBudgetAlert.Week? = WeeklyBudgetAlert.checkedWeek(weeklyReset: nil, lastReset: reset, now: now)
         #expect(justAfter == WeeklyBudgetAlert.Week(start: reset, isLimitWindow: true))
 
         // Quit across two resets: the week that began 7 days after the one seen last.
         let longAgo: Date = now.addingTimeInterval(-10 * day)
-        let later: WeeklyBudgetAlert.Week = WeeklyBudgetAlert.checkedWeek(weeklyReset: nil, lastReset: longAgo, now: now)
+        let later: WeeklyBudgetAlert.Week? = WeeklyBudgetAlert.checkedWeek(weeklyReset: nil, lastReset: longAgo, now: now)
         #expect(later == WeeklyBudgetAlert.Week(start: longAgo.addingTimeInterval(7 * day), isLimitWindow: true))
+    }
 
-        // No reading yet, such as after switching accounts: the week as last read.
+    /// Started over early with the new week still unused, which reads
+    /// without a reset time, or another account that wasn't read yet: the
+    /// reset seen last still lies ahead, and its week would be the one before.
+    @Test func `Waits while the reset seen last lies ahead of a reading without one`() {
         let ahead: Date = now.addingTimeInterval(2 * day)
-        let unread: WeeklyBudgetAlert.Week = WeeklyBudgetAlert.checkedWeek(weeklyReset: nil, lastReset: ahead, now: now)
-        #expect(unread == WeeklyBudgetAlert.Week(start: now.addingTimeInterval(-5 * day), isLimitWindow: true))
+
+        #expect(WeeklyBudgetAlert.checkedWeek(weeklyReset: nil, lastReset: ahead, now: now) == nil)
+        // Once that reset passed, its week counts again.
+        let afterwards: Date = ahead.addingTimeInterval(3_600)
+        #expect(WeeklyBudgetAlert.checkedWeek(weeklyReset: nil, lastReset: ahead, now: afterwards)
+            == WeeklyBudgetAlert.Week(start: ahead, isLimitWindow: true))
     }
 
     @Test func `Counts the last 7 days when no weekly reset was ever seen`() {
-        let week: WeeklyBudgetAlert.Week = WeeklyBudgetAlert.checkedWeek(weeklyReset: nil, lastReset: nil, now: now)
+        let week: WeeklyBudgetAlert.Week? = WeeklyBudgetAlert.checkedWeek(weeklyReset: nil, lastReset: nil, now: now)
 
         #expect(week == WeeklyBudgetAlert.Week(start: now.addingTimeInterval(-7 * day), isLimitWindow: false))
     }
@@ -226,17 +234,23 @@ struct WeeklyBudgetWindowTests {
 
         // An hour after the reset, before the next reading: the last 7 days had 505 dollars, the new week 40.
         let early: Date = reset.addingTimeInterval(3_600)
-        let newWeek: WeeklyBudgetAlert.Week = WeeklyBudgetAlert.checkedWeek(weeklyReset: nil, lastReset: reset, now: early)
-        let soFar: Double = TokenUsageTotals(records: records.filter { $0.date >= newWeek.start }).cost
+        let newWeek: WeeklyBudgetAlert.Week? = WeeklyBudgetAlert.checkedWeek(weeklyReset: nil, lastReset: reset, now: early)
+        let start: Date = newWeek?.start ?? .distantPast
+        let soFar: Double = TokenUsageTotals(records: records.filter { $0.date >= start }).cost
         #expect(soFar == 40)
-        #expect(WeeklyBudgetAlert.alert(cost: soFar, budget: 500, week: newWeek, now: early, defaults: store.defaults) == nil)
+        #expect(newWeek?.isLimitWindow == true)
+        if let newWeek {
+            #expect(WeeklyBudgetAlert.alert(cost: soFar, budget: 500, week: newWeek, now: early, defaults: store.defaults) == nil)
+        }
 
         // On Wednesday the week passes the budget and is told.
         let wednesday: Date = reset.addingTimeInterval(5 * day)
         let nextReset: Date = reset.addingTimeInterval(7 * day)
-        let read: WeeklyBudgetAlert.Week = WeeklyBudgetAlert.checkedWeek(weeklyReset: nextReset, lastReset: nextReset, now: wednesday)
-        #expect(read.start == reset)
-        #expect(WeeklyBudgetAlert.alert(cost: 650, budget: 500, week: read, now: wednesday, defaults: store.defaults) != nil)
+        let read: WeeklyBudgetAlert.Week? = WeeklyBudgetAlert.checkedWeek(weeklyReset: nextReset, lastReset: nextReset, now: wednesday)
+        #expect(read?.start == reset)
+        if let read {
+            #expect(WeeklyBudgetAlert.alert(cost: 650, budget: 500, week: read, now: wednesday, defaults: store.defaults) != nil)
+        }
     }
 }
 

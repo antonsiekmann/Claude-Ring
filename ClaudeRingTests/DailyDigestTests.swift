@@ -31,6 +31,11 @@ private func weekly(_ date: Date, _ percent: Double, resetsAt: Date = weeklyRese
 }
 
 /// Two answers on Tuesday morning, two minutes apart.
+/// A reading of a week that wasn't used yet: the API names no reset time.
+private func unusedWeek(_ date: Date) -> UsageSample {
+    UsageSample(date: date, session: nil, weekly: UsageSample.Reading(usedPercent: 0, resetsAt: nil))
+}
+
 private let tuesday: [TokenUsageRecord] = [
     answer(Berlin.date(day: 1, hour: 10)),
     answer(Berlin.date(day: 1, hour: 10, minute: 2)),
@@ -114,11 +119,12 @@ struct DailyDigestTests {
             weekly(Berlin.date(day: 1, hour: 19, minute: 55), 52.25),
         ]
 
-        let points: Double? = DailyDigest.weeklyPoints(in: samples, since: midnight, now: evening)
+        let points: Double? = DailyDigest.weeklyPoints(in: samples, now: evening, calendar: Berlin.calendar)
 
         #expect(points == 12.25)
     }
 
+    /// The old week's last two points and the new week's nine, like the day's bar.
     @Test func `Counts from zero for a weekly window that began today`() {
         let previousReset: Date = Berlin.date(day: 1, hour: 7)
         let newReset: Date = Berlin.date(day: 8, hour: 7)
@@ -129,9 +135,45 @@ struct DailyDigestTests {
             weekly(Berlin.date(day: 1, hour: 19), 9, resetsAt: newReset),
         ]
 
-        let points: Double? = DailyDigest.weeklyPoints(in: samples, since: midnight, now: evening)
+        let points: Double? = DailyDigest.weeklyPoints(in: samples, now: evening, calendar: Berlin.calendar)
+
+        #expect(points == 11)
+    }
+
+    /// The week reset yesterday evening after work; the new week read without
+    /// a reset time until it was used.
+    @Test func `Counts a week that began yesterday from its unused readings`() {
+        let previousReset: Date = Berlin.date(month: 11, day: 30, hour: 18)
+        let newReset: Date = Berlin.date(day: 7, hour: 18)
+        let samples: [UsageSample] = [
+            weekly(Berlin.date(month: 11, day: 30, hour: 17), 80, resetsAt: previousReset),
+            unusedWeek(Berlin.date(month: 11, day: 30, hour: 18, minute: 5)),
+            unusedWeek(Berlin.date(month: 11, day: 30, hour: 23)),
+            unusedWeek(Berlin.date(day: 1, hour: 8, minute: 55)),
+            weekly(Berlin.date(day: 1, hour: 9, minute: 30), 2, resetsAt: newReset),
+            weekly(Berlin.date(day: 1, hour: 19), 9, resetsAt: newReset),
+        ]
+
+        let points: Double? = DailyDigest.weeklyPoints(in: samples, now: evening, calendar: Berlin.calendar)
 
         #expect(points == 9)
+    }
+
+    /// A dip of up to a point is noise, as in the day's bar.
+    @Test func `Doesn't count small dips again when the usage climbs back`() {
+        let samples: [UsageSample] = [
+            weekly(Berlin.date(month: 11, day: 30, hour: 23), 40),
+            weekly(Berlin.date(day: 1, hour: 9), 45),
+            weekly(Berlin.date(day: 1, hour: 10), 44.5),
+            weekly(Berlin.date(day: 1, hour: 11), 45),
+            weekly(Berlin.date(day: 1, hour: 12), 44),
+            weekly(Berlin.date(day: 1, hour: 13), 45),
+            weekly(Berlin.date(day: 1, hour: 14), 46),
+        ]
+
+        let points: Double? = DailyDigest.weeklyPoints(in: samples, now: evening, calendar: Berlin.calendar)
+
+        #expect(points == 6)
     }
 
     @Test func `Knows nothing of the weekly limit without the history from before the day`() {
@@ -143,10 +185,10 @@ struct DailyDigestTests {
         let session = UsageSample.Reading(usedPercent: 20, resetsAt: Berlin.date(day: 1, hour: 22))
         let sessionOnly: [UsageSample] = [UsageSample(date: Berlin.date(day: 1, hour: 19), session: session, weekly: nil)]
 
-        #expect(DailyDigest.weeklyPoints(in: todayOnly, since: midnight, now: evening) == nil)
-        #expect(DailyDigest.weeklyPoints(in: yesterdayOnly, since: midnight, now: evening) == nil)
-        #expect(DailyDigest.weeklyPoints(in: sessionOnly, since: midnight, now: evening) == nil)
-        #expect(DailyDigest.weeklyPoints(in: [], since: midnight, now: evening) == nil)
+        #expect(DailyDigest.weeklyPoints(in: todayOnly, now: evening, calendar: Berlin.calendar) == nil)
+        #expect(DailyDigest.weeklyPoints(in: yesterdayOnly, now: evening, calendar: Berlin.calendar) == nil)
+        #expect(DailyDigest.weeklyPoints(in: sessionOnly, now: evening, calendar: Berlin.calendar) == nil)
+        #expect(DailyDigest.weeklyPoints(in: [], now: evening, calendar: Berlin.calendar) == nil)
         #expect(DailyDigest.summary(records: tuesday, samples: todayOnly, now: evening, calendar: Berlin.calendar)?.weeklyPoints == nil)
     }
 
@@ -157,8 +199,8 @@ struct DailyDigestTests {
         let grown: [UsageSample] = [saturday, weekly(Berlin.date(day: 1, hour: 9), 45), weekly(Berlin.date(day: 1, hour: 19), 52)]
         let unchanged: [UsageSample] = [saturday, weekly(Berlin.date(day: 1, hour: 9), 40), weekly(Berlin.date(day: 1, hour: 19), 47)]
 
-        #expect(DailyDigest.weeklyPoints(in: grown, since: midnight, now: evening) == nil)
-        #expect(DailyDigest.weeklyPoints(in: unchanged, since: midnight, now: evening) == 7)
+        #expect(DailyDigest.weeklyPoints(in: grown, now: evening, calendar: Berlin.calendar) == nil)
+        #expect(DailyDigest.weeklyPoints(in: unchanged, now: evening, calendar: Berlin.calendar) == 7)
     }
 
     /// Usage only grows within a window: a drop doesn't count against the day,
@@ -171,7 +213,7 @@ struct DailyDigestTests {
             weekly(Berlin.date(day: 1, hour: 15), 25),
         ]
 
-        let points: Double? = DailyDigest.weeklyPoints(in: samples, since: midnight, now: evening)
+        let points: Double? = DailyDigest.weeklyPoints(in: samples, now: evening, calendar: Berlin.calendar)
 
         #expect(points == 7)
     }

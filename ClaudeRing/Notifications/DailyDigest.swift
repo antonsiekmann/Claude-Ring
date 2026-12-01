@@ -17,8 +17,8 @@ enum DailyDigest {
         let tokens: Int
         /// Seconds of work so far, measured like the statistics' working time.
         let workingTime: TimeInterval
-        /// Percentage points the weekly limit grew today, within its current
-        /// window; nil where the history doesn't know.
+        /// Percentage points of the weekly limit the day used, as its bar in
+        /// "Wochenlimit pro Tag" shows; nil where the history doesn't know.
         let weeklyPoints: Double?
     }
 
@@ -30,10 +30,6 @@ enum DailyDigest {
     static let defaultHour = 20
     /// Less work than this isn't worth a mention.
     static let minimumWorkingTime: TimeInterval = 60
-    /// A reading from longer before midnight leaves the weekly limit's value
-    /// then open: the Mac slept or was off, and other devices may have used
-    /// the limit meanwhile.
-    static let midnightReadingAge: TimeInterval = 24 * 3_600
 
     /// Today's summary from `hour` on, once a day; nil before that hour, on
     /// a day already reported and on a day without answers.
@@ -59,54 +55,20 @@ enum DailyDigest {
         // All answers: a short gap before midnight still reaches into the day.
         let work = WorkingTime(records: records, days: [dayStart], end: now)
         return Summary(day: dayStart, cost: totals.cost, tokens: totals.counts.total, workingTime: work.today,
-                       weeklyPoints: weeklyPoints(in: samples, since: dayStart, now: now))
+                       weeklyPoints: weeklyPoints(in: samples, now: now, calendar: calendar))
     }
 
-    /// How many percentage points the weekly limit grew from `dayStart` to
-    /// `now`, in the window of the latest reading with a reset time; nil
-    /// where the history doesn't know.
-    ///
-    /// Counted from the last reading at or before `dayStart` when it's at
-    /// most `midnightReadingAge` old or the first reading of the day shows
-    /// no growth since, and from zero for a window that began during the
-    /// day. Otherwise, as after a weekend with the Mac off or on the first
-    /// day with the app, what grew before the day's first reading may
-    /// belong to the days before.
-    ///
-    /// A reading below the one before, as after a change of plan, counts on
-    /// from there: usage only grows within a window, and treating the drop
-    /// as a fresh start could count the same work twice.
-    static func weeklyPoints(in samples: [UsageSample], since dayStart: Date, now: Date) -> Double? {
-        let sorted = samples.filter { $0.date <= now }.sorted { $0.date < $1.date }
-        guard let resetsAt = sorted.last(where: { $0.weekly?.resetsAt != nil })?.weekly?.resetsAt else { return nil }
-        var before: (date: Date, used: Double)?
-        var since: [Double] = []
-        for sample in sorted {
-            guard let reading = sample.weekly, reading.isInWindow(resettingAt: resetsAt) else { continue }
-            if sample.date <= dayStart {
-                before = (sample.date, reading.usedPercent)
-            } else {
-                since.append(reading.usedPercent)
-            }
-        }
-        guard let first = since.first else { return nil }
-        var previous: Double
-        if let before {
-            let isRecent = dayStart.timeIntervalSince(before.date) <= midnightReadingAge
-            guard isRecent || first <= before.used else { return nil }
-            previous = before.used
-        } else if resetsAt.addingTimeInterval(-7 * 86_400) >= dayStart {
-            // A window starts at zero.
-            previous = 0
-        } else {
-            return nil
-        }
-        var points = 0.0
-        for used in since {
-            points += max(0, used - previous)
-            previous = used
-        }
-        return points
+    /// How many percentage points of the weekly limit the day of `now` used
+    /// so far, the same as its bar in "Wochenlimit pro Tag"; nil where the
+    /// history doesn't know. Also nil when the day's first rise came after
+    /// more than a day without readings: what grew meanwhile may have been
+    /// used on the days before, on another device, and the notification has
+    /// no caption to say so like the chart.
+    static func weeklyPoints(in samples: [UsageSample], now: Date, calendar: Calendar) -> Double? {
+        guard let today = WeeklyLimitPerDay(samples: samples, dayCount: 1, now: now, calendar: calendar).days.last,
+              !today.mayIncludeEarlierDays
+        else { return nil }
+        return today.used
     }
 
     static func text(for summary: Summary) -> (title: String, body: String) {
