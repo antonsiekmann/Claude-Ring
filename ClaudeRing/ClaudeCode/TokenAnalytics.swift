@@ -168,11 +168,19 @@ struct TokenStatistics: Equatable, Sendable {
             }
     }
 
-    /// A few lines to paste into a chat or a note.
-    func summary(planName: String?) -> String {
+    /// A few lines to paste into a chat or a note. With `projectName`, the
+    /// statistics are those of that one project, and the first line says so.
+    func summary(planName: String?, projectName: String? = nil) -> String {
         let money = { (value: Double) in value.formatted(.currency(code: "USD").precision(.fractionLength(0))) }
-        var lines = [String(localized: "Claude Code, letzte \(Self.dayCount) Tage: \(money(cost)) zu API-Listenpreisen, \(counts.total.formatted(.number.notation(.compactName))) Tokens")]
-        if let project = projects.first {
+        let tokens = counts.total.formatted(.number.notation(.compactName))
+        let headline: String = if let projectName {
+            String(localized: "Claude Code im Projekt „\(projectName)“, letzte \(Self.dayCount) Tage: \(money(cost)) zu API-Listenpreisen, \(tokens) Tokens")
+        } else {
+            String(localized: "Claude Code, letzte \(Self.dayCount) Tage: \(money(cost)) zu API-Listenpreisen, \(tokens) Tokens")
+        }
+        var lines = [headline]
+        // The one project's share would always be 100 %.
+        if projectName == nil, let project = projects.first {
             lines.append(String(localized: "Teuerstes Projekt: \(project.name) (\(project.share.formatted(.percent.precision(.fractionLength(0)))))"))
         }
         if let model = models.first {
@@ -512,8 +520,10 @@ enum TokenUsageCSV {
         value.formatted(.number.locale(Locale(identifier: "en_US_POSIX")).grouping(.never).precision(.fractionLength(0...6)))
     }
 
-    /// `claude-code-tokens-2026-11-30.csv`
-    static func fileName(for date: Date, calendar: Calendar) -> String {
-        "claude-code-tokens-\(date.formatted(Date.ISO8601FormatStyle(timeZone: calendar.timeZone).year().month().day())).csv"
+    /// `claude-code-tokens-2026-11-30.csv`, for one project
+    /// `claude-code-tokens-claude-ring-2026-11-30.csv`: the rows don't name it.
+    static func fileName(for date: Date, calendar: Calendar, project: String? = nil) -> String {
+        let day = date.formatted(Date.ISO8601FormatStyle(timeZone: calendar.timeZone).year().month().day())
+        return project.map { "claude-code-tokens-\($0)-\(day).csv" } ?? "claude-code-tokens-\(day).csv"
     }
 }

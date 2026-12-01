@@ -9,20 +9,26 @@ struct StatisticsView: View {
     let settings: AppSettings
     let monitor: UsageMonitor
     var ledger: CostLedger?
-    var exportCSV: () -> Void = {}
+    var exportCSV: (ProjectFilter.Option?) -> Void = { _ in }
     var exportHistoryCSV: () -> Void = {}
     var exportMonthsCSV: () -> Void = {}
 
     static let minimumSize = CGSize(width: 560, height: 420)
+    /// Where choosing a project in its card scrolls back to.
+    private static let top = "top"
 
     var body: some View {
-        ScrollView {
-            StatisticsContent(tokenUsage: tokenUsage, settings: settings, monitor: monitor, ledger: ledger, exportCSV: exportCSV,
-                              exportHistoryCSV: exportHistoryCSV, exportMonthsCSV: exportMonthsCSV)
-                .padding(20)
-                // Lines of numbers get hard to follow across a wide screen.
-                .frame(maxWidth: 880)
-                .frame(maxWidth: .infinity)
+        ScrollViewReader { proxy in
+            ScrollView {
+                StatisticsContent(tokenUsage: tokenUsage, settings: settings, monitor: monitor, ledger: ledger, exportCSV: exportCSV,
+                                  exportHistoryCSV: exportHistoryCSV, exportMonthsCSV: exportMonthsCSV,
+                                  scrollToTop: { proxy.scrollTo(Self.top, anchor: .top) })
+                    .padding(20)
+                    // Lines of numbers get hard to follow across a wide screen.
+                    .frame(maxWidth: 880)
+                    .frame(maxWidth: .infinity)
+                    .id(Self.top)
+            }
         }
         .frame(minWidth: Self.minimumSize.width, minHeight: Self.minimumSize.height)
     }
@@ -36,30 +42,46 @@ struct StatisticsContent: View {
     let monitor: UsageMonitor
     /// The months and weeks, from the daily totals kept beyond the 30 days.
     var ledger: CostLedger?
-    var exportCSV: () -> Void = {}
+    /// Saves the daily rows of all projects, or of the one shown.
+    var exportCSV: (ProjectFilter.Option?) -> Void = { _ in }
     var exportHistoryCSV: () -> Void = {}
     var exportMonthsCSV: () -> Void = {}
     /// A day whose details show as if the pointer rested on it, for snapshot tests.
     var selectedDay: Date?
     /// How the daily bars start out split; snapshot tests show both.
     var grouping: DailyCostSection.Grouping = .model
+    /// The key of the project shown until people choose, for snapshot tests;
+    /// nil for all projects.
+    var initialProject: String?
+    /// Brings the header back into view, which names the chosen project.
+    var scrollToTop: () -> Void = {}
     @Environment(\.calendar) private var calendar
+    /// The project people chose, nil for all of them; kept as long as the window.
+    @State private var chosenProject: String?
+    @State private var hasChosen = false
 
     /// More rows would make the cards long without telling much more.
     private static let rowLimit = 6
 
     var body: some View {
         // Computed again after every scan; hovering the chart doesn't come back here.
-        let statistics = TokenStatistics(records: tokenUsage.records, calendar: calendar)
+        let all = TokenStatistics(records: tokenUsage.records, calendar: calendar)
+        let projects = ProjectFilter.options(in: all)
+        // Nil stands for all projects, also once the chosen one has no
+        // answers left in the 30 days.
+        let project = ProjectFilter.option(hasChosen ? chosenProject : initialProject, in: projects)
+        let records = ProjectFilter.records(tokenUsage.records, of: project?.id)
+        let statistics = project == nil ? all : TokenStatistics(records: records, calendar: calendar)
         VStack(alignment: .leading, spacing: 16) {
-            let summary = statistics.summary(planName: monitor.planName)
+            let summary = statistics.summary(planName: monitor.planName, projectName: project?.name)
             StatisticsHeader(
-                lastScan: tokenUsage.lastScan, canExport: !statistics.isEmpty, export: exportCSV,
+                lastScan: tokenUsage.lastScan, canExport: !statistics.isEmpty, export: { exportCSV(project) },
                 copySummary: {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(summary, forType: .string)
                 },
-                summary: summary
+                summary: summary,
+                projects: projects, project: project, choose: choose
             )
 
             if tokenUsage.lastScan == nil {
@@ -83,23 +105,34 @@ struct StatisticsContent: View {
                 let chart = DailyCostChart(statistics: statistics)
                 DailyCostSection(statistics: statistics, chart: chart, initialSelection: selectedDay, grouping: grouping)
 
-                let workingTime = WorkingTime(records: tokenUsage.records, statistics: statistics)
+                let workingTime = WorkingTime(records: records, statistics: statistics)
                 if !workingTime.isEmpty {
                     WorkingTimeSection(workingTime: workingTime, initialSelection: selectedDay)
                 }
 
-                SubscriptionSection(settings: settings, monitor: monitor, apiValue: statistics.cost)
+                // The plan pays for all projects together.
+                if project == nil {
+                    SubscriptionSection(settings: settings, monitor: monitor, apiValue: statistics.cost)
+                }
 
-                if let ledger, !ledger.days.isEmpty {
+                // The daily totals behind these cards don't know the projects.
+                if project == nil, let ledger, !ledger.days.isEmpty {
                     MonthsSection(months: ledger.months(calendar: calendar), coveredSince: ledger.coveredSinceDate(calendar: calendar),
                                   export: exportMonthsCSV)
                     WeeksSection(weeks: ledger.weeks(calendar: calendar))
                 }
 
-                UsageShareSection(
-                    title: "Projekte",
-                    entries: UsageShare.top(statistics.projects, limit: Self.rowLimit) { String(localized: "\($0) weitere Projekte") }
-                )
+                // A chosen project would be its only row.
+                if project == nil {
+                    UsageShareSection(
+                        title: "Projekte",
+                        entries: UsageShare.top(statistics.projects, limit: Self.rowLimit) { String(localized: "\($0) weitere Projekte") },
+                        choice: .init(ids: Set(projects.map(\.id)), help: String(localized: "Ein Klick zeigt nur dieses Projekt.")) {
+                            choose($0.id)
+                            scrollToTop()
+                        }
+                    )
+                }
 
                 UsageShareSection(
                     title: "Modelle",
@@ -109,7 +142,7 @@ struct StatisticsContent: View {
                 )
 
                 if statistics.counts.total > 0 {
-                    WhatIfSection(comparison: ModelComparison(records: tokenUsage.records, statistics: statistics))
+                    WhatIfSection(comparison: ModelComparison(records: records, statistics: statistics))
                 }
 
                 if statistics.sessionCount > 0 {
@@ -144,6 +177,16 @@ struct StatisticsContent: View {
                 }
             }
         }
+        .onChange(of: project?.id) { _, id in
+            // A project that dropped out of the 30 days doesn't come back by
+            // itself with its next answer.
+            if id == nil { choose(nil) }
+        }
+    }
+
+    private func choose(_ project: String?) {
+        chosenProject = project
+        hasChosen = true
     }
 }
 
@@ -154,6 +197,11 @@ private struct StatisticsHeader: View {
     var copySummary: () -> Void = {}
     /// For sharing, as text.
     var summary = ""
+    /// The projects the window can show on their own, the one it shows, if
+    /// any, and how to choose another.
+    var projects: [ProjectFilter.Option] = []
+    var project: ProjectFilter.Option?
+    var choose: (String?) -> Void = { _ in }
     @State private var copied = false
 
     var body: some View {
@@ -162,10 +210,15 @@ private struct StatisticsHeader: View {
             HStack(alignment: .center, spacing: 12) {
                 title
                 Spacer(minLength: 0)
+                projectPicker
                 buttons
             }
             VStack(alignment: .leading, spacing: 10) {
-                title
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    title
+                    Spacer(minLength: 0)
+                    projectPicker
+                }
                 HStack(spacing: 8) {
                     buttons
                 }
@@ -183,6 +236,11 @@ private struct StatisticsHeader: View {
             Text("Claude Code auf diesem Mac")
                 .font(.title3.weight(.semibold))
             Group {
+                // A line of its own: beside the picker, one line for both
+                // would wrap at the window's minimum width.
+                if let project {
+                    Text("Projekt „\(project.name)“")
+                }
                 if let lastScan {
                     Text("Letzte 30 Tage zu API-Listenpreisen, Stand \(lastScan, format: .dateTime.hour().minute())")
                 } else {
@@ -191,6 +249,28 @@ private struct StatisticsHeader: View {
             }
             .font(.callout)
             .foregroundStyle(.secondary)
+        }
+    }
+
+    /// All projects first, then each of the 30 days' projects by cost.
+    @ViewBuilder private var projectPicker: some View {
+        if !projects.isEmpty {
+            Picker("Projekt", selection: Binding(get: { project?.id }, set: { choose($0) })) {
+                Text("Alle Projekte")
+                    .tag(String?.none)
+                Divider()
+                ForEach(projects) { option in
+                    Text(option.title)
+                        .tag(Optional(option.id))
+                }
+            }
+            .pickerStyle(.menu)
+            .labelsHidden()
+            // The menu is as wide as its longest item; a long folder name
+            // would push the title aside.
+            .frame(maxWidth: 200)
+            .fixedSize()
+            .help("Die Statistik auf ein Projekt beschränken")
         }
     }
 
@@ -213,9 +293,12 @@ private struct StatisticsHeader: View {
         .labelStyle(.iconOnly)
         .disabled(!canExport)
         .help("Die wichtigsten Zahlen teilen, etwa per Nachrichten oder AirDrop")
+        let exportHelp: LocalizedStringKey = project == nil
+            ? "Tokens und Kosten pro Tag und Modell als Tabelle sichern"
+            : "Tokens und Kosten dieses Projekts pro Tag und Modell als Tabelle sichern"
         Button("Als CSV exportieren …", action: export)
             .disabled(!canExport)
-            .help("Tokens und Kosten pro Tag und Modell als Tabelle sichern")
+            .help(exportHelp)
     }
 }
 

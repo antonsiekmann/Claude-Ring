@@ -41,7 +41,7 @@ final class StatisticsWindowController: NSWindowController, NSWindowDelegate {
         window.delegate = self
         host.rootView = StatisticsView(
             tokenUsage: tokenUsage, settings: settings, monitor: monitor, ledger: ledger,
-            exportCSV: { [weak self] in self?.exportCSV() },
+            exportCSV: { [weak self] project in self?.exportCSV(project: project) },
             exportHistoryCSV: { [weak self] in self?.exportHistoryCSV() },
             exportMonthsCSV: { [weak self] in self?.exportMonthsCSV() }
         )
@@ -77,11 +77,13 @@ final class StatisticsWindowController: NSWindowController, NSWindowDelegate {
         Task { await tokenUsage.scan() }
     }
 
-    /// Saves the daily rows of the window's 30 days as CSV, where people choose.
-    private func exportCSV() {
+    /// Saves the daily rows of the window's 30 days as CSV, where people
+    /// choose: those of the project the window shows, if it shows one.
+    private func exportCSV(project: ProjectFilter.Option?) {
         let calendar = Calendar.current
-        let csv = TokenUsageCSV.make(TokenStatistics(records: tokenUsage.records, calendar: calendar).daily, calendar: calendar)
-        save(csv, name: TokenUsageCSV.fileName(for: .now, calendar: calendar))
+        let records = ProjectFilter.records(tokenUsage.records, of: project?.id)
+        let csv = TokenUsageCSV.make(TokenStatistics(records: records, calendar: calendar).daily, calendar: calendar)
+        save(csv, name: TokenUsageCSV.fileName(for: .now, calendar: calendar, project: project?.name))
     }
 
     /// Saves every reading of the limits' history as CSV.
