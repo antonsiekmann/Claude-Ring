@@ -74,7 +74,8 @@ struct StatisticsContent: View {
         let statistics = project == nil ? all : TokenStatistics(records: records, calendar: calendar)
         let workingTime = WorkingTime(records: records, statistics: statistics)
         VStack(alignment: .leading, spacing: 16) {
-            let summary = statistics.summary(planName: monitor.planName, projectName: project?.name)
+            // The title tells namesakes apart by their folder.
+            let summary = statistics.summary(planName: monitor.planName, projectName: project?.title)
             StatisticsHeader(
                 lastScan: tokenUsage.lastScan, canExport: !statistics.isEmpty, export: { exportCSV(project) },
                 copySummary: {
@@ -83,7 +84,7 @@ struct StatisticsContent: View {
                 },
                 summary: summary,
                 shareCard: statistics.isEmpty
-                    ? nil : ShareCardContent(statistics: statistics, workingTime: workingTime, projectName: project?.name),
+                    ? nil : ShareCardContent(statistics: statistics, workingTime: workingTime, projectName: project?.title),
                 projects: projects, project: project, choose: choose
             )
 
@@ -121,7 +122,8 @@ struct StatisticsContent: View {
                 if project == nil, let ledger, !ledger.days.isEmpty {
                     MonthsSection(months: ledger.months(calendar: calendar), coveredSince: ledger.coveredSinceDate(calendar: calendar),
                                   export: exportMonthsCSV)
-                    WeeksSection(weeks: ledger.weeks(calendar: calendar), comparisons: ledger.weekComparisons(calendar: calendar))
+                    WeeksSection(weeks: ledger.weeks(calendar: calendar),
+                                 comparisons: ledger.weekComparisons(calendar: calendar) { tokenUsage.cost(in: $0) })
                     YearOverviewSection(days: ledger.days, coveredSince: ledger.coveredSinceDate(calendar: calendar))
                 }
 
@@ -264,7 +266,7 @@ private struct StatisticsHeader: View {
                 // A line of its own: beside the picker, one line for both
                 // would wrap at the window's minimum width.
                 if let project {
-                    Text("Projekt „\(project.name)“")
+                    Text("Projekt „\(project.title)“")
                 }
                 if let lastScan {
                     Text("Letzte 30 Tage zu API-Listenpreisen, Stand \(lastScan, format: .dateTime.hour().minute())")

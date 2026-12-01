@@ -70,7 +70,8 @@ struct ClaudeCodeCostIntent: AppIntent {
         // the first one right after launch.
         await tokenUsage.scan()
         let totals = tokenUsage.totals(since: period.start(now: .now), project: project?.id)
-        let report = CostReport(totals: totals, period: period, project: project?.name)
+        // The title tells namesakes apart, like the statistics window.
+        let report = CostReport(totals: totals, period: period, project: project?.title)
         return .result(value: ClaudeCodeCostEntity(report), dialog: "\(report.summary)")
     }
 }

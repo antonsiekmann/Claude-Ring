@@ -83,7 +83,7 @@ final class StatisticsWindowController: NSWindowController, NSWindowDelegate {
         let calendar = Calendar.current
         let records = ProjectFilter.records(tokenUsage.records, of: project?.id)
         let csv = TokenUsageCSV.make(TokenStatistics(records: records, calendar: calendar).daily, calendar: calendar)
-        save(csv, name: TokenUsageCSV.fileName(for: .now, calendar: calendar, project: project?.name))
+        save(csv, name: TokenUsageCSV.fileName(for: .now, calendar: calendar, project: project?.title))
     }
 
     /// Saves every reading of the limits' history as CSV.

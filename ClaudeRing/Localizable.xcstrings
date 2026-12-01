@@ -6241,6 +6241,16 @@
         }
       }
     },
+    "Vorwoche bis zu diesem Zeitpunkt: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Previous week up to this point: %@"
+          }
+        }
+      }
+    },
     "Die 7 Tage davor: %@ (%@)" : {
       "localizations" : {
         "en" : {
@@ -6257,16 +6267,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Previous week: %@"
-          }
-        }
-      }
-    },
-    "Vorwoche bis %@: %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Previous week through %@: %@"
           }
         }
       }

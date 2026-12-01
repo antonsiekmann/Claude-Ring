@@ -807,7 +807,10 @@ struct ViewSnapshotTests {
         let partWeek: Date = Calendar.current.date(byAdding: .day, value: -7 * 7 + 1, to: thisWeek) ?? today
         let recent = CostLedger(fileURL: nil)
         recent.update(from: ledgerRecords, coveredSince: partWeek)
-        try Self.write(WeeksSection(weeks: recent.weeks(), comparisons: recent.weekComparisons()).padding(20)
+        let recentComparisons: [Date: WeekComparison] = recent.weekComparisons { span in
+            ledgerRecords.filter { span.contains($0.date) }.reduce(0) { $0 + $1.cost }
+        }
+        try Self.write(WeeksSection(weeks: recent.weeks(), comparisons: recentComparisons).padding(20)
             .frame(width: StatisticsView.minimumSize.width), name: "statistics-weeks-narrow")
 
         settings.monthlyPlanPrice = 200
@@ -935,7 +938,9 @@ struct ViewSnapshotTests {
         let ledger = CostLedger(fileURL: nil)
         ledger.update(from: records, coveredSince: firstDay, now: now, calendar: calendar)
         let weeks: [CostLedger.Week] = ledger.weeks(now: now, calendar: calendar)
-        let comparisons: [Date: WeekComparison] = ledger.weekComparisons(now: now, calendar: calendar)
+        let comparisons: [Date: WeekComparison] = ledger.weekComparisons(now: now, calendar: calendar) { span in
+            records.filter { span.contains($0.date) }.reduce(0) { $0 + $1.cost }
+        }
         try Self.write(WeeksSection(weeks: weeks, comparisons: comparisons, now: now).padding(20)
             .frame(width: StatisticsView.minimumSize.width), name: "statistics-weeks-comparison-narrow")
         try Self.write(WeeksSection(weeks: weeks, comparisons: comparisons, now: now).padding(20).frame(width: 720),

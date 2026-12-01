@@ -102,14 +102,14 @@ Applications. Open it again any time via **right-click ▸ Setup…** or **Setti
   week (“Expected to run out Wed 2:00 PM”). Optionally, a notification comes about 30 minutes ahead.
 - **Keyboard shortcut:** if you like, ⌃⌥⌘C (or ⌃⌥⌘U, ⌃⌥⌘ Space) opens and closes the popover from any
   app, without an Accessibility permission. Off by default; turn it on under Settings ▸ General.
-- **Shortcuts:** the actions “Get Claude Usage”, “Claude Code API Cost”, “Get Claude Status”, “Open
-  Claude Ring Statistics”
-  and “Pause Claude Ring Notifications” are available in the Shortcuts app, in Spotlight and for Siri,
-  for example to pause notifications during a meeting.
+- **Shortcuts:** the actions “Get Claude Usage”, “Claude Code API Cost” (optionally for one project),
+  “Claude Code Working Time”, “Claude Code Daily Summary”, “Get Claude Status”, “Open Claude Ring
+  Statistics” and “Pause Claude Ring Notifications” are available in the Shortcuts app, in Spotlight
+  and for Siri, for example to pause notifications during a meeting.
 - **Statistics (right-click ▸ Statistics…):** a window with Claude Code's last 30 days: cost per day by
-  model, projects and models with their share, the most expensive sessions, what the prompt cache
+  model, projects and models with their share, the most expensive sessions and answers, what the prompt cache
   saved, when Claude Code works, the
-  value compared with your subscription, a summary to copy, and a CSV export, for all projects
+  value compared with your subscription, a summary to copy and share, as text or as an image, and a CSV export, for all projects
   together or a single one.
 - **Pace mark:** a thin mark on the ring and the weekly bars shows how much would be left until the
   reset at an even pace. If the bar ends before it, you're using it faster than evenly. Can be turned
@@ -235,7 +235,7 @@ as the “Token usage” card, and it can be resized.
 
 - **Project:** the menu next to the title (“All Projects”, then the 30 days' projects, the most
   expensive first) limits the window to one project; clicking a row of the “Projects” card chooses it
-  as well. Cost per day, working time, models, “What if…”, sessions, prompt cache and the heat map then
+  as well. Cost per day, working time, models, “What if…”, sessions, most expensive answers, prompt cache and the heat map then
   show only its answers. “Projects”, “Your subscription's value” and the cards from the daily totals
   are hidden meanwhile, as the subscription and the daily totals can't be split by project; the limits'
   history stays. The summary and the CSV export then cover the project. Answers without a project
@@ -285,15 +285,25 @@ as the “Token usage” card, and it can be resized.
   that fell on subagents, and the five most expensive with project, period, model, tokens and cost.
   Subagents count for the session that started them. Right-clicking shows a session's transcript in
   Finder (`~/.claude/projects/<project>/<session ID>.jsonl`) without opening it.
+- **Most expensive answers:** how many answers there were in the 30 days and what one cost on average,
+  and below them the five most expensive single answers with time, project, model, tokens and cost;
+  estimated prices are marked. The tooltip splits an answer into input, cache reads, cache writes and
+  output, each with its tokens and cost at list prices, plus surcharges such as for fast mode. A
+  sentence explains why answers get expensive: each one reads the whole conversation so far again,
+  mostly from the cache, until “/compact” or a new session resets the price. Right-clicking shows the
+  session's transcript in Finder.
 - **When Claude Code works:** a heat map of the cost by weekday and hour in local time; the stronger
   the cell, the more.
 - **Limits' history:** the chart from the section “History and forecast” with the weekly limit per
   day, and below it how often the
   session limit was used up in the last 7 days. “Export History as CSV…” saves every reading with the
   session, the week and their resets, in local time as ISO 8601.
-- **Copy and share the summary:** puts the main numbers on the clipboard as text, or shares them with
-  the button next to it, for example with Messages or AirDrop: the 30 days' cost and tokens, the
-  top project and model with their share, what the prompt cache saved, and the plan.
+- **Copy and share the summary:** “Copy Summary” puts the main numbers on the clipboard as text: the
+  30 days' cost and tokens, the top project and model with their share, what the prompt cache saved,
+  and the plan. The menu next to it shares this text or an image, for example with Messages or
+  AirDrop, or copies the image. The image (1200 × 630 points, a PNG) shows the 30 days' cost in large
+  type, a bar per day, tokens, working time, and the top model and project with their share; it is
+  always light. With a project chosen, all of it covers the project.
 - **Export as CSV…:** one line per day and model with the date (ISO 8601), model, input, output, cache
   writes, cache reads and the cost in US dollars, with a dot as the decimal separator.
 
@@ -330,23 +340,31 @@ needed. While the shortcut is active, other apps don't receive the combination. 
 has it, or macOS uses it itself, the settings say so below the switch and try again the next time they
 open.
 
-**Shortcuts:** five actions for the Shortcuts app, Spotlight and Siri, with phrases in English and
-German (such as “Check usage with Claude Ring”, “Claude Ring cost today” or “Check status with Claude
-Ring”):
+**Shortcuts:** seven actions for the Shortcuts app, Spotlight and Siri, with phrases in English and
+German (such as “Check usage with Claude Ring”, “Claude Ring cost today”, “Claude Ring working time” or
+“Check status with Claude Ring”):
 
 - **Get Claude Usage** answers with a short text, such as “Session: 87% left. Resets in 2 hours and
   14 minutes. Week: 36% left. …” (used instead of left when the menu bar shows “Used”), and returns
   the values one by one: session and week used and left in percent, both reset times and when the data
   was fetched.
-- **Claude Code API Cost** for today, 7 days, this month or 30 days returns the amount in US dollars, the tokens and a
-  sentence about them.
+- **Claude Code API Cost** for today, 7 days, this month or 30 days returns the amount in US dollars,
+  the tokens and a sentence about them. Among its further options it can be limited to one of the last
+  30 days' projects; the sentence then names the project.
+- **Claude Code Working Time** for today, 7 days, this month or 30 days answers, for example, “Claude
+  Code worked 3 hr, 12 min today.”, measured like the statistics, and returns the minutes and the
+  hours one by one.
+- **Claude Code Daily Summary** answers at any time of the day with the daily summary's text: the cost
+  at API prices, tokens, working time and, as far as the history knows, the share of the weekly limit;
+  if Claude Code hasn't done anything today, it says so.
 - **Get Claude Status** answers like the popover's note, such as “Claude is running normally” or with the incident and its newest update, and returns the state, headline, incidents and
   time one by one. When the status page's last answer is older than a minute, it asks again.
 - **Open Claude Ring Statistics** opens the statistics window.
 - **Pause Claude Ring Notifications** for 1 hour, 4 hours, until tomorrow morning, or resumes them.
 
 They run in the app itself and answer with the data it has: no extra request to Anthropic (apart from
-the public status page), and the cost only while the app reads the token usage anyway. If Claude Ring
+the public status page), and the cost, working time and daily summary only while the app reads the
+token usage anyway. If Claude Ring
 isn't running, macOS launches it.
 
 ## Claude Code status

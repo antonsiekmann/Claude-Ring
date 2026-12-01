@@ -16,7 +16,6 @@ struct PeriodRow: View {
     /// A week's change against the week before, small after its cost; nil
     /// leaves the cell out, and a grid without any gets no column for it.
     var comparison: WeekComparison?
-    @Environment(\.calendar) private var calendar
 
     /// The running month or week says "bisher", one the ledger doesn't know
     /// in full "unvollständig".
@@ -46,7 +45,7 @@ struct PeriodRow: View {
             Text(period.cost, format: .currency(code: "USD"))
                 .gridColumnAlignment(.trailing)
             if let comparison {
-                let help = comparison.weekHelp(calendar: calendar)
+                let help = comparison.weekHelp
                 Text(comparison.text)
                     .font(.caption)
                     .foregroundStyle(.secondary)

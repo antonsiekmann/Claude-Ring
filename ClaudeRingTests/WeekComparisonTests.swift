@@ -37,7 +37,7 @@ struct WeekComparisonTests {
         let rise = try #require(WeekComparison(cost: 125, previousCost: 100))
         #expect(rise.change == 0.25)
         #expect(rise.previousCost == 100)
-        #expect(rise.lastDay == nil)
+        #expect(rise.until == nil)
 
         #expect(WeekComparison(cost: 75, previousCost: 100)?.change == -0.25)
         // A week without cost after one with cost: all of it gone.
@@ -119,7 +119,7 @@ struct WeekComparisonLedgerTests {
 
     /// Known from Sunday 25 October on: a week of 100 $, one of 125 $, a quiet
     /// one, one of 80 $ and the running week from Monday 23 November.
-    private func autumn(now: Date = Berlin.date(11, 25, hour: 15)) -> CostLedger {
+    private func autumnRecords() -> [TokenUsageRecord] {
         var records: [TokenUsageRecord] = []
         records.append(answer(Berlin.date(10, 27), cost: 60))
         records.append(answer(Berlin.date(10, 29), cost: 40))
@@ -131,13 +131,22 @@ struct WeekComparisonLedgerTests {
         records.append(answer(Berlin.date(11, 19), cost: 40))
         records.append(answer(Berlin.date(11, 23), cost: 30))
         records.append(answer(Berlin.date(11, 25, hour: 14), cost: 20))
-        return makeLedger(records, coveredSince: Berlin.date(10, 24), now: now)
+        return records
+    }
+
+    private func autumn(now: Date = Berlin.date(11, 25, hour: 15)) -> CostLedger {
+        makeLedger(autumnRecords(), coveredSince: Berlin.date(10, 24), now: now)
+    }
+
+    /// What the answers in a span cost, as the token store tells the weeks card.
+    private func costBetween(_ records: [TokenUsageRecord]) -> (Range<Date>) -> Double {
+        { span in records.filter { span.contains($0.date) }.reduce(0) { $0 + $1.cost } }
     }
 
     @Test func `Compares each whole week with the one before`() throws {
         let now = Berlin.date(11, 25, hour: 15)
 
-        let comparisons = autumn(now: now).weekComparisons(now: now, calendar: Berlin.calendar)
+        let comparisons = autumn(now: now).weekComparisons(now: now, calendar: Berlin.calendar, costBetween: costBetween(autumnRecords()))
 
         // The week of 26 October follows one known from its Sunday only, and
         // the week of 16 November one without cost.
@@ -146,46 +155,55 @@ struct WeekComparisonLedgerTests {
         let second = try #require(comparisons[Berlin.date(11, 2, hour: 0)])
         #expect(second.previousCost == 100)
         #expect(second.change == 0.25)
-        #expect(second.lastDay == nil)
+        #expect(second.until == nil)
         // A quiet week after a busy one.
         #expect(comparisons[Berlin.date(11, 9, hour: 0)]?.change == -1)
     }
 
-    @Test func `Compares the running week with as many days of the week before`() throws {
+    /// Today so far against all of the same weekday a week earlier would
+    /// read as a steep drop every morning.
+    @Test func `Compares the running week with the week before up to the same moment`() throws {
         let week: Date = Berlin.date(11, 23, hour: 0)
+        let costs: (Range<Date>) -> Double = costBetween(autumnRecords())
 
-        // Monday to Wednesday against Monday to Wednesday: Thursday's 40 $ don't count yet.
+        // Monday to Wednesday 15:00 against the same a week earlier: that
+        // Wednesday's 16 $ came in the evening, after this moment.
         let wednesday = Berlin.date(11, 25, hour: 15)
-        let midweek = try #require(autumn(now: wednesday).weekComparisons(now: wednesday, calendar: Berlin.calendar)[week])
-        #expect(midweek.previousCost == 40)
-        #expect(midweek.change == 0.25)
-        #expect(midweek.lastDay == Berlin.date(11, 18, hour: 0))
+        let midweekAll: [Date: WeekComparison] = autumn(now: wednesday).weekComparisons(now: wednesday, calendar: Berlin.calendar,
+                                                                                        costBetween: costs)
+        let midweek = try #require(midweekAll[week])
+        #expect(midweek.previousCost == 24)
+        #expect(abs(midweek.change - 26.0 / 24.0) < 1e-12)
+        #expect(midweek.until == Berlin.date(11, 18, hour: 15))
 
-        // On Monday only Monday counts.
+        // On Monday afternoon, Monday until then.
         let monday = Berlin.date(11, 23, hour: 15)
-        let first = try #require(autumn(now: monday).weekComparisons(now: monday, calendar: Berlin.calendar)[week])
+        let firstAll: [Date: WeekComparison] = autumn(now: monday).weekComparisons(now: monday, calendar: Berlin.calendar, costBetween: costs)
+        let first = try #require(firstAll[week])
         #expect(first.previousCost == 24)
         #expect(first.change == 0.25)
-        #expect(first.lastDay == Berlin.date(11, 16, hour: 0))
+        #expect(first.until == Berlin.date(11, 16, hour: 15))
 
-        // On Sunday the whole week before does.
+        // On Sunday evening, the week before up to its Sunday evening.
         let sunday = Berlin.date(11, 29, hour: 20)
-        let last = try #require(autumn(now: sunday).weekComparisons(now: sunday, calendar: Berlin.calendar)[week])
+        let lastAll: [Date: WeekComparison] = autumn(now: sunday).weekComparisons(now: sunday, calendar: Berlin.calendar, costBetween: costs)
+        let last = try #require(lastAll[week])
         #expect(last.previousCost == 80)
         #expect(last.change == -0.375)
-        #expect(last.lastDay == nil)
+        #expect(last.until == Berlin.date(11, 22, hour: 20))
+
+        // Without the answers, the running week has no comparison.
+        #expect(autumn(now: wednesday).weekComparisons(now: wednesday, calendar: Berlin.calendar)[week] == nil)
     }
 
     @Test func `Names what the week before cost in the help`() throws {
         let now = Berlin.date(11, 25, hour: 15)
-        let comparisons = autumn(now: now).weekComparisons(now: now, calendar: Berlin.calendar)
+        let comparisons = autumn(now: now).weekComparisons(now: now, calendar: Berlin.calendar, costBetween: costBetween(autumnRecords()))
         let whole = try #require(comparisons[Berlin.date(11, 2, hour: 0)])
         let running = try #require(comparisons[Berlin.date(11, 23, hour: 0)])
 
-        #expect(whole.weekHelp(calendar: Berlin.calendar) == "Vorwoche: \(dollars(100))")
-        // The weekday in Berlin, where the days were counted: in UTC its
-        // midnight is still Tuesday.
-        #expect(running.weekHelp(calendar: Berlin.calendar) == "Vorwoche bis Mittwoch: \(dollars(40))")
+        #expect(whole.weekHelp == "Vorwoche: \(dollars(100))")
+        #expect(running.weekHelp == "Vorwoche bis zu diesem Zeitpunkt: \(dollars(24))")
     }
 
     @Test func `Leaves out weeks known in part and the weeks after them`() {
@@ -203,14 +221,14 @@ struct WeekComparisonLedgerTests {
         late.append(answer(Berlin.date(11, 30, hour: 9), cost: 3))
         ledger.update(from: late, coveredSince: Berlin.date(11, 18), now: Berlin.date(11, 30), calendar: Berlin.calendar)
 
-        let comparisons = ledger.weekComparisons(now: Berlin.date(11, 30), calendar: Berlin.calendar)
+        let comparisons = ledger.weekComparisons(now: Berlin.date(11, 30), calendar: Berlin.calendar, costBetween: costBetween(early + late))
 
         // The weeks of 2 and 16 November are known in part, and so is the week
         // before the 23rd's; the week before 19 October isn't known at all.
         let compared: [Date] = [Berlin.date(11, 30, hour: 0), Berlin.date(10, 26, hour: 0)]
         #expect(comparisons.keys.sorted(by: >) == compared)
         #expect(comparisons[Berlin.date(10, 26, hour: 0)]?.change == 1)
-        // Monday against Monday.
+        // Monday against Monday until noon.
         #expect(comparisons[Berlin.date(11, 30, hour: 0)]?.previousCost == 6)
     }
 
@@ -225,22 +243,25 @@ struct WeekComparisonLedgerTests {
         let monday = Berlin.date(3, 30, hour: 15)
         let ledger = makeLedger(records, coveredSince: Berlin.date(3, 15), now: monday)
 
-        let running = try #require(ledger.weekComparisons(now: monday, calendar: Berlin.calendar)[Berlin.date(3, 30, hour: 0)])
+        let springAll: [Date: WeekComparison] = ledger.weekComparisons(now: monday, calendar: Berlin.calendar, costBetween: costBetween(records))
+        let running = try #require(springAll[Berlin.date(3, 30, hour: 0)])
         #expect(running.previousCost == 2)
         #expect(running.change == 0.5)
-        #expect(running.lastDay == Berlin.date(3, 23, hour: 0))
+        // The same wall clock time a week earlier, an hour more than 7 × 24 hours back.
+        #expect(running.until == Berlin.date(3, 23, hour: 15))
 
         // Once the week is over, all of the short week before counts.
         let nextMonday = Berlin.date(4, 6)
         ledger.update(from: records, coveredSince: Berlin.date(3, 15), now: nextMonday, calendar: Berlin.calendar)
         let whole = try #require(ledger.weekComparisons(now: nextMonday, calendar: Berlin.calendar)[Berlin.date(3, 30, hour: 0)])
         #expect(whole.previousCost == 66)
-        #expect(whole.lastDay == nil)
+        #expect(whole.until == nil)
     }
 
-    @Test func `Counts the long Sunday of the clock change in autumn as one day`() throws {
+    @Test func `Compares the week of the clock change in autumn up to the same time`() throws {
         // The clocks went back on Sunday 25 October, so that week had 169
-        // hours; late that evening the running week has had its seven days.
+        // hours; late that evening it compares with the Sunday before up to
+        // the same wall clock time.
         var records: [TokenUsageRecord] = []
         records.append(answer(Berlin.date(10, 12), cost: 10))
         records.append(answer(Berlin.date(10, 18, hour: 20), cost: 6))
@@ -249,11 +270,13 @@ struct WeekComparisonLedgerTests {
         let sundayNight = Berlin.date(10, 25, hour: 23, minute: 30)
         let ledger = makeLedger(records, coveredSince: Berlin.date(10, 11), now: sundayNight)
 
-        let running = try #require(ledger.weekComparisons(now: sundayNight, calendar: Berlin.calendar)[Berlin.date(10, 19, hour: 0)])
+        let autumnAll: [Date: WeekComparison] = ledger.weekComparisons(now: sundayNight, calendar: Berlin.calendar,
+                                                                       costBetween: costBetween(records))
+        let running = try #require(autumnAll[Berlin.date(10, 19, hour: 0)])
 
         #expect(running.previousCost == 16)
         #expect(running.change == -0.25)
-        #expect(running.lastDay == nil)
+        #expect(running.until == Berlin.date(10, 18, hour: 23, minute: 30))
     }
 }
 

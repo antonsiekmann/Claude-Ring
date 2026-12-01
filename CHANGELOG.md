@@ -49,10 +49,17 @@ Release-Job ab.
 - Statistik: Die Karte „Wochen“ zeigt bei jeder Woche die Veränderung zur Vorwoche.
 - Token-Verbrauch: Der Tooltip der Zeile „Woche“ vergleicht mit der Vorwoche bis zu diesem Zeitpunkt und
   nennt die drei teuersten Projekte der Woche; der von „Heute“ nennt die Arbeitszeit des Tages.
+- Statistik: Die Karte „Teuerste Antworten“ zeigt die fünf teuersten einzelnen Antworten mit Zeitpunkt,
+  Projekt, Modell und Kosten, dazu die Zahl der Antworten und den Schnitt pro Antwort; der Tooltip teilt
+  eine Antwort in Eingabe, Cache-Lesen, Cache-Schreiben und Ausgabe auf.
+- Statistik: Das Menü neben „Zusammenfassung kopieren“ teilt die Zahlen auch als Bild oder kopiert es.
+- Kurzbefehle: „Arbeitszeit von Claude Code“ und „Tagesrückblick von Claude Code“ sind neu; „API-Kosten
+  von Claude Code“ lässt sich auf ein Projekt der letzten 30 Tage beschränken.
 
 ### Behoben
 
 - Eine Meldung zum Tagesbudget, die in eine Pause fällt, kommt danach noch, statt verloren zu gehen.
+- Statistik: Bei der Mindestbreite des Fensters schneidet „Kosten pro Tag“ seine Zahlen nicht mehr ab.
 - Antworten von Haiku 5.5 mit mehreren Runden gehen auch in die Ersparnis durch den Prompt-Cache Runde
   für Runde ein, wie in die Kosten; vorher galt dort die Summe aller Runden als ein langer Prompt.
 

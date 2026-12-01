@@ -44,6 +44,24 @@ enum ProjectFilter {
         return records.filter { $0.projectKey == project }
     }
 
+    /// A project's title for a file name: letters, digits, dots and
+    /// underscores, anything else as one dash, so "claude-ring
+    /// (~/IdeaProjects)" becomes "claude-ring-IdeaProjects" and no slash or
+    /// colon gets in. Nil when nothing is left, as for a project named "/".
+    static func fileNamePart(_ title: String) -> String? {
+        var part = ""
+        for character in title {
+            if character.isLetter || character.isNumber || character == "." || character == "_" {
+                part.append(character)
+            } else if !part.hasSuffix("-") {
+                part.append("-")
+            }
+        }
+        // A leading dot would hide the file.
+        let trimmed = part.trimmingCharacters(in: CharacterSet(charactersIn: "-."))
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
     /// The folder a project's folder lies in, with ~ for the home folder, or
     /// the key of its transcripts when the answers named no folder.
     private static func place(of project: UsageShare) -> String {

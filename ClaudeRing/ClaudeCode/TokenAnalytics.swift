@@ -524,6 +524,7 @@ enum TokenUsageCSV {
     /// `claude-code-tokens-claude-ring-2026-11-30.csv`: the rows don't name it.
     static func fileName(for date: Date, calendar: Calendar, project: String? = nil) -> String {
         let day = date.formatted(Date.ISO8601FormatStyle(timeZone: calendar.timeZone).year().month().day())
-        return project.map { "claude-code-tokens-\($0)-\(day).csv" } ?? "claude-code-tokens-\(day).csv"
+        return project.flatMap(ProjectFilter.fileNamePart).map { "claude-code-tokens-\($0)-\(day).csv" }
+            ?? "claude-code-tokens-\(day).csv"
     }
 }

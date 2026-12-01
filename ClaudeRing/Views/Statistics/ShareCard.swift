@@ -235,7 +235,7 @@ extension ShareCardImage {
     /// `claude-code-claude-ring-2026-12-01.png`, like the CSV export.
     static func fileName(for day: Date, calendar: Calendar, project: String? = nil) -> String {
         let date = day.formatted(Date.ISO8601FormatStyle(timeZone: calendar.timeZone).year().month().day())
-        return project.map { "claude-code-\($0)-\(date).png" } ?? "claude-code-\(date).png"
+        return project.flatMap(ProjectFilter.fileNamePart).map { "claude-code-\($0)-\(date).png" } ?? "claude-code-\(date).png"
     }
 
     /// Puts the picture on the pasteboard as PNG, and as TIFF for the apps

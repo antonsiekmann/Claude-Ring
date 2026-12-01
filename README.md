@@ -111,14 +111,15 @@ Willkommensfenster benutzt hat, bekommt es nach dem Update nicht zu sehen.
   30 Minuten vorher eine Mitteilung.
 - **Tastenkürzel:** Auf Wunsch öffnet und schließt ⌃⌥⌘C (oder ⌃⌥⌘U, ⌃⌥⌘ Leertaste) das Popover aus
   jeder App heraus, ohne Freigabe unter Bedienungshilfen.
-- **Kurzbefehle:** Die Aktionen „Claude-Nutzung abfragen“, „API-Kosten von Claude Code“, „Claude-Status
-  abfragen“, „Statistik
-  von Claude Ring öffnen“ und „Mitteilungen von Claude Ring pausieren“ stehen in der App Kurzbefehle,
-  in Spotlight und für Siri bereit, etwa um Mitteilungen während eines Termins zu pausieren.
+- **Kurzbefehle:** Die Aktionen „Claude-Nutzung abfragen“, „API-Kosten von Claude Code“ (auf Wunsch für
+  ein Projekt), „Arbeitszeit von Claude Code“, „Tagesrückblick von Claude Code“, „Claude-Status
+  abfragen“, „Statistik von Claude Ring öffnen“ und „Mitteilungen von Claude Ring pausieren“ stehen in
+  der App Kurzbefehle, in Spotlight und für Siri bereit, etwa um Mitteilungen während eines Termins zu
+  pausieren.
 - **Statistik (Rechtsklick ▸ Statistik …):** ein Fenster mit den letzten 30 Tagen von Claude Code:
-  Kosten pro Tag nach Modell, Projekte und Modelle mit ihrem Anteil, die teuersten Sitzungen, was der
+  Kosten pro Tag nach Modell, Projekte und Modelle mit ihrem Anteil, die teuersten Sitzungen und Antworten, was der
   Prompt-Cache gespart hat,
-  wann Claude Code arbeitet, der Wert im Vergleich zum Abo, eine Zusammenfassung zum Kopieren und ein
+  wann Claude Code arbeitet, der Wert im Vergleich zum Abo, eine Zusammenfassung zum Kopieren und Teilen, als Text oder Bild, und ein
   Export als CSV, für alle Projekte zusammen oder für ein einzelnes.
 - **Tempo-Marke:** Ein feiner Strich an Ring und Wochenbalken zeigt, wie viel bei gleichmäßigem
   Verbrauch bis zum Reset noch übrig wäre. Endet der Balken davor, verbrauchst du schneller als
@@ -258,7 +259,7 @@ Protokollen, Preisen und Grenzen wie die Karte „Token-Verbrauch“ und lässt 
 - **Projekt:** Das Menü rechts neben dem Titel („Alle Projekte“, dann die Projekte der 30 Tage, die
   teuersten zuerst) beschränkt das Fenster auf ein Projekt; ein Klick auf eine Zeile der Karte
   „Projekte“ wählt es ebenso. Kosten pro Tag, Arbeitszeit, Modelle, „Was wäre, wenn …“, Sitzungen,
-  Prompt-Cache und die Heatmap zeigen dann nur dessen Antworten. „Projekte“, „Wert deines Abos“ und die
+  teuerste Antworten, Prompt-Cache und die Heatmap zeigen dann nur dessen Antworten. „Projekte“, „Wert deines Abos“ und die
   Karten aus den Tagessummen sind so lange ausgeblendet, denn Abo und Tagessummen lassen sich nicht nach
   Projekt aufteilen; der Verlauf der Limits bleibt. Zusammenfassung und CSV-Export gelten dann für das
   Projekt. Antworten ohne Projektordner zählen nur unter „Alle Projekte“.
@@ -308,16 +309,26 @@ Protokollen, Preisen und Grenzen wie die Karte „Token-Verbrauch“ und lässt 
   der Kosten auf Subagenten fiel, und die fünf teuersten mit Projekt, Zeitraum, Modell, Tokens und
   Kosten. Subagenten zählen zu der Sitzung, die sie gestartet hat. Ein Rechtsklick zeigt das Protokoll
   einer Sitzung im Finder (`~/.claude/projects/<Projekt>/<Sitzungs-ID>.jsonl`), ohne es zu öffnen.
+- **Teuerste Antworten:** wie viele Antworten es in den 30 Tagen gab und was eine im Schnitt gekostet
+  hat, darunter die fünf teuersten einzelnen Antworten mit Zeitpunkt, Projekt, Modell, Tokens und
+  Kosten; geschätzte Preise sind markiert. Der Tooltip teilt eine Antwort in Eingabe, Cache-Lesen,
+  Cache-Schreiben und Ausgabe auf, jeweils mit Tokens und Kosten zu Listenpreisen, dazu Aufpreise wie
+  für den Fast-Modus. Ein Satz erklärt, warum Antworten teuer werden: Jede liest die ganze bisherige
+  Unterhaltung noch einmal, meist aus dem Cache, bis „/compact“ oder eine neue Sitzung den Preis
+  zurücksetzt. Ein Rechtsklick zeigt das Protokoll der Sitzung im Finder.
 - **Wann Claude Code arbeitet:** eine Heatmap der Kosten nach Wochentag und Stunde in Ortszeit; je
   kräftiger die Zelle, desto mehr.
 - **Verlauf der Limits:** das Diagramm aus dem Abschnitt „Verlauf und Vorhersage“ mit dem Wochenlimit
   pro Tag und darunter, wie oft
   das Sitzungslimit in den letzten 7 Tagen aufgebraucht war. „Verlauf als CSV exportieren …“ sichert
   jeden Abruf mit Sitzung, Woche und ihren Resets, in Ortszeit nach ISO 8601.
-- **Zusammenfassung kopieren und teilen:** legt die wichtigsten Zahlen als Text in die Zwischenablage
-  oder teilt sie über den Knopf daneben, etwa per Nachrichten oder AirDrop: Kosten und
-  Tokens der 30 Tage, das teuerste Projekt und Modell mit ihrem Anteil, was der Prompt-Cache gespart
-  hat, und den Plan.
+- **Zusammenfassung kopieren und teilen:** „Zusammenfassung kopieren“ legt die wichtigsten Zahlen als
+  Text in die Zwischenablage: Kosten und Tokens der 30 Tage, das teuerste Projekt und Modell mit ihrem
+  Anteil, was der Prompt-Cache gespart hat, und den Plan. Das Menü daneben teilt diesen Text oder ein
+  Bild, etwa per Nachrichten oder AirDrop, oder kopiert das Bild. Das Bild (1200 × 630 Punkt, als PNG)
+  zeigt die Kosten der 30 Tage groß, einen Balken pro Tag, Tokens, Arbeitszeit sowie das teuerste
+  Modell und Projekt mit ihrem Anteil; es ist immer hell. Ist ein Projekt gewählt, gilt alles für das
+  Projekt.
 - **Als CSV exportieren …:** eine Zeile pro Tag und Modell mit Datum (ISO 8601), Modell, Eingabe,
   Ausgabe, Cache-Schreiben, Cache-Lesen und Kosten in US-Dollar, mit Punkt als Dezimalzeichen.
 
@@ -355,16 +366,23 @@ ist, erhalten andere Apps die Kombination nicht. Hat eine andere App sie schon b
 sie selbst, steht das unter dem Schalter; beim nächsten Öffnen der Einstellungen versucht es die App
 erneut.
 
-**Kurzbefehle:** Fünf Aktionen für die App Kurzbefehle, Spotlight und Siri, mit Sätzen auf Deutsch und
-Englisch (etwa „Claude Ring Nutzung abfragen“, „Claude Ring Kosten heute“ oder „Claude Ring Status
-abfragen“):
+**Kurzbefehle:** Sieben Aktionen für die App Kurzbefehle, Spotlight und Siri, mit Sätzen auf Deutsch und
+Englisch (etwa „Claude Ring Nutzung abfragen“, „Claude Ring Kosten heute“, „Claude Ring Arbeitszeit“
+oder „Claude Ring Status abfragen“):
 
 - **Claude-Nutzung abfragen** antwortet mit einem kurzen Text, etwa „Sitzung: 87 % übrig. Reset in
   2 Stunden und 14 Minuten. Woche: 36 % übrig. …“ (genutzt statt übrig, wenn die Menüleiste
   „Genutzt“ zeigt), und liefert die Werte einzeln: Sitzung und Woche genutzt und übrig in Prozent,
   beide Reset-Zeiten und den Stand.
-- **API-Kosten von Claude Code** für heute, 7 Tage, diesen Monat oder 30 Tage liefert den Betrag in US-Dollar, die Tokens
-  und einen Satz dazu.
+- **API-Kosten von Claude Code** für heute, 7 Tage, diesen Monat oder 30 Tage liefert den Betrag in
+  US-Dollar, die Tokens und einen Satz dazu. Unter den weiteren Optionen lässt sich die Aktion auf eines
+  der Projekte der letzten 30 Tage beschränken; der Satz nennt dann das Projekt.
+- **Arbeitszeit von Claude Code** für heute, 7 Tage, diesen Monat oder 30 Tage antwortet etwa „Claude
+  Code hat heute 3 Std., 12 Min. gearbeitet.“, gemessen wie in der Statistik, und liefert Minuten und
+  Stunden einzeln.
+- **Tagesrückblick von Claude Code** antwortet zu jeder Tageszeit mit dem Text des Tagesrückblicks:
+  Kosten zu API-Preisen, Tokens, Arbeitszeit und, soweit der Verlauf es kennt, der Anteil am
+  Wochenlimit; hat Claude Code heute nichts getan, sagt sie das.
 - **Claude-Status abfragen** antwortet wie der Hinweis im Popover, etwa „Bei Claude läuft alles
   normal“ oder mit der Störung und dem neuesten Vorfall, und liefert Zustand, Überschrift, Vorfälle
   und Stand einzeln. Ist die letzte Antwort der Statusseite älter als eine Minute, fragt die Aktion sie
@@ -374,8 +392,8 @@ abfragen“):
   fort.
 
 Sie laufen in der App selbst und antworten mit den Daten, die sie gerade hat: ohne zusätzliche Anfrage
-bei Anthropic (bis auf die öffentliche Statusseite), und die Kosten nur, wenn die App den
-Token-Verbrauch ohnehin liest. Läuft Claude Ring nicht, startet macOS die App dafür.
+bei Anthropic (bis auf die öffentliche Statusseite), und Kosten, Arbeitszeit und Tagesrückblick nur,
+wenn die App den Token-Verbrauch ohnehin liest. Läuft Claude Ring nicht, startet macOS die App dafür.
 
 ## Claude-Code-Status
 

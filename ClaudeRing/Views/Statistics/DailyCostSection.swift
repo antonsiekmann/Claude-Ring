@@ -22,40 +22,66 @@ struct DailyCostSection: View {
         _grouping = State(initialValue: grouping)
     }
 
+    /// By model while only one project has answers, as with a project chosen
+    /// in the window: split by project, it would be one series.
+    private var shownGrouping: Grouping {
+        statistics.projects.count > 1 ? grouping : .model
+    }
+
     private var chart: DailyCostChart {
-        grouping == .model ? modelChart : DailyCostChart.byProject(statistics)
+        shownGrouping == .model ? modelChart : DailyCostChart.byProject(statistics)
     }
 
     private var rows: [DailyModelUsage] {
-        grouping == .model ? statistics.daily : statistics.dailyByProject
+        shownGrouping == .model ? statistics.daily : statistics.dailyByProject
     }
 
     /// What a day's row is called in its tooltip.
     private func name(of id: String) -> String {
-        switch grouping {
+        switch shownGrouping {
         case .model: APIPricing.displayName(for: id)
         case .project: statistics.projects.first { $0.id == id }?.name ?? TokenStatistics.projectName(key: id, folder: nil)
         }
     }
 
+    @ViewBuilder private var figures: some View {
+        StatFigure(value: Text(statistics.cost, format: .currency(code: "USD")), label: "30 Tage", isHero: true)
+        StatFigure(value: Text(statistics.todayCost, format: .currency(code: "USD")), label: "Heute")
+        StatFigure(
+            value: Text(statistics.counts.total, format: .number.notation(.compactName)),
+            label: "Tokens in 30 Tagen"
+        )
+    }
+
+    @ViewBuilder private var groupingPicker: some View {
+        if statistics.projects.count > 1 {
+            Picker("Gruppieren nach", selection: $grouping) {
+                Text("Modell").tag(Grouping.model)
+                Text("Projekt").tag(Grouping.project)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+            .help("Die Balken nach Modell oder nach Projekt aufteilen")
+        }
+    }
+
     var body: some View {
         StatisticsCard("Kosten pro Tag") {
-            HStack(alignment: .firstTextBaseline, spacing: 28) {
-                StatFigure(value: Text(statistics.cost, format: .currency(code: "USD")), label: "30 Tage", isHero: true)
-                StatFigure(value: Text(statistics.todayCost, format: .currency(code: "USD")), label: "Heute")
-                StatFigure(
-                    value: Text(statistics.counts.total, format: .number.notation(.compactName)),
-                    label: "Tokens in 30 Tagen"
-                )
-                Spacer(minLength: 0)
-                Picker("Gruppieren nach", selection: $grouping) {
-                    Text("Modell").tag(Grouping.model)
-                    Text("Projekt").tag(Grouping.project)
+            // Side by side when there is room; at the window's narrowest the
+            // switch goes below the figures, which would be cut off otherwise.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: 28) {
+                    figures
+                    Spacer(minLength: 0)
+                    groupingPicker
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
-                .help("Die Balken nach Modell oder nach Projekt aufteilen")
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(alignment: .firstTextBaseline, spacing: 28) {
+                        figures
+                    }
+                    groupingPicker
+                }
             }
             .padding(.bottom, 4)
 

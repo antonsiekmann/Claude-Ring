@@ -102,6 +102,19 @@ struct ProjectFilterTests {
         #expect(all == statistics(records).summary(planName: nil, projectName: nil))
     }
 
+    /// Two projects of one name have the folder in their title, and a
+    /// project started in / is named /.
+    @Test func `Makes a project's title fit a file name`() {
+        #expect(ProjectFilter.fileNamePart("claude-ring") == "claude-ring")
+        #expect(ProjectFilter.fileNamePart("claude-ring (~/IdeaProjects)") == "claude-ring-IdeaProjects")
+        #expect(ProjectFilter.fileNamePart("Mein Projekt: Übersicht") == "Mein-Projekt-Übersicht")
+        #expect(ProjectFilter.fileNamePart(".dotfiles") == "dotfiles")
+        #expect(ProjectFilter.fileNamePart("/") == nil)
+        #expect(ShareCardImage.fileName(for: now, calendar: calendar, project: "claude-ring (~/IdeaProjects)")
+            == "claude-code-claude-ring-IdeaProjects-2026-11-30.png")
+        #expect(TokenUsageCSV.fileName(for: now, calendar: calendar, project: "/") == "claude-code-tokens-2026-11-30.csv")
+    }
+
     @Test func `Names the project in the CSV file's name`() {
         #expect(TokenUsageCSV.fileName(for: now, calendar: calendar) == "claude-code-tokens-2026-11-30.csv")
         #expect(TokenUsageCSV.fileName(for: now, calendar: calendar, project: "claude-ring")
