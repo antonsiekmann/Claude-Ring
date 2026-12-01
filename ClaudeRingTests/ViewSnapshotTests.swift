@@ -268,6 +268,83 @@ struct ViewSnapshotTests {
         try Self.write(UsageHistoryChart(history: history, now: now).padding(20).frame(width: 720), name: "history-chart-per-day")
     }
 
+    /// The weekly limit per week on the afternoon of Tuesday 1 December 2026,
+    /// with weeks that reset on Fridays at 10:00: light use on Max 20x with a
+    /// week Claude Ring didn't record and the hint at Max 5x, and Pro at its
+    /// limit again and again with the hint at Max 5x, each at the window's
+    /// minimum width and wider; the first days with only the running week,
+    /// no data at all, and the card in the window with a project chosen.
+    /// Built step by step for the CI's compiler.
+    @Test(.enabled(if: directory != nil))
+    func `Render the weekly limit per week`() throws {
+        var calendar: Calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "Europe/Berlin"))
+        let now: Date = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 1, hour: 15)))
+        let lastEnd: Date = try #require(calendar.date(from: DateComponents(year: 2026, month: 11, day: 27, hour: 10)))
+        // The weeks up to `lastEnd`, oldest first; a negative peak is a week not recorded.
+        func weeks(_ peaks: [Double], plan: String, lastEnd: Date) -> [WeeklyPeakStore.Week] {
+            var result: [WeeklyPeakStore.Week] = []
+            for (index, peak) in peaks.enumerated() where peak >= 0 {
+                let end: Date = lastEnd.addingTimeInterval(Double(index - peaks.count + 1) * 7 * 86_400)
+                result.append(WeeklyPeakStore.Week(end: end, peak: peak, planName: plan))
+            }
+            return result
+        }
+        // The running week so far: its first reading and the latest.
+        func running(_ used: Double, lastEnd: Date, now: Date) -> [UsageSample] {
+            let reset: Date = lastEnd.addingTimeInterval(7 * 86_400)
+            let first = UsageSample(date: lastEnd.addingTimeInterval(3_600), session: nil, weekly: .init(usedPercent: 1, resetsAt: reset))
+            let latest = UsageSample(date: now.addingTimeInterval(-600), session: nil, weekly: .init(usedPercent: used, resetsAt: reset))
+            return [first, latest]
+        }
+
+        let light: [Double] = [14, 9, 18, 21, -1, 12, 16, 23, 11, 19, 17]
+        let lightWeeks = WeeklyLimitPerWeek(recorded: weeks(light, plan: "Max 20x", lastEnd: lastEnd),
+                                            samples: running(8, lastEnd: lastEnd, now: now), now: now)
+        let heavy: [Double] = [64, 100, 88, 97, 100, 72, 100, 83, 91, 100, 79]
+        let heavyWeeks = WeeklyLimitPerWeek(recorded: weeks(heavy, plan: "Pro", lastEnd: lastEnd),
+                                            samples: running(46, lastEnd: lastEnd, now: now), now: now)
+        let cases: [(name: String, perWeek: WeeklyLimitPerWeek, plan: String)] = [
+            ("statistics-weekly-limit-light", lightWeeks, "Max 20x"), ("statistics-weekly-limit-heavy", heavyWeeks, "Pro"),
+        ]
+        for item in cases {
+            try Self.write(WeeklyLimitPerWeekSection(perWeek: item.perWeek, thresholds: .standard, planName: item.plan).padding(20)
+                .frame(width: StatisticsView.minimumSize.width), name: "\(item.name)-narrow")
+            try Self.write(WeeklyLimitPerWeekSection(perWeek: item.perWeek, thresholds: .standard, planName: item.plan).padding(20)
+                .frame(width: 720), name: item.name)
+        }
+        let firstDays = WeeklyLimitPerWeek(recorded: [], samples: running(8, lastEnd: lastEnd, now: now), now: now)
+        try Self.write(WeeklyLimitPerWeekSection(perWeek: firstDays, thresholds: .standard, planName: "Max 20x").padding(20)
+            .frame(width: StatisticsView.minimumSize.width), name: "statistics-weekly-limit-first-days")
+        let nothing = WeeklyLimitPerWeek(recorded: [], samples: [], now: now)
+        try Self.write(WeeklyLimitPerWeekSection(perWeek: nothing, thresholds: .standard, planName: nil).padding(20)
+            .frame(width: StatisticsView.minimumSize.width), name: "statistics-weekly-limit-empty")
+
+        // In the window, which follows the clock, below the limits' history.
+        let today: Date = .now
+        let recentEnd: Date = today.addingTimeInterval(-2 * 86_400)
+        var readings: [UsageSample] = []
+        for week in weeks(light, plan: "Max 20x", lastEnd: recentEnd) {
+            readings.append(UsageSample(date: week.end.addingTimeInterval(-3_600), session: nil,
+                                        weekly: .init(usedPercent: week.peak, resetsAt: week.end)))
+        }
+        let peaks = WeeklyPeakStore(fileURL: nil)
+        peaks.recordEndedWeeks(in: readings, planName: "Max 20x", now: today)
+        let history = UsageHistory(defaults: nil)
+        for sample in running(8, lastEnd: recentEnd, now: today) {
+            let weekly = UsageWindowInfo(id: "weekly", usedPercent: sample.weekly?.usedPercent ?? 0, resetsAt: sample.weekly?.resetsAt)
+            history.record(UsageSnapshot(session: nil, weekly: weekly, scopedWeekly: [], breakdown: [], planName: nil), at: sample.date)
+        }
+        let settings = AppSettings(defaults: store.defaults)
+        let monitor = UsageMonitor(settings: settings, history: history, weeklyPeaks: peaks)
+        let current = UsageWindowInfo(id: "weekly", usedPercent: 8, resetsAt: recentEnd.addingTimeInterval(7 * 86_400))
+        monitor.showPreview(snapshot: UsageSnapshot(session: nil, weekly: current, scopedWeekly: [], breakdown: [], planName: "Max 20x"))
+        let tokens = TokenUsageStore(directory: FileManager.default.temporaryDirectory.appending(path: "statistics-\(UUID())"))
+        tokens.showPreview(records: Self.statisticsRecords())
+        try Self.write(StatisticsContent(tokenUsage: tokens, settings: settings, monitor: monitor, initialProject: "-Users-me-claude-ring")
+            .padding(20).frame(width: 720), name: "statistics-weekly-limit-project")
+    }
+
     @Test(.enabled(if: directory != nil))
     func `Render the forecast notification setting`() async throws {
         let settings = AppSettings(defaults: store.defaults)

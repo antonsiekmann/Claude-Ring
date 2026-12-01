@@ -148,6 +148,9 @@ final class UsageMonitor {
     @ObservationIgnored private let cache: UsageSnapshotCache?
     /// Every successful reading, for the forecast and the history chart.
     @ObservationIgnored let history: UsageHistory?
+    /// Each week's highest weekly usage beyond the history's eight days,
+    /// for the statistics.
+    @ObservationIgnored let weeklyPeaks: WeeklyPeakStore?
     /// While backing off after failures, automatic triggers must not fetch.
     @ObservationIgnored private var backoffUntil: Date?
     @ObservationIgnored private let logger = Logger(subsystem: "eu.siekmann.ClaudeRing", category: "usage")
@@ -172,6 +175,7 @@ final class UsageMonitor {
         apiClient: UsageAPIClient = UsageAPIClient(),
         cache: UsageSnapshotCache? = AppEnvironment.isRunningTests ? nil : UsageSnapshotCache(defaults: .standard),
         history: UsageHistory? = AppEnvironment.isRunningTests ? nil : .standard,
+        weeklyPeaks: WeeklyPeakStore? = AppEnvironment.isRunningTests ? nil : .standard,
         loginChecker: any LoginChecking = SecurityToolLoginChecker(),
         profileReader: any AccountProfileReading = ClaudeConfigProfileReader()
     ) {
@@ -180,6 +184,7 @@ final class UsageMonitor {
         self.apiClient = apiClient
         self.cache = cache
         self.history = history
+        self.weeklyPeaks = weeklyPeaks
         self.loginChecker = loginChecker
         self.profileReader = profileReader
         knownAccount = cache?.account
@@ -480,11 +485,13 @@ final class UsageMonitor {
     }
 
     /// The usage shown and the failures counted belong to the previous
-    /// account; none of it may appear under the new account's plan.
+    /// account; none of it may appear under the new account's plan, also
+    /// not its weeks.
     private func forgetAccountData() {
         show(nil)
         cache?.clear()
         history?.removeAll()
+        weeklyPeaks?.removeAll()
         lastUpdated = nil
         tokenExpiry = nil
         isOutdated = false

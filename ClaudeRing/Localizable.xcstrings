@@ -2971,6 +2971,86 @@
         }
       }
     },
+    "Wochenlimit pro Woche" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weekly limit per week"
+          }
+        }
+      }
+    },
+    "Wie viel vom Wochenlimit jede Woche bis zu ihrem Reset genutzt hat; unter dem Balken steht der Tag des Resets, bei der laufenden Woche „bisher“. Claude Ring zeichnet nur auf, solange es läuft: Eine Woche ohne Abruf zeigt einen Strich." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How much of the weekly limit each week used up to its reset; below the bar is the day of the reset, “so far” for the running week. Claude Ring records only while it is running: a week without a refresh shows a dash."
+          }
+        }
+      }
+    },
+    "Höchststand" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Highest level"
+          }
+        }
+      }
+    },
+    "Laufende Woche" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Current week"
+          }
+        }
+      }
+    },
+    "Woche bis %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Week ending %@"
+          }
+        }
+      }
+    },
+    "%@ hätte in diesen Wochen wohl gereicht: höchstens %lld %% deines Wochenlimits" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ would probably have been enough in these weeks: at most %lld%% of your weekly limit"
+          }
+        }
+      }
+    },
+    "Wochenlimit in %lld der letzten %lld Wochen erreicht; %@ hat etwa das %lld-Fache" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weekly limit reached in %lld of the last %lld weeks; %@ has about %lld times as much"
+          }
+        }
+      }
+    },
+    "Eine grobe Schätzung allein aus dem Wochenlimit, mit etwa dem 5-Fachen von Pro für Max 5x und dem 20-Fachen für Max 20x. Sitzungslimits zählen nicht mit, und die tatsächlichen Limits von Anthropic können abweichen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A rough estimate from the weekly limit alone, taking Max 5x as about 5 times Pro and Max 20x as 20 times. Session limits aren’t included, and Anthropic’s actual limits may differ."
+          }
+        }
+      }
+    },
     "Statistik" : {
       "localizations" : {
         "en" : {
