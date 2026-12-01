@@ -178,6 +178,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 // the sign-in and Claude Code's files stay.
                 eraseCollectedData: { [monitor, costLedger] in
                     monitor.history?.removeAll()
+                    monitor.weeklyPeaks?.removeAll()
                     costLedger.removeAll()
                 }
             )
@@ -274,8 +275,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// A new weekly reset time means a week ended: its summary goes to the
-    /// notifier, which sends it if the person wants it.
+    /// A new weekly reset time means a week ended: its highest usage is kept
+    /// for the statistics, and its summary goes to the notifier, which sends
+    /// it if the person wants it.
     private func observeWeeklyReset() {
         let monitor = monitor
         let notifier = notifier
@@ -283,6 +285,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let settings = settings
         weeklyDigestTask = Task {
             for await reset in Observations({ monitor.snapshot?.weekly?.resetsAt }) {
+                // From the history, which also holds a week that ended while
+                // the app wasn't running; at launch, before a new reading
+                // thins out its older days.
+                monitor.weeklyPeaks?.recordEndedWeeks(in: monitor.history?.samples ?? [], planName: monitor.planName)
                 guard let end = WeeklyDigest.endedWeek(newReset: reset, defaults: .standard) else { continue }
                 // Right after launch the first reading of the transcripts may
                 // still run; this waits for it or reads what is new.

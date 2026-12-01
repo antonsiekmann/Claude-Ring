@@ -291,18 +291,24 @@ struct UsageMonitorTests {
         profiles.set(.success(ClaudeAccountProfile(organizationType: "claude_max", accountID: "a", organizationID: "o1")))
         let cache = UsageSnapshotCache(defaults: store.defaults)
         let history = UsageHistory(defaults: nil)
+        let weeklyPeaks = WeeklyPeakStore(fileURL: nil)
         func monitor() -> UsageMonitor {
             let keychain = ScriptedKeychain([.success(credentialsJSON(token: "t", expiresAt: .now.addingTimeInterval(3_600)))])
             return UsageMonitor(
                 settings: AppSettings(defaults: store.defaults),
                 credentials: CredentialProvider(keychain: keychain, fallbackFileURL: noFallbackFile, minimumReloadInterval: .zero),
-                apiClient: StubUsageServer.makeClient(), cache: cache, history: history,
+                apiClient: StubUsageServer.makeClient(), cache: cache, history: history, weeklyPeaks: weeklyPeaks,
                 loginChecker: SwitchableLoginChecker(), profileReader: profiles
             )
         }
         _ = await monitor().refreshAndScheduleNext()
+        // A week of the old account that ended yesterday.
+        let reset: Date = .now.addingTimeInterval(-86_400)
+        let ended = UsageSample(date: reset.addingTimeInterval(-3_600), session: nil, weekly: .init(usedPercent: 70, resetsAt: reset))
+        weeklyPeaks.recordEndedWeeks(in: [ended], planName: "Max 20x")
         #expect(!history.samples.isEmpty)
         #expect(cache.load() != nil)
+        #expect(!weeklyPeaks.weeks.isEmpty)
 
         // Another account signed in while Claude Ring wasn't running.
         profiles.set(.success(ClaudeAccountProfile(organizationType: "claude_pro", accountID: "b", organizationID: "o2")))
@@ -312,6 +318,7 @@ struct UsageMonitorTests {
 
         #expect(next.snapshot == nil)
         #expect(history.samples.isEmpty)
+        #expect(weeklyPeaks.weeks.isEmpty)
         #expect(cache.load() == nil)
         // A hash, not the account's IDs.
         #expect(cache.account == UsageMonitor.fingerprint(of: "b/o2"))

@@ -464,17 +464,7 @@ enum SubscriptionValue {
     /// known: Pro, Max 5x and Max 20x. Nil for every other plan, whose price
     /// people enter themselves.
     static func suggestedMonthlyPrice(forPlan planName: String?) -> Double? {
-        guard let planName else { return nil }
-        var plan = planName.lowercased().replacing("×", with: "x").filter { $0.isLetter || $0.isNumber }
-        if plan.hasPrefix("claude") {
-            plan.removeFirst("claude".count)
-        }
-        switch plan {
-        case "pro": return 20
-        case "max5x": return 100
-        case "max20x": return 200
-        default: return nil
-        }
+        SubscriptionPlan(planName: planName)?.monthlyPrice
     }
 
     /// The API value as a multiple of the monthly price; nil without a price

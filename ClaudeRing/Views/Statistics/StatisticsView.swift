@@ -185,6 +185,11 @@ struct StatisticsContent: View {
                         .disabled(history.samples.isEmpty)
                         .help("Jeden Abruf mit Sitzung, Woche und ihren Resets als Tabelle sichern")
                 }
+                // The limits are the account's, so the weeks stay with a project chosen.
+                if let weeklyPeaks = monitor.weeklyPeaks {
+                    WeeklyLimitPerWeekSection(perWeek: WeeklyLimitPerWeek(recorded: weeklyPeaks.weeks, samples: history.samples),
+                                              thresholds: settings.thresholds, planName: monitor.planName)
+                }
             }
         }
         .onChange(of: project?.id) { _, id in
