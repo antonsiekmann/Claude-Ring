@@ -9,9 +9,9 @@ struct SessionsSection: View {
     /// The answers behind the statistics, only the chosen project's, which a
     /// session's course is taken from; nil leaves the course out.
     var records: [TokenUsageRecord]?
-    /// Claude Code's projects folder, where the transcripts are looked for;
-    /// nil leaves the transcript out of the context menu.
-    var projects: URL?
+    /// Claude Code's projects folders, where the transcripts are looked for;
+    /// none leaves the transcript out of the context menu.
+    var projects: [URL] = []
     /// The session whose course shows beside its row.
     @State private var shownSession: String?
 
@@ -28,9 +28,7 @@ struct SessionsSection: View {
                     // of remembered as in the popover: Claude Code deletes
                     // transcripts after 30 days, about the age of the oldest
                     // sessions here.
-                    let transcript = projects.flatMap {
-                        SessionTranscript.url(ofSession: session.id, projectKey: session.projectKey, in: $0)
-                    }
+                    let transcript = SessionTranscript.url(ofSession: session.id, projectKey: session.projectKey, in: projects)
                     let showCourse: (() -> Void)? = records == nil ? nil : { shownSession = session.id }
                     GridRow {
                         VStack(alignment: .leading, spacing: 1) {

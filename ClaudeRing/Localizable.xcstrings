@@ -2665,6 +2665,106 @@
         }
       }
     },
+    "Weitere Protokollordner" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More transcript folders"
+          }
+        }
+      }
+    },
+    "Ordner hinzufügen …" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Folder…"
+          }
+        }
+      }
+    },
+    "Keine weiteren Ordner" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No other folders"
+          }
+        }
+      }
+    },
+    "Hinzufügen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add"
+          }
+        }
+      }
+    },
+    "Wähle den Ordner eines weiteren Claude-Code-Profils, etwa „~/.claude-work“. Claude Ring liest die Protokolle in seinem Unterordner „projects“." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose the folder of another Claude Code profile, such as “~/.claude-work”. Claude Ring reads the transcripts in its “projects” subfolder."
+          }
+        }
+      }
+    },
+    "Claude Ring liest immer „%@“. Nutzt du Claude Code mit einem weiteren Profil, etwa mit „%@“, füge dessen Ordner hinzu; die Protokolle liegen in seinem Unterordner „projects“. Popover, Statistik, Mitteilungen und Kurzbefehle zählen alle Ordner zusammen: Dasselbe Projekt in zwei Profilen gilt als ein Projekt, und eine Antwort, die in zwei Ordnern liegt, zählt nur einmal." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Ring always reads “%1$@”. If you use Claude Code with another profile, such as with “%2$@”, add its folder; the transcripts are in its “projects” subfolder. The popover, statistics, notifications and Shortcuts count all folders together: the same project in two profiles counts as one project, and an answer stored in two folders counts only once."
+          }
+        }
+      }
+    },
+    "„%@“ entfernen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove “%@”"
+          }
+        }
+      }
+    },
+    "Ordner entfernen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove folder"
+          }
+        }
+      }
+    },
+    "Kein Unterordner „projects“: Hier findet Claude Ring keine Protokolle." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No “projects” subfolder: Claude Ring finds no transcripts here."
+          }
+        }
+      }
+    },
+    "Ordner nicht gefunden" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Folder not found"
+          }
+        }
+      }
+    },
     "Anthropic hat gerade Serverprobleme (HTTP %lld)." : {
       "localizations" : {
         "en" : {

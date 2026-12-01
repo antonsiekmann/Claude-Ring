@@ -31,7 +31,7 @@ struct SessionTranscriptTests {
         try write("-Users-me-app/7b2e.jsonl")
         try write("-Users-me-web/5d3a.jsonl")
 
-        let url = SessionTranscript.url(ofSession: "9f1c", projectKey: "-Users-me-app", in: projects)
+        let url = SessionTranscript.url(ofSession: "9f1c", projectKey: "-Users-me-app", in: [projects])
 
         #expect(resolved(url) == resolved("-Users-me-app/9f1c.jsonl"))
     }
@@ -40,8 +40,8 @@ struct SessionTranscriptTests {
         try write("-Users-me-app/7b2e.jsonl")
         try write("-Users-me-web/5d3a.jsonl")
 
-        #expect(resolved(SessionTranscript.url(ofSession: "5d3a", projectKey: nil, in: projects)) == resolved("-Users-me-web/5d3a.jsonl"))
-        #expect(resolved(SessionTranscript.url(ofSession: "7b2e", projectKey: nil, in: projects)) == resolved("-Users-me-app/7b2e.jsonl"))
+        #expect(resolved(SessionTranscript.url(ofSession: "5d3a", projectKey: nil, in: [projects])) == resolved("-Users-me-web/5d3a.jsonl"))
+        #expect(resolved(SessionTranscript.url(ofSession: "7b2e", projectKey: nil, in: [projects])) == resolved("-Users-me-app/7b2e.jsonl"))
     }
 
     /// Only the main conversation's transcript counts: the session's
@@ -50,11 +50,11 @@ struct SessionTranscriptTests {
         try write("-Users-me-app/9f1c/subagents/agent-1.jsonl")
         try write("-Users-me-web/5d3a.jsonl")
 
-        #expect(SessionTranscript.url(ofSession: "9f1c", projectKey: "-Users-me-app", in: projects) == nil)
-        #expect(SessionTranscript.url(ofSession: "9f1c", projectKey: nil, in: projects) == nil)
+        #expect(SessionTranscript.url(ofSession: "9f1c", projectKey: "-Users-me-app", in: [projects]) == nil)
+        #expect(SessionTranscript.url(ofSession: "9f1c", projectKey: nil, in: [projects]) == nil)
         // Known to be another project's session: its folder alone counts.
-        #expect(SessionTranscript.url(ofSession: "5d3a", projectKey: "-Users-me-app", in: projects) == nil)
-        #expect(SessionTranscript.url(ofSession: "5d3a", projectKey: nil, in: folder.url.appending(path: "missing")) == nil)
+        #expect(SessionTranscript.url(ofSession: "5d3a", projectKey: "-Users-me-app", in: [projects]) == nil)
+        #expect(SessionTranscript.url(ofSession: "5d3a", projectKey: nil, in: [folder.url.appending(path: "missing")]) == nil)
     }
 
     @Test(arguments: ["", "..", ".hidden", "../secret", "-Users-me-app/9f1c"])
@@ -63,15 +63,15 @@ struct SessionTranscriptTests {
         try write(".hidden.jsonl")
         try write("-Users-me-app/9f1c.jsonl")
 
-        #expect(SessionTranscript.url(ofSession: sessionID, projectKey: nil, in: projects) == nil)
-        #expect(SessionTranscript.url(ofSession: sessionID, projectKey: "-Users-me-app", in: projects) == nil)
+        #expect(SessionTranscript.url(ofSession: sessionID, projectKey: nil, in: [projects]) == nil)
+        #expect(SessionTranscript.url(ofSession: sessionID, projectKey: "-Users-me-app", in: [projects]) == nil)
     }
 
     /// A project key that isn't a folder name counts as unknown.
     @Test func `Searches every project for an odd project key`() throws {
         try write("-Users-me-app/9f1c.jsonl")
 
-        let url = SessionTranscript.url(ofSession: "9f1c", projectKey: "..", in: projects)
+        let url = SessionTranscript.url(ofSession: "9f1c", projectKey: "..", in: [projects])
 
         #expect(resolved(url) == resolved("-Users-me-app/9f1c.jsonl"))
     }
@@ -85,7 +85,7 @@ struct SessionTranscriptTests {
         try FileManager.default.createSymbolicLink(at: link, withDestinationURL: moved)
 
         for projectKey in ["-Users-me-app", nil] {
-            let url = try #require(SessionTranscript.url(ofSession: "9f1c", projectKey: projectKey, in: link))
+            let url = try #require(SessionTranscript.url(ofSession: "9f1c", projectKey: projectKey, in: [link]))
             #expect(resolved(url) == resolved("-Users-me-app/9f1c.jsonl", in: moved))
             #expect(!url.path.contains("linked-projects"))
         }
@@ -109,21 +109,21 @@ struct SessionTranscriptCacheTests {
     @Test func `Looks again for a transcript not written yet`() throws {
         let cache = SessionTranscriptCache()
 
-        #expect(cache.transcripts(of: sessions, in: folder.url).isEmpty)
+        #expect(cache.transcripts(of: sessions, in: [folder.url]).isEmpty)
         try writeTranscript()
-        #expect(cache.transcripts(of: sessions, in: folder.url)["9f1c"]?.lastPathComponent == "9f1c.jsonl")
+        #expect(cache.transcripts(of: sessions, in: [folder.url])["9f1c"]?.lastPathComponent == "9f1c.jsonl")
     }
 
     @Test func `Keeps a transcript found while its session is shown`() throws {
         try writeTranscript()
         let cache = SessionTranscriptCache()
-        let found = try #require(cache.transcripts(of: sessions, in: folder.url)["9f1c"])
+        let found = try #require(cache.transcripts(of: sessions, in: [folder.url])["9f1c"])
 
         // Gone without being looked for again ...
         try FileManager.default.removeItem(at: transcript)
-        #expect(cache.transcripts(of: sessions, in: folder.url)["9f1c"] == found)
+        #expect(cache.transcripts(of: sessions, in: [folder.url])["9f1c"] == found)
         // ... until the session left the popover once.
-        #expect(cache.transcripts(of: [], in: folder.url).isEmpty)
-        #expect(cache.transcripts(of: sessions, in: folder.url).isEmpty)
+        #expect(cache.transcripts(of: [], in: [folder.url]).isEmpty)
+        #expect(cache.transcripts(of: sessions, in: [folder.url]).isEmpty)
     }
 }

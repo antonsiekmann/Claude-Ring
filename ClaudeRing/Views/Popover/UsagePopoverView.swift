@@ -103,7 +103,7 @@ struct UsagePopoverView: View {
                     sessions: sessions.sessions,
                     rowLimit: showsTokenCard ? ClaudeSessionsCard.rowsBesideTokens : ClaudeSessionsCard.maxRows,
                     tokenUsage: settings.showsTokenUsage ? tokenUsage : nil,
-                    projects: tokenUsage?.directory,
+                    projects: tokenUsage?.directories ?? [],
                     didShowSession: closePopover
                 )
             }
@@ -621,9 +621,9 @@ struct ClaudeSessionsCard: View {
     /// Adds each session's cost, model and context; nil while the token
     /// usage is switched off.
     var tokenUsage: TokenUsageStore?
-    /// Claude Code's projects folder, where each session's transcript is
-    /// looked for, for its row's context menu; nil leaves the menu out.
-    var projects: URL?
+    /// Claude Code's projects folders, where each session's transcript is
+    /// looked for, for its row's context menu; none leaves the menu out.
+    var projects: [URL] = []
     /// Called after a click brought a session's terminal or editor forward,
     /// or Finder with its transcript.
     var didShowSession: () -> Void = {}
@@ -666,7 +666,7 @@ struct ClaudeSessionsCard: View {
     /// The transcripts of the rows shown, by session id. The project key
     /// from the session's answers spares a search through all projects.
     private func lookUpTranscripts(of shown: [ClaudeSession], usage: [String: SessionUsage]) -> [String: URL] {
-        guard let projects else { return [:] }
+        guard !projects.isEmpty else { return [:] }
         let sessions: [(id: String, projectKey: String?)] = shown.compactMap { session in
             guard let id = session.sessionID else { return nil }
             return (id: id, projectKey: usage[id]?.projectKey)

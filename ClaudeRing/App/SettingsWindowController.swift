@@ -56,7 +56,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
                                 openNotifications: { [weak tabController] in tabController?.select(.notifications) },
                                 notifier: notifier),
                title: String(localized: "Kosten"), symbol: "dollarsign.circle")
-        addTab(ClaudeCodeSettingsView(monitor: monitor, installer: hookInstaller, sessions: sessions),
+        addTab(ClaudeCodeSettingsView(settings: settings, monitor: monitor, installer: hookInstaller, sessions: sessions),
                title: String(localized: "Claude Code"), symbol: "terminal")
 
         let window = NSWindow(contentViewController: tabController)

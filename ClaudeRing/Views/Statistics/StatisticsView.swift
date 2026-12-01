@@ -220,13 +220,13 @@ struct StatisticsContent: View {
                 }
 
                 if statistics.sessionCount > 0 {
-                    SessionsSection(statistics: statistics, records: records, projects: tokenUsage.directory)
+                    SessionsSection(statistics: statistics, records: records, projects: tokenUsage.directories)
                 }
 
                 ShownStatisticsCard(.expensiveAnswers) {
                     let answers = ExpensiveAnswers(records: records, statistics: statistics)
                     if !answers.top.isEmpty {
-                        ExpensiveAnswersSection(answers: answers, projects: tokenUsage.directory, dayCount: period.dayCount)
+                        ExpensiveAnswersSection(answers: answers, projects: tokenUsage.directories, dayCount: period.dayCount)
                     }
                 }
 

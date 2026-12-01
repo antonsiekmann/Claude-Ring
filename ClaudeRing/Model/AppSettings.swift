@@ -212,6 +212,15 @@ final class AppSettings {
         didSet { defaults.set(dismissedStatusDotTip, forKey: Key.dismissedStatusDotTip) }
     }
 
+    // MARK: Claude Code
+    /// Claude Code config folders besides `~/.claude`, such as `~/.claude-work`
+    /// of a second profile (`CLAUDE_CONFIG_DIR`), whose `projects` folders
+    /// hold more transcripts; in the order they were added. Plain paths: the
+    /// app isn't sandboxed and needs no bookmarks to read them.
+    var extraTranscriptFolders: [URL] {
+        didSet { defaults.set(extraTranscriptFolders.map(\.path), forKey: Key.extraTranscriptFolders) }
+    }
+
     // MARK: Claude status
     /// Asks Anthropic's public status page and shows incidents in the
     /// popover. Off asks nothing on its own; only the Shortcuts action
@@ -350,6 +359,8 @@ final class AppSettings {
         notifiesWhenDone = defaults.bool(forKey: Key.notifiesWhenDone, default: true)
         doneAlertMinimum = DoneAlertMinimum(rawValue: defaults.integer(forKey: Key.doneAlertMinimum)) ?? .minute1
         dismissedStatusDotTip = defaults.bool(forKey: Key.dismissedStatusDotTip, default: false)
+        extraTranscriptFolders = (defaults.stringArray(forKey: Key.extraTranscriptFolders) ?? [])
+            .map { URL(filePath: $0, directoryHint: .isDirectory) }
         checksAnthropicStatus = defaults.bool(forKey: Key.checksAnthropicStatus, default: true)
         notifiesAboutIncidents = defaults.bool(forKey: Key.notifiesAboutIncidents, default: false)
         dismissedStatusNote = defaults.string(forKey: Key.dismissedStatusNote)
@@ -414,6 +425,7 @@ final class AppSettings {
         static let completedWelcomeVersion = "completedWelcomeVersion"
         static let lastLaunchedVersion = "lastLaunchedVersion"
         static let dismissedStatusDotTip = "dismissedStatusDotTip"
+        static let extraTranscriptFolders = "extraTranscriptFolders"
         static let monthlyPlanPrice = "monthlyPlanPrice"
         static let hiddenStatisticsCards = "hiddenStatisticsCards"
         static let statisticsPeriod = "statisticsPeriod"
