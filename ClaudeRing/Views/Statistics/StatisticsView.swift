@@ -67,7 +67,8 @@ struct StatisticsContent: View {
     /// nil for all projects.
     var initialProject: String?
     /// A project asked for from outside the window, such as by a click on
-    /// its budget's notification: chosen as if from the menu.
+    /// its budget's notification: chosen as if from the menu. It keeps the
+    /// project chosen too, as the window lets this content go while closed.
     var projectRequest: StatisticsProjectRequest?
     /// Brings the header back into view, which names the chosen project.
     var scrollToTop: () -> Void = {}
@@ -76,41 +77,37 @@ struct StatisticsContent: View {
     /// Claude's incidents from the status page; nil leaves their card out.
     var incidents: IncidentHistoryStore?
     @Environment(\.calendar) private var calendar
-    /// The project people chose, nil for all of them; kept as long as the window.
-    @State private var chosenProject: String?
-    @State private var hasChosen = false
-    /// How many of `projectRequest`'s requests were followed.
-    @State private var followedRequests = 0
+    /// The choice where no window hands in its request, as in snapshot tests.
+    @State private var ownProjectRequest = StatisticsProjectRequest()
     /// The cards drawn, for the header's menu.
     @State private var shownCards = ShownStatisticsCards()
 
     /// More rows would make the cards long without telling much more.
     private static let rowLimit = 6
 
+    private var request: StatisticsProjectRequest {
+        projectRequest ?? ownProjectRequest
+    }
+
     var body: some View {
         // Computed again after every scan and for another period; hovering
-        // the chart doesn't come back here.
+        // the chart and a usage reading don't come back here.
         let period = settings.statisticsPeriod
+        let request = request
         let all = TokenStatistics(records: tokenUsage.records, calendar: calendar, dayCount: period.dayCount)
         let projects = ProjectFilter.options(in: all)
         // Nil stands for all projects, also once the chosen one has no
         // answers left in the period.
-        let project = ProjectFilter.option(hasChosen ? chosenProject : initialProject, in: projects)
+        let project = ProjectFilter.option(request.hasChosen ? request.chosenProject : initialProject, in: projects)
         let records = ProjectFilter.records(tokenUsage.records, of: project?.id)
         let statistics = project == nil ? all : TokenStatistics(records: records, calendar: calendar, dayCount: period.dayCount)
         let workingTime = WorkingTime(records: records, statistics: statistics)
         VStack(alignment: .leading, spacing: 16) {
-            // The title tells namesakes apart by their folder.
-            let summary = statistics.summary(planName: monitor.planName, projectName: project?.title)
             StatisticsHeader(
                 lastScan: tokenUsage.lastScan, period: Bindable(settings).statisticsPeriod, canExport: !statistics.isEmpty,
                 export: { exportCSV(project) },
                 exportReport: { exportReport(project) }, exportWorkingTime: { exportWorkingTimeCSV(project) },
-                copySummary: {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(summary, forType: .string)
-                },
-                summary: summary,
+                statistics: statistics, monitor: monitor,
                 shareCard: statistics.isEmpty
                     ? nil : ShareCardContent(statistics: statistics, workingTime: workingTime, projectName: project?.title),
                 projects: projects, project: project, choose: choose,
@@ -237,34 +234,7 @@ struct StatisticsContent: View {
                 ActivityHeatmapSection(hourly: statistics.hourly, dayCount: period.dayCount)
             }
 
-            // The limits' history comes from the usage requests, not from the
-            // transcripts, so it shows without token data too.
-            if let history = monitor.history {
-                StatisticsCard(.limitHistory) {
-                    UsageHistoryChart(history: history, snapshot: monitor.snapshot)
-                    if let hits = UsageHistory.sessionLimitHits(in: history.samples) {
-                        Group {
-                            switch hits {
-                            case 0: Text("Das Sitzungslimit war in den letzten 7 Tagen nie aufgebraucht.")
-                            case 1: Text("Das Sitzungslimit war in den letzten 7 Tagen einmal aufgebraucht.")
-                            default: Text("Das Sitzungslimit war in den letzten 7 Tagen \(hits)-mal aufgebraucht.")
-                            }
-                        }
-                        .font(.callout)
-                    }
-                    Button("Verlauf als CSV exportieren …", action: exportHistoryCSV)
-                        .disabled(history.samples.isEmpty)
-                        .help("Jeden Abruf mit Sitzung, Woche und ihren Resets als Tabelle sichern")
-                }
-                // The limits are the account's, so the weeks stay with a project chosen.
-                if let weeklyPeaks = monitor.weeklyPeaks {
-                    ShownStatisticsCard(.weeklyLimitPerWeek) {
-                        WeeklyLimitPerWeekSection(perWeek: WeeklyLimitPerWeek(recorded: weeklyPeaks.weeks, samples: history.samples,
-                                                                             planSince: weeklyPeaks.currentPlanSince),
-                                                  thresholds: settings.thresholds, planName: monitor.planName)
-                    }
-                }
-            }
+            LimitHistoryCards(monitor: monitor, settings: settings, export: exportHistoryCSV)
 
             // The status page's, not the transcripts': they stay with a project
             // chosen and without token data, but go with the status checks.
@@ -278,25 +248,65 @@ struct StatisticsContent: View {
             // 7 days, doesn't come back by itself with its next answer.
             if id == nil { choose(nil) }
         }
-        .onChange(of: projectRequest?.count ?? 0, initial: true) { _, count in
+        .onChange(of: request.count, initial: true) {
             // Only a new request: the window may appear again after following one.
-            guard let projectRequest, count > followedRequests else { return }
-            followedRequests = count
-            choose(ProjectFilter.requestedChoice(projectRequest.project, in: projects, hasScanned: tokenUsage.lastScan != nil))
-            scrollToTop()
+            if request.followNewRequest(in: projects, hasScanned: tokenUsage.lastScan != nil) {
+                scrollToTop()
+            }
         }
-        .onChange(of: tokenUsage.lastScan) { _, lastScan in
+        .onChange(of: tokenUsage.lastScan, initial: true) { _, lastScan in
             // A project asked for before the first scan that has no answers
-            // after it: back to all projects, for good.
-            if lastScan != nil, hasChosen, chosenProject != nil, project == nil {
+            // after it: back to all projects, for good. On appearing also one
+            // that lost its answers while the window was closed, without
+            // this content. The choice as it is now: a request followed
+            // just before may have changed it.
+            if lastScan != nil, let chosen = request.chosenProject, ProjectFilter.option(chosen, in: projects) == nil {
                 choose(nil)
             }
         }
     }
 
     private func choose(_ project: String?) {
-        chosenProject = project
-        hasChosen = true
+        request.choose(project)
+    }
+}
+
+/// The limits' history and the weeks against the weekly limit. They come
+/// from the usage requests, not from the transcripts, so they show without
+/// token data too. Read here rather than by the window, so a usage reading
+/// redraws only these cards, not the numbers from the transcripts.
+private struct LimitHistoryCards: View {
+    let monitor: UsageMonitor
+    let settings: AppSettings
+    let export: () -> Void
+
+    var body: some View {
+        if let history = monitor.history {
+            StatisticsCard(.limitHistory) {
+                UsageHistoryChart(history: history, snapshot: monitor.snapshot)
+                if let hits = UsageHistory.sessionLimitHits(in: history.samples) {
+                    Group {
+                        switch hits {
+                        case 0: Text("Das Sitzungslimit war in den letzten 7 Tagen nie aufgebraucht.")
+                        case 1: Text("Das Sitzungslimit war in den letzten 7 Tagen einmal aufgebraucht.")
+                        default: Text("Das Sitzungslimit war in den letzten 7 Tagen \(hits)-mal aufgebraucht.")
+                        }
+                    }
+                    .font(.callout)
+                }
+                Button("Verlauf als CSV exportieren …", action: export)
+                    .disabled(history.samples.isEmpty)
+                    .help("Jeden Abruf mit Sitzung, Woche und ihren Resets als Tabelle sichern")
+            }
+            // The limits are the account's, so the weeks stay with a project chosen.
+            if let weeklyPeaks = monitor.weeklyPeaks {
+                ShownStatisticsCard(.weeklyLimitPerWeek) {
+                    WeeklyLimitPerWeekSection(perWeek: WeeklyLimitPerWeek(recorded: weeklyPeaks.weeks, samples: history.samples,
+                                                                         planSince: weeklyPeaks.currentPlanSince),
+                                              thresholds: settings.thresholds, planName: monitor.planName)
+                }
+            }
+        }
     }
 }
 
@@ -308,9 +318,11 @@ private struct StatisticsHeader: View {
     let export: () -> Void
     var exportReport: () -> Void = {}
     var exportWorkingTime: () -> Void = {}
-    var copySummary: () -> Void = {}
     /// For sharing, as text.
-    var summary = ""
+    let statistics: TokenStatistics
+    /// The plan the text names: read here rather than by the window, so a
+    /// usage reading redraws only the header.
+    let monitor: UsageMonitor
     /// For sharing as a picture; nil without numbers.
     var shareCard: ShareCardContent?
     /// The projects the window can show on their own, the one it shows, if
@@ -445,6 +457,12 @@ private struct StatisticsHeader: View {
         }
     }
 
+    /// The most important numbers as text; the title tells namesakes apart
+    /// by their folder.
+    private var summary: String {
+        statistics.summary(planName: monitor.planName, projectName: project?.title)
+    }
+
     /// All projects first, then each of the period's projects by cost.
     @ViewBuilder private var projectPicker: some View {
         if !projects.isEmpty {
@@ -469,7 +487,8 @@ private struct StatisticsHeader: View {
 
     @ViewBuilder private var buttons: some View {
         Button {
-            copySummary()
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(summary, forType: .string)
             copied = true
         } label: {
             if copied {

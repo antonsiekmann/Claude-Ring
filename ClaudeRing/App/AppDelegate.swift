@@ -83,7 +83,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         observeSessionsForNotifications()
         notifier.openUpdate = { [weak self] in self?.openSettings(tab: .general) }
         notifier.showSessions = { [weak self] in self?.statusItemController?.showPopover() }
-        notifier.openStatistics = { [weak self] in self?.showStatistics() }
+        // Budgets, digests and ended sessions speak of all projects.
+        notifier.openStatistics = { [weak self] in self?.showProjectStatistics(nil) }
         notifier.openProjectStatistics = { [weak self] in self?.showProjectStatistics($0) }
         // The done notification names what the turn cost.
         notifier.turnCost = { [settings, tokenUsage] session, interval in
@@ -212,7 +213,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// The window reads the transcripts itself when the popover doesn't show
-    /// the tokens, so it works with the token card switched off too.
+    /// the tokens, so it works with the token card switched off too. From
+    /// the menu, the popover and Shortcuts it shows the project it showed.
     @objc func showStatistics() {
         if statisticsWindowController == nil {
             statisticsWindowController = StatisticsWindowController(tokenUsage: tokenUsage, settings: settings, monitor: monitor,
@@ -221,9 +223,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statisticsWindowController?.show()
     }
 
-    /// The statistics of one project, as if it was chosen in the window's
-    /// menu: for a click on the project's budget notification.
-    private func showProjectStatistics(_ project: String) {
+    /// The statistics as a notification's click asks for them: one project,
+    /// as if it was chosen in the window's menu, for a click on its budget's
+    /// notification; all projects for nil, whatever the window showed.
+    private func showProjectStatistics(_ project: String?) {
         showStatistics()
         statisticsWindowController?.showProject(project)
     }

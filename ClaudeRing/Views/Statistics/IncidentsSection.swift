@@ -9,7 +9,7 @@ import SwiftUI
 struct IncidentsSection: View {
     let store: IncidentHistoryStore
     @Environment(\.calendar) private var calendar
-    /// All incidents instead of the newest; kept as long as the window.
+    /// All incidents instead of the newest; kept while the window is open.
     @State private var showsAll = false
 
     /// The newest show right away; a busy month has a few dozen incidents.

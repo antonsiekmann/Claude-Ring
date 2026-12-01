@@ -16,22 +16,29 @@ final class StatisticsWindowController: NSWindowController, NSWindowDelegate {
     private let ledger: CostLedger?
     /// Claude's incidents for the last card, asked for only while the window shows.
     private let incidents: IncidentHistoryStore
-    /// A project to show, from a click on its budget's notification.
-    private let projectRequest = StatisticsProjectRequest()
+    /// The project the window shows, and one a notification's click asks
+    /// for: kept here, as the window's content goes while it is closed.
+    private let projectRequest: StatisticsProjectRequest
+    /// Without a root view while the window is closed, see `windowWillClose`.
+    private let host: NSHostingController<StatisticsView?>
     private static let frameName = "Statistics"
     /// Coming to the front reads the transcripts again when the last scan is older.
     private static let staleAfter: TimeInterval = 60
 
-    init(tokenUsage: TokenUsageStore, settings: AppSettings, monitor: UsageMonitor, ledger: CostLedger? = nil) {
+    init(tokenUsage: TokenUsageStore, settings: AppSettings, monitor: UsageMonitor, ledger: CostLedger? = nil,
+         projectRequest: StatisticsProjectRequest = StatisticsProjectRequest()) {
         self.tokenUsage = tokenUsage
         self.settings = settings
         self.monitor = monitor
         self.ledger = ledger
+        self.projectRequest = projectRequest
         // With the status checks switched off or the card hidden, the window asks nothing either.
         incidents = IncidentHistoryStore(isEnabled: { settings.asksForIncidents })
-        let host = NSHostingController(rootView: StatisticsView(tokenUsage: tokenUsage, settings: settings, monitor: monitor))
+        // The content comes with the window, in `showWindow`.
+        let host = NSHostingController<StatisticsView?>(rootView: nil)
         // People size the window, not the content.
         host.sizingOptions = []
+        self.host = host
         let window = NSWindow(contentViewController: host)
         window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
         window.title = String(localized: "Statistik")
@@ -48,15 +55,6 @@ final class StatisticsWindowController: NSWindowController, NSWindowDelegate {
         }
         super.init(window: window)
         window.delegate = self
-        host.rootView = StatisticsView(
-            tokenUsage: tokenUsage, settings: settings, monitor: monitor, ledger: ledger, incidents: incidents,
-            projectRequest: projectRequest,
-            exportCSV: { [weak self] project in self?.exportCSV(project: project) },
-            exportReport: { [weak self] project in self?.exportReport(project: project) },
-            exportHistoryCSV: { [weak self] in self?.exportHistoryCSV() },
-            exportMonthsCSV: { [weak self] in self?.exportMonthsCSV() },
-            exportWorkingTimeCSV: { [weak self] project in self?.exportWorkingTimeCSV(project: project) }
-        )
     }
 
     @available(*, unavailable)
@@ -73,9 +71,17 @@ final class StatisticsWindowController: NSWindowController, NSWindowDelegate {
     }
 
     /// Shows only `project`'s answers, as if it was chosen in the window's
-    /// menu; all projects while it has none in the period.
-    func showProject(_ project: String) {
+    /// menu; all projects for nil, and while it has none in the period.
+    func showProject(_ project: String?) {
         projectRequest.show(project)
+    }
+
+    /// Brings back the content that `windowWillClose` let go.
+    override func showWindow(_ sender: Any?) {
+        if host.rootView == nil {
+            host.rootView = makeContent()
+        }
+        super.showWindow(sender)
     }
 
     func windowDidBecomeKey(_ notification: Notification) {
@@ -84,6 +90,23 @@ final class StatisticsWindowController: NSWindowController, NSWindowDelegate {
 
     func windowWillClose(_ notification: Notification) {
         AppActivation.windowWillClose(window)
+        // The controller lives as long as the app: with its content, the
+        // closed window would work out all its numbers again after every
+        // scan and usage reading. The project it shows stays in
+        // `projectRequest`.
+        host.rootView = nil
+    }
+
+    private func makeContent() -> StatisticsView {
+        StatisticsView(
+            tokenUsage: tokenUsage, settings: settings, monitor: monitor, ledger: ledger, incidents: incidents,
+            projectRequest: projectRequest,
+            exportCSV: { [weak self] project in self?.exportCSV(project: project) },
+            exportReport: { [weak self] project in self?.exportReport(project: project) },
+            exportHistoryCSV: { [weak self] in self?.exportHistoryCSV() },
+            exportMonthsCSV: { [weak self] in self?.exportMonthsCSV() },
+            exportWorkingTimeCSV: { [weak self] project in self?.exportWorkingTimeCSV(project: project) }
+        )
     }
 
     /// Reads what is new in the transcripts unless that just happened. This
@@ -176,19 +199,44 @@ final class StatisticsWindowController: NSWindowController, NSWindowDelegate {
 }
 
 /// A project the statistics window is asked to show from outside, such as
-/// after a click on its budget's notification. Every request counts, also
-/// for the project chosen before: people may have chosen another one since.
+/// after a click on its budget's notification, and the project it shows.
+/// Every request counts, also for the project chosen before: people may
+/// have chosen another one since. Kept by the window's controller: the
+/// window's content goes while it is closed and comes back with this.
 @MainActor
 @Observable
 final class StatisticsProjectRequest {
-    /// The key of the project's transcripts folder.
+    /// The key of the project's transcripts folder; nil for all projects.
     private(set) var project: String?
     /// How many requests there were, so the window can tell a new one from
     /// one it already followed.
     private(set) var count = 0
+    /// How many of them the window followed.
+    private(set) var followedRequests = 0
+    /// The project chosen in the window or by a request, nil for all of them.
+    private(set) var chosenProject: String?
+    /// Until anything is chosen, the window shows the project it starts with.
+    private(set) var hasChosen = false
 
-    func show(_ project: String) {
+    /// Asks for `project`, or for all projects with nil.
+    func show(_ project: String?) {
         self.project = project
         count += 1
+    }
+
+    /// Chooses as the window's menu does.
+    func choose(_ project: String?) {
+        chosenProject = project
+        hasChosen = true
+    }
+
+    /// Chooses the project of the newest request, once; false when the
+    /// window followed every request already. See
+    /// `ProjectFilter.requestedChoice` for a project without answers.
+    func followNewRequest(in projects: [ProjectFilter.Option], hasScanned: Bool) -> Bool {
+        guard count > followedRequests else { return false }
+        followedRequests = count
+        choose(ProjectFilter.requestedChoice(project, in: projects, hasScanned: hasScanned))
+        return true
     }
 }
