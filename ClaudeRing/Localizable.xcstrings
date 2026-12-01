@@ -5521,6 +5521,146 @@
         }
       }
     },
+    "Jahresübersicht" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Year overview"
+          }
+        }
+      }
+    },
+    "%lld von %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld of %lld"
+          }
+        }
+      }
+    },
+    "Tage mit Claude Code" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Days with Claude Code"
+          }
+        }
+      }
+    },
+    "Längste Serie" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Longest streak"
+          }
+        }
+      }
+    },
+    "Aktuelle Serie" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Current streak"
+          }
+        }
+      }
+    },
+    "Teuerster Tag" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Most expensive day"
+          }
+        }
+      }
+    },
+    "Teuerster Tag · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Most expensive day · %@"
+          }
+        }
+      }
+    },
+    "Kosten pro Tag der letzten 53 Wochen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cost per day over the last 53 weeks"
+          }
+        }
+      }
+    },
+    "Nicht erfasst" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not recorded"
+          }
+        }
+      }
+    },
+    "nicht erfasst" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "not recorded"
+          }
+        }
+      }
+    },
+    "weniger" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "less"
+          }
+        }
+      }
+    },
+    "mehr" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "more"
+          }
+        }
+      }
+    },
+    "Eine Stufe dunkler über %@, %@ und %@ am Tag" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One step darker above %@, %@ and %@ a day"
+          }
+        }
+      }
+    },
+    "Kosten zu API-Listenpreisen pro Tag; jede der vier Stufen umfasst etwa ein Viertel der Tage mit Claude Code. Eine Serie zählt aufeinanderfolgende Tage mit Kosten; ein Tag, den Claude Ring nicht erfasst hat, beendet sie." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cost per day at API list prices; each of the four steps holds about a quarter of the days with Claude Code. A streak counts consecutive days with a cost; a day Claude Ring didn't record ends it."
+          }
+        }
+      }
+    },
     "Protokoll im Finder zeigen" : {
       "localizations" : {
         "en" : {
