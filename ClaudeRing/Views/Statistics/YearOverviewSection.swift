@@ -2,8 +2,9 @@ import SwiftUI
 
 /// The last 53 weeks of Claude Code as a calendar, from the daily totals
 /// Claude Ring keeps: a square per day, darker for more cost, below the
-/// days with Claude Code, the longest and the current streak and the most
-/// expensive day. Resting the pointer on a day shows its date and cost.
+/// days with Claude Code, the longest and the current streak, the most
+/// expensive day and what all the days kept cost together. Resting the
+/// pointer on a day shows its date and cost.
 /// The cells shrink to fit every week into the window's minimum width.
 struct YearOverviewSection: View {
     /// The ledger's days, by local date.
@@ -18,7 +19,7 @@ struct YearOverviewSection: View {
     var body: some View {
         let overview = YearOverview(totals: days, now: now, calendar: calendar)
         StatisticsCard(.yearOverview) {
-            YearFigures(overview: overview)
+            YearFigures(overview: overview, now: now)
                 .padding(.bottom, 4)
             // VoiceOver reads the days one by one. Built here rather than in
             // the calendar, so hovering doesn't build them again.
@@ -56,10 +57,12 @@ struct YearOverviewSection: View {
     }
 }
 
-/// The four numbers above the calendar: in one row where there is room,
-/// else two by two.
+/// The five numbers above the calendar: in one row where there is room,
+/// else the days and streaks above the two amounts, else two by two.
 private struct YearFigures: View {
     let overview: YearOverview
+    /// For the year of the total's first day.
+    let now: Date
     @Environment(\.calendar) private var calendar
 
     var body: some View {
@@ -74,7 +77,19 @@ private struct YearFigures: View {
                 StatFigure(value: longest, label: "Längste Serie")
                 StatFigure(value: current, label: "Aktuelle Serie")
                 StatFigure(value: priciest, label: priciestDay)
+                TotalFigure(total: overview.total, now: now)
                 Spacer(minLength: 0)
+            }
+            Grid(alignment: .leading, horizontalSpacing: 28, verticalSpacing: 12) {
+                GridRow {
+                    StatFigure(value: days, label: "Tage mit Claude Code")
+                    StatFigure(value: longest, label: "Längste Serie")
+                    StatFigure(value: current, label: "Aktuelle Serie")
+                }
+                GridRow {
+                    StatFigure(value: priciest, label: priciestDay)
+                    TotalFigure(total: overview.total, now: now)
+                }
             }
             Grid(alignment: .leading, horizontalSpacing: 28, verticalSpacing: 12) {
                 GridRow {
@@ -84,6 +99,9 @@ private struct YearFigures: View {
                 GridRow {
                     StatFigure(value: current, label: "Aktuelle Serie")
                     StatFigure(value: priciest, label: priciestDay)
+                }
+                GridRow {
+                    TotalFigure(total: overview.total, now: now)
                 }
             }
         }
@@ -96,6 +114,23 @@ private struct YearFigures: View {
         style.calendar = calendar
         style.timeZone = calendar.timeZone
         return "Teuerster Tag · \(day.start.formatted(style))"
+    }
+}
+
+/// What all the days the ledger keeps cost together, in whole dollars, and
+/// since when: "9.876 $" above "Insgesamt seit 2. Feb.". Nothing without a
+/// day. A view of its own: built by a property with an opaque result inside
+/// the grid's rows, it could crash SwiftUI.
+private struct TotalFigure: View {
+    let total: YearOverview.Total?
+    let now: Date
+    @Environment(\.calendar) private var calendar
+
+    var body: some View {
+        if let total {
+            StatFigure(value: Text(total.cost, format: .currency(code: "USD").precision(.fractionLength(0))),
+                       label: "Insgesamt seit \(YearOverview.sinceText(total.since, now: now, calendar: calendar))")
+        }
     }
 }
 

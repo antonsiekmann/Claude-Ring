@@ -2,11 +2,15 @@ import SwiftUI
 
 /// Claude Code's months from the daily totals Claude Ring keeps: the cost
 /// at API prices and the tokens, the current month so far and, from its
-/// third day, what it comes to at that pace.
+/// third day, what it comes to at that pace, and each month's change
+/// against the month before.
 struct MonthsSection: View {
     /// The latest first.
     let months: [CostLedger.Month]
     let coveredSince: Date?
+    /// Each month's change against the month before, by the month's start;
+    /// a month without one shows none.
+    var comparisons: [Date: WeekComparison] = [:]
     /// Saves the months as CSV.
     var export: () -> Void = {}
     /// Which month is the running one and how much of it has passed; fixed
@@ -24,7 +28,8 @@ struct MonthsSection: View {
                 ForEach(shown) { month in
                     PeriodRow(name: Text(month.start, format: .dateTime.month(.wide).year()), period: month,
                               isCurrent: calendar.isDate(month.start, equalTo: now, toGranularity: .month), highest: highest,
-                              projection: MonthProjection.cost(of: month, now: now, calendar: calendar))
+                              projection: MonthProjection.cost(of: month, now: now, calendar: calendar),
+                              comparison: comparisons[month.start])
                 }
             }
             .font(.callout)

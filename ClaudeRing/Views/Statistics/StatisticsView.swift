@@ -156,6 +156,7 @@ struct StatisticsContent: View {
                 // The daily totals behind these cards don't know the projects.
                 if project == nil, let ledger, !ledger.days.isEmpty {
                     MonthsSection(months: ledger.months(calendar: calendar), coveredSince: ledger.coveredSinceDate(calendar: calendar),
+                                  comparisons: ledger.monthComparisons(calendar: calendar) { tokenUsage.cost(in: $0) },
                                   export: exportMonthsCSV)
                     WeeksSection(weeks: ledger.weeks(calendar: calendar),
                                  comparisons: ledger.weekComparisons(calendar: calendar) { tokenUsage.cost(in: $0) })

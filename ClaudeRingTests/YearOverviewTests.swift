@@ -355,6 +355,42 @@ struct YearOverviewTests {
         #expect(YearOverview(totals: [:], now: now, calendar: mondays).thresholds.isEmpty)
     }
 
+    @Test func `Adds up every day the ledger knows, also those before the calendar`() throws {
+        let now = date(2026, 12, 1, hour: 15)
+        var costs: [(date: Date, cost: Double)] = [(date(2026, 3, 4), 80), (date(2026, 12, 1), 6.5)]
+        // Older than the calendar's 53 weeks, which begin on 1 December 2025.
+        costs.append((date(2025, 10, 28), 10))
+        costs += span(date(2025, 11, 20), date(2025, 11, 22), cost: 0)
+        let overview = YearOverview(totals: totals(costs, calendar: mondays), now: now, calendar: mondays)
+
+        let total = try #require(overview.total)
+        #expect(total.cost == 96.5)
+        #expect(total.since == date(2025, 10, 28, hour: 0))
+        // The calendar's figures count only the days it shows.
+        #expect(overview.activeDays == 2)
+        #expect(overview.knownDays == 2)
+
+        #expect(YearOverview(totals: [:], now: now, calendar: mondays).total == nil)
+    }
+
+    @Test func `Names the total's first day, with its year only before this one`() throws {
+        let now = date(2026, 12, 1, hour: 15)
+        let german = Locale(identifier: "de_DE")
+        let american = Locale(identifier: "en_US")
+        #expect(YearOverview.sinceText(date(2026, 2, 2, hour: 0), now: now, calendar: mondays, locale: german) == "2. Feb.")
+        #expect(YearOverview.sinceText(date(2025, 10, 28, hour: 0), now: now, calendar: mondays, locale: german) == "28. Okt. 2025")
+        #expect(YearOverview.sinceText(date(2026, 2, 2, hour: 0), now: now, calendar: mondays, locale: american) == "Feb 2")
+        #expect(YearOverview.sinceText(date(2025, 10, 28, hour: 0), now: now, calendar: mondays, locale: american) == "Oct 28, 2025")
+
+        // Midnight in Tokyo is the afternoon before in Berlin: the day is
+        // named in the calendar's time zone.
+        var tokyo: Calendar = mondays
+        tokyo.timeZone = try #require(TimeZone(identifier: "Asia/Tokyo"))
+        let overview = YearOverview(totals: ["2026-02-02": CostLedger.Day(cost: 5, tokens: 1_000)], now: now, calendar: tokyo)
+        let since: Date = try #require(overview.total?.since)
+        #expect(YearOverview.sinceText(since, now: now, calendar: tokyo, locale: german) == "2. Feb.")
+    }
+
     @Test func `Writes a number of days with its plural`() {
         let german = Locale(identifier: "de_DE")
         #expect(YearOverview.dayCountText(1, locale: german).hasSuffix("Tag"))

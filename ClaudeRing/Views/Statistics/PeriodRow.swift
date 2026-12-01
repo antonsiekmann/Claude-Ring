@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// A month's or week's line in a `Grid`: its name with a tag, its cost as a
-/// bar next to the highest one shown, its tokens and its cost, for a week
-/// also its change against the week before.
+/// bar next to the highest one shown, its tokens and its cost, and its
+/// change against the month or week before.
 struct PeriodRow: View {
     let name: Text
     let period: CostLedger.Period
@@ -13,8 +13,8 @@ struct PeriodRow: View {
     /// The running month's total at the pace so far, shown below its name;
     /// nil for every other row.
     var projection: Double?
-    /// A week's change against the week before, small after its cost; nil
-    /// leaves the cell out, and a grid without any gets no column for it.
+    /// The change against the month or week before, small after its cost;
+    /// nil leaves the cell out, and a grid without any gets no column for it.
     var comparison: WeekComparison?
 
     /// The running month or week says "bisher", one the ledger doesn't know
@@ -45,7 +45,7 @@ struct PeriodRow: View {
             Text(period.cost, format: .currency(code: "USD"))
                 .gridColumnAlignment(.trailing)
             if let comparison {
-                let help = comparison.weekHelp
+                let help = comparison.help
                 Text(comparison.text)
                     .font(.caption)
                     .foregroundStyle(.secondary)

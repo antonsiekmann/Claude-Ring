@@ -5,7 +5,8 @@ import Foundation
 /// last, one row per weekday from the calendar's first weekday. A day's
 /// color steps up with its cost at the quartiles of the days with a cost,
 /// so one expensive day doesn't wash out all the others. The figures count
-/// the days the calendar shows. Pure, so it is easy to test.
+/// the days the calendar shows, except the total, which counts every day
+/// the ledger knows. Pure, so it is easy to test.
 ///
 /// Only the days the ledger has a total for are known. A day it didn't
 /// collect, before its first day or while Claude Ring didn't run for longer
@@ -62,6 +63,16 @@ struct YearOverview: Equatable, Sendable {
         var id: Int { row }
     }
 
+    /// What all the days the ledger knows cost together: up to
+    /// `CostLedger.keptDays` of them, also those before the calendar's
+    /// first week.
+    struct Total: Equatable, Sendable {
+        /// At API list prices.
+        let cost: Double
+        /// Midnight of the first day the ledger knows.
+        let since: Date
+    }
+
     /// A year, and the week that runs now.
     static let shownWeeks = 53
     /// About as many columns as a month's short name needs: the month the
@@ -90,6 +101,8 @@ struct YearOverview: Equatable, Sendable {
     let currentStreak: Int
     /// The earliest of the most expensive days shown.
     let mostExpensive: Day?
+    /// Nil while the ledger knows no day.
+    let total: Total?
 
     /// - Parameters:
     ///   - totals: The ledger's days, keyed like `CostLedger.key(for:calendar:)`.
@@ -132,6 +145,12 @@ struct YearOverview: Equatable, Sendable {
         knownDays = days.filter { $0.cost != nil }.count
         activeDays = days.filter(\.isActive).count
         mostExpensive = days.filter(\.isActive).max { ($0.cost ?? 0) < ($1.cost ?? 0) }
+        // From all of the ledger's days, not only those shown.
+        if let first = totals.keys.min(), let since = CostLedger.date(for: first, calendar: calendar) {
+            total = Total(cost: totals.values.reduce(0) { $0 + $1.cost }, since: since)
+        } else {
+            total = nil
+        }
 
         // A day without a cost ends a streak, and so does one the ledger
         // doesn't know: it can't tell whether Claude Code ran on it.
@@ -197,5 +216,16 @@ struct YearOverview: Equatable, Sendable {
         Duration.seconds(Double(max(0, count)) * 86_400).formatted(
             .units(allowed: [.days], width: .wide, maximumUnitCount: 1).locale(locale)
         )
+    }
+
+    /// The total's first day, like "2. Feb.", with its year where that isn't
+    /// the year of `now`: "28. Okt. 2025". In the calendar and its time
+    /// zone, where the day's start is midnight.
+    static func sinceText(_ since: Date, now: Date, calendar: Calendar, locale: Locale = .current) -> String {
+        var style = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone).day().month(.abbreviated)
+        if !calendar.isDate(since, equalTo: now, toGranularity: .year) {
+            style = style.year()
+        }
+        return since.formatted(style)
     }
 }

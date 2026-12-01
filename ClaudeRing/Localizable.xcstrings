@@ -7001,6 +7001,16 @@
         }
       }
     },
+    "Insgesamt seit %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Total since %@"
+          }
+        }
+      }
+    },
     "Kosten pro Tag der letzten 53 Wochen" : {
       "localizations" : {
         "en" : {
@@ -7507,6 +7517,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Previous week up to this point: %@"
+          }
+        }
+      }
+    },
+    "Vormonat bis zu diesem Zeitpunkt: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Previous month up to this point: %@"
+          }
+        }
+      }
+    },
+    "Vormonat: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Previous month: %@"
           }
         }
       }
