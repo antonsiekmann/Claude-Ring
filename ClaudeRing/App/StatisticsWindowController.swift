@@ -66,6 +66,9 @@ final class StatisticsWindowController: NSWindowController, NSWindowDelegate {
         AppActivation.windowWillShow()
         showWindow(nil)
         window?.makeKeyAndOrderFront(nil)
+        // Activation is only a request; from the popover, which holds the
+        // keyboard without the app being active, it may come late or not at all.
+        window?.orderFrontRegardless()
         NSApp.activate()
         refreshIfStale()
     }

@@ -27,10 +27,19 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     /// The pulsing dot while Claude Code works. Core Animation runs the
     /// animation in the window server, so the app does not wake up for it.
     private var pulseLayer: CAShapeLayer?
-    /// A click on the status item while the popover is open first closes the
-    /// transient popover on mouse-down; the action on mouse-up must then not
-    /// open it again.
+    /// A click that closed the popover on mouse-down, such as one on the icon
+    /// on macOS 27, where the menu bar runs in its own process: the action on
+    /// mouse-up must then not open it again.
     private var popoverClosedAt: Date?
+    /// While the popover is open at the icon: gives it the keyboard and
+    /// reports clicks and app switches elsewhere.
+    private let popoverWatcher = PopoverWatcher()
+    /// Something outside closed the popover: a key pressed before doesn't
+    /// make that a close by keyboard.
+    private var closesFromOutside = false
+    /// A press on the icon that began while the popover was open; its
+    /// mouse-up closes the popover and never opens it again.
+    private var iconPressWhileOpen: Int?
 
     init(
         monitor: UsageMonitor,
@@ -133,6 +142,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
             NotificationCenter.default.removeObserver(powerStateObserver)
         }
         pulseLayer?.removeFromSuperlayer()
+        popoverWatcher.stop()
         popover.performClose(nil)
         NSStatusBar.system.removeStatusItem(statusItem)
     }
@@ -241,9 +251,23 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         let event = NSApp.currentEvent
         if event?.type == .rightMouseUp || event?.modifierFlags.contains(.control) == true {
             showMenu()
+        } else if Self.isMouseUp(event, of: iconPressWhileOpen) {
+            // However long the press lasted, it began while the popover was open.
+            iconPressWhileOpen = nil
+            if popover.isShown {
+                popover.performClose(nil)
+            }
         } else {
             togglePopover()
         }
+    }
+
+    /// Whether `event` ends `press`: a mouse-up has the number of its
+    /// mouse-down. Only mouse events have one; reading it raises for others,
+    /// such as Return in the menu bar's keyboard navigation.
+    nonisolated static func isMouseUp(_ event: NSEvent?, of press: Int?) -> Bool {
+        guard let event, let press, event.type == .leftMouseUp else { return false }
+        return event.eventNumber == press
     }
 
     /// How tall the popover may get on the screen it opens on.
@@ -287,10 +311,30 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         let frontmost = NSWorkspace.shared.frontmostApplication
         previousApp = frontmost == .current ? nil : frontmost
         windowsBeforePopover = Set(Self.visibleWindows().map(ObjectIdentifier.init))
-        // An accessory app must be active, or clicks outside won't close the popover.
-        NSApp.activate()
+        // No activation: macOS declines it for a click on a menu bar item. The
+        // watcher gives the popover the keyboard without it, like a menu, and
+        // closes it on clicks elsewhere, which the transient behavior misses
+        // while the app isn't active.
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         button.highlight(true)
+        // Not shown while the icon's window isn't visible.
+        guard popover.isShown else { return }
+        popoverWatcher.start(windows: .init(
+            popover: { [weak self] in self?.popover.contentViewController?.view.window },
+            statusItem: { [weak self] in self?.statusItem.button?.window }
+        )) { [weak self] event in
+            self?.closeForOutside(event)
+        }
+    }
+
+    /// What the watcher saw; a press on the icon is left to its mouse-up.
+    private func closeForOutside(_ event: PopoverOutsideEvent) {
+        if case .mouseDown(.statusItem(let press)) = event {
+            iconPressWhileOpen = press
+        }
+        guard PopoverDismissal.shouldClose(after: event, isAttached: popover.isShown && !popover.isDetached) else { return }
+        closesFromOutside = true
+        popover.performClose(nil)
     }
 
     /// Whether people can see the icon. A full menu bar on a Mac with a notch
@@ -311,6 +355,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     }
 
     func popoverDidDetach(_ popover: NSPopover) {
+        popoverWatcher.stop()
         statusItem.button?.highlight(false)
         // Now a window of its own: closing it leaves the focus where it is.
         previousApp = nil
@@ -323,11 +368,21 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         }
     }
 
+    /// Comes for every close and for tearing off, before either happens.
     func popoverWillClose(_ notification: Notification) {
-        // Esc, or a shortcut such as ⌘, in the popover.
-        if NSApp.currentEvent?.type == .keyDown {
+        popoverWatcher.stop()
+        let event = NSApp.currentEvent
+        if Self.isKeyboardClose(eventType: event?.type, inPopover: event?.window === popover.contentViewController?.view.window,
+                                fromOutside: closesFromOutside) {
             closesByKeyboard = true
         }
+    }
+
+    /// Esc, or a shortcut such as ⌘, in the popover; not a key pressed before
+    /// a click elsewhere closed it: `currentEvent` is the last event the app
+    /// itself got, and a click in another app never is one.
+    nonisolated static func isKeyboardClose(eventType: NSEvent.EventType?, inPopover: Bool, fromOutside: Bool) -> Bool {
+        !fromOutside && eventType == .keyDown && inPopover
     }
 
     func popoverDidClose(_ notification: Notification) {
@@ -343,13 +398,17 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         let byKeyboard = closesByKeyboard
         previousApp = nil
         closesByKeyboard = false
+        closesFromOutside = false
         // A click elsewhere already moved the focus. After the keyboard it
         // goes back to where it was, unless the popover opened a window,
         // which shows by the next turn of the run loop.
         guard byKeyboard, let previous else { return }
         let before = windowsBeforePopover
         DispatchQueue.main.async {
-            guard NSApp.isActive, !previous.isTerminated,
+            // Only when the app came to the front. Holding the keyboard for
+            // the popover isn't that, though AppKit counts it as active; the
+            // keyboard goes back by itself when the popover closes.
+            guard NSWorkspace.shared.frontmostApplication == .current, !previous.isTerminated,
                   !Self.visibleWindows().contains(where: { !before.contains(ObjectIdentifier($0)) })
             else { return }
             HostApp.activate(previous)
@@ -367,6 +426,11 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     /// macOS 27 menus show icons only for a few standard items, so these
     /// items have none.
     private func showMenu() {
+        // Open at the icon, the popover makes way for the menu.
+        if popover.isShown, !popover.isDetached {
+            closesFromOutside = true
+            popover.performClose(nil)
+        }
         let menu = NSMenu()
         let settingsItem = NSMenuItem(title: String(localized: "Einstellungen …"), action: #selector(showSettings), keyEquivalent: ",")
         settingsItem.target = self
