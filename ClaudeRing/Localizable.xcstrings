@@ -5951,16 +5951,6 @@
         }
       }
     },
-    "Wie in einer Pause kommen Budgets, teure Sitzungen sowie Tages- und Monatsrückblick danach, wenn sie dann noch gelten; die übrigen Mitteilungen entfallen. Währenddessen nennen Popover und Rechtsklick-Menü das Ende der Ruhezeit." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "As during a pause, budgets, expensive sessions and the daily and monthly digests come afterwards if they still apply; other notifications are dropped. Meanwhile the popover and the right-click menu show when quiet hours end."
-          }
-        }
-      }
-    },
     "Ruhezeit bis %@" : {
       "localizations" : {
         "en" : {
@@ -6487,16 +6477,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pause Claude Ring Notifications"
-          }
-        }
-      }
-    },
-    "Keine Mitteilungen von Claude Ring für die gewählte Dauer, etwa während eines Termins. Was in der Pause anfällt, wird verworfen, nicht nachgeholt." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No notifications from Claude Ring for the chosen time, for example during a meeting. What comes up during the pause is dropped, not delivered later."
           }
         }
       }
@@ -7787,6 +7767,66 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Previous week: %@"
+          }
+        }
+      }
+    },
+    "Dein gestriger Tag mit Claude Code" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yesterday with Claude Code"
+          }
+        }
+      }
+    },
+    "Diese Uhrzeit liegt in der Ruhezeit, daher kommt der Tagesrückblick erst am nächsten Morgen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This time falls within the quiet hours, so the daily summary only arrives the next morning."
+          }
+        }
+      }
+    },
+    "Keine Mitteilungen von Claude Ring für die gewählte Dauer, etwa während eines Termins. Budgets, teure Sitzungen, Rückblicke und Updates kommen nach der Pause, wenn sie dann noch gelten; die übrigen Mitteilungen entfallen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No notifications from Claude Ring for the chosen time, for example during a meeting. Budgets, expensive sessions, summaries and updates come after the pause if they still apply; other notifications are dropped."
+          }
+        }
+      }
+    },
+    "Pause beendet, aber bis %@ gilt noch die Ruhezeit." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause ended, but quiet hours last until %@."
+          }
+        }
+      }
+    },
+    "Mitteilungen von Claude Ring pausiert bis %@, danach Ruhezeit bis %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Ring notifications paused until %1$@, then quiet hours until %2$@."
+          }
+        }
+      }
+    },
+    "Wie in einer Pause kommen Budgets, teure Sitzungen, Rückblicke und Updates danach, wenn sie dann noch gelten; die übrigen Mitteilungen entfallen. Währenddessen nennen Popover und Rechtsklick-Menü das Ende der Ruhezeit." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As during a pause, budgets, expensive sessions, summaries and updates come afterwards if they still apply; other notifications are dropped. Meanwhile the popover and the right-click menu show when quiet hours end."
           }
         }
       }

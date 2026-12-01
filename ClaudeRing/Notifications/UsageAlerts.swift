@@ -150,24 +150,47 @@ struct WeeklyDigest {
     static let notificationID = "weekly-digest"
     /// The end of the week last reported, so each week comes once.
     static let reportedKey = "weeklyDigestEnd"
+    /// The end of the week that ended last, until its summary went out: a
+    /// pause, the quiet hours or missing permission keep it for later.
+    static let pendingKey = "weeklyDigestPending"
     /// The weekly reset seen last, so a week that ended while the app wasn't
-    /// running is still reported at the next launch.
+    /// running is still reported at the next launch within `maximumDelay`.
     static let lastResetKey = "weeklyDigestLastReset"
+    /// Later after the reset, the summary would be old news.
+    static let maximumDelay: TimeInterval = 2 * 86_400
 
-    /// Call with every new weekly reset time. Returns the end of a week that
-    /// just ended and wasn't reported yet.
-    static func endedWeek(newReset: Date?, defaults: UserDefaults) -> Date? {
+    /// Call with every new weekly reset time. Keeps the end of a week that
+    /// just ended and wasn't reported yet for `due`, and returns it.
+    @discardableResult
+    static func endedWeek(newReset: Date?, now: Date = .now, defaults: UserDefaults) -> Date? {
         guard let newReset else { return nil }
         let previous = defaults.object(forKey: lastResetKey) as? Date
+        // Always, as the weekly budget counts from it.
         defaults.set(newReset, forKey: lastResetKey)
         // The same window reports times a few seconds apart.
-        guard let previous, newReset.timeIntervalSince(previous) > 86_400, previous <= .now else { return nil }
-        if let reported = defaults.object(forKey: reportedKey) as? Date,
-           abs(reported.timeIntervalSince(previous)) <= UsageSample.Reading.resetTolerance {
-            return nil
-        }
-        defaults.set(previous, forKey: reportedKey)
+        guard let previous, newReset.timeIntervalSince(previous) > 86_400, previous <= now,
+              !isReported(previous, defaults: defaults)
+        else { return nil }
+        defaults.set(previous, forKey: pendingKey)
         return previous
+    }
+
+    /// The end of the week that ended last, once, while that was at most two
+    /// days ago; nil otherwise.
+    ///
+    /// Call only while the notification can go out: the week counts as
+    /// reported from here on.
+    static func due(now: Date, defaults: UserDefaults) -> Date? {
+        guard let end = defaults.object(forKey: pendingKey) as? Date, end <= now,
+              now.timeIntervalSince(end) <= maximumDelay, !isReported(end, defaults: defaults)
+        else { return nil }
+        defaults.set(end, forKey: reportedKey)
+        return end
+    }
+
+    private static func isReported(_ end: Date, defaults: UserDefaults) -> Bool {
+        guard let reported = defaults.object(forKey: reportedKey) as? Date else { return false }
+        return abs(reported.timeIntervalSince(end)) <= UsageSample.Reading.resetTolerance
     }
 
     /// The summary of the week that ended at `end`.

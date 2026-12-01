@@ -150,7 +150,7 @@ struct ClaudeStatusIntent: AppIntent {
 /// meeting or a focus block; "Fortsetzen" ends a pause.
 struct PauseNotificationsIntent: AppIntent {
     static let title: LocalizedStringResource = "Mitteilungen von Claude Ring pausieren"
-    static let description: IntentDescription? = "Keine Mitteilungen von Claude Ring für die gewählte Dauer, etwa während eines Termins. Was in der Pause anfällt, wird verworfen, nicht nachgeholt."
+    static let description: IntentDescription? = "Keine Mitteilungen von Claude Ring für die gewählte Dauer, etwa während eines Termins. Budgets, teure Sitzungen, Rückblicke und Updates kommen nach der Pause, wenn sie dann noch gelten; die übrigen Mitteilungen entfallen."
     static let supportedModes: IntentModes = .background
 
     @Parameter(title: "Dauer", default: .oneHour)
@@ -164,12 +164,36 @@ struct PauseNotificationsIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        guard let until = duration.end(now: .now, calendar: .current) else {
-            settings.notificationsPausedUntil = nil
-            return .result(dialog: "Mitteilungen von Claude Ring laufen wieder.")
-        }
+        let now = Date.now
+        let until = duration.end(now: now, calendar: .current)
         settings.notificationsPausedUntil = until
-        return .result(dialog: "Mitteilungen von Claude Ring pausiert bis \(StatusItemController.pauseEndText(until)).")
+        return .result(dialog: "\(Self.answer(pausedUntil: until, settings: settings, now: now))")
+    }
+
+    /// What the action says once the pause is set: until when it lasts, or
+    /// that it ended, and the quiet hours where they still hold
+    /// notifications back after it. Internal for tests: `perform()` needs
+    /// the AppIntents runtime.
+    @MainActor
+    static func answer(pausedUntil: Date?, settings: AppSettings, now: Date, calendar: Calendar = .current) -> String {
+        var quietEnd: String?
+        // Asked for the moment the pause ends, when only the quiet hours can hold.
+        if case .quietHours(let end)? = settings.notificationHold(at: pausedUntil ?? now, calendar: calendar) {
+            var style = Date.FormatStyle(date: .omitted, time: .shortened)
+            style.timeZone = calendar.timeZone
+            quietEnd = end.formatted(style)
+        }
+        guard let pausedUntil else {
+            if let quietEnd {
+                return String(localized: "Pause beendet, aber bis \(quietEnd) gilt noch die Ruhezeit.")
+            }
+            return String(localized: "Mitteilungen von Claude Ring laufen wieder.")
+        }
+        let pauseEnd = StatusItemController.pauseEndText(pausedUntil, now: now, calendar: calendar)
+        if let quietEnd {
+            return String(localized: "Mitteilungen von Claude Ring pausiert bis \(pauseEnd), danach Ruhezeit bis \(quietEnd).")
+        }
+        return String(localized: "Mitteilungen von Claude Ring pausiert bis \(pauseEnd).")
     }
 }
 

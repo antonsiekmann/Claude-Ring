@@ -164,7 +164,7 @@ private struct QuietHoursSection: View {
         } header: {
             Text("Ruhezeiten")
         } footer: {
-            Text("Wie in einer Pause kommen Budgets, teure Sitzungen sowie Tages- und Monatsrückblick danach, wenn sie dann noch gelten; die übrigen Mitteilungen entfallen. Währenddessen nennen Popover und Rechtsklick-Menü das Ende der Ruhezeit.")
+            Text("Wie in einer Pause kommen Budgets, teure Sitzungen, Rückblicke und Updates danach, wenn sie dann noch gelten; die übrigen Mitteilungen entfallen. Währenddessen nennen Popover und Rechtsklick-Menü das Ende der Ruhezeit.")
                 .foregroundStyle(.secondary)
         }
         .disabled(!settings.notificationsEnabled)

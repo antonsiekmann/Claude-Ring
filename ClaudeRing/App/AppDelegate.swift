@@ -282,6 +282,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 notifier.checkProjectBudgets(records: tokenUsage.records)
                 // The first scan from the evening's hour on, also after the Mac woke later.
                 notifier.checkDailyDigest(records: tokenUsage.records, samples: monitor.history?.samples ?? [])
+                // A week that ended during a pause or the quiet hours.
+                notifier.checkWeeklyDigest(samples: monitor.history?.samples ?? [], records: tokenUsage.records)
                 // The token card's "Woche" row, and after a reset the week that began then.
                 let now = Date.now
                 if let week = WeeklyBudgetAlert.checkedWeek(
@@ -320,15 +322,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 // the app wasn't running; at launch, before a new reading
                 // thins out its older days.
                 monitor.weeklyPeaks?.recordEndedWeeks(in: monitor.history?.samples ?? [], planName: monitor.planName)
-                guard let end = WeeklyDigest.endedWeek(newReset: reset, defaults: .standard) else { continue }
+                guard WeeklyDigest.endedWeek(newReset: reset, defaults: .standard) != nil else { continue }
                 // Right after launch the first reading of the transcripts may
                 // still run; this waits for it or reads what is new.
                 if settings.notifiesWeeklyDigest {
                     await tokenUsage.scan()
                 }
-                notifier.announceWeeklyDigest(
-                    WeeklyDigest.summary(end: end, samples: monitor.history?.samples ?? [], records: tokenUsage.records)
-                )
+                // Held by a pause or the quiet hours, a later scan sends it.
+                notifier.checkWeeklyDigest(samples: monitor.history?.samples ?? [], records: tokenUsage.records)
             }
         }
     }

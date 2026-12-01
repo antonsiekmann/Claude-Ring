@@ -296,6 +296,36 @@ struct WeeklyDigestTests {
         #expect(WeeklyDigest.endedWeek(newReset: nil, defaults: store.defaults) == nil)
     }
 
+    /// A pause, the quiet hours or missing permission at the reset: the week
+    /// waits for its summary instead of counting as reported.
+    @Test func `Keeps a week that ended until its summary can go out`() {
+        let afterReset: Date = weeklyReset.addingTimeInterval(600)
+        let next: Date = weeklyReset.addingTimeInterval(7 * 86_400)
+        WeeklyDigest.endedWeek(newReset: weeklyReset, now: monday, defaults: store.defaults)
+
+        #expect(WeeklyDigest.endedWeek(newReset: next, now: afterReset, defaults: store.defaults) == weeklyReset)
+        #expect(store.defaults.object(forKey: WeeklyDigest.reportedKey) == nil)
+        // Later readings of the new week neither bring the old one back nor lose it.
+        #expect(WeeklyDigest.endedWeek(newReset: next.addingTimeInterval(2), now: afterReset, defaults: store.defaults) == nil)
+        // The weekly budget counts from the new reset all the same.
+        #expect(store.defaults.object(forKey: WeeklyDigest.lastResetKey) as? Date == next.addingTimeInterval(2))
+
+        let nextMorning: Date = weeklyReset.addingTimeInterval(23 * 3_600)
+        #expect(WeeklyDigest.due(now: nextMorning, defaults: store.defaults) == weeklyReset)
+        #expect(WeeklyDigest.due(now: nextMorning.addingTimeInterval(120), defaults: store.defaults) == nil)
+    }
+
+    @Test func `Leaves out a week that ended more than two days ago`() {
+        let next: Date = weeklyReset.addingTimeInterval(7 * 86_400)
+        WeeklyDigest.endedWeek(newReset: weeklyReset, now: monday, defaults: store.defaults)
+        WeeklyDigest.endedWeek(newReset: next, now: weeklyReset.addingTimeInterval(600), defaults: store.defaults)
+
+        let tooLate: Date = weeklyReset.addingTimeInterval(WeeklyDigest.maximumDelay + 60)
+        #expect(WeeklyDigest.due(now: tooLate, defaults: store.defaults) == nil)
+        let twoDays: Date = weeklyReset.addingTimeInterval(WeeklyDigest.maximumDelay)
+        #expect(WeeklyDigest.due(now: twoDays, defaults: store.defaults) == weeklyReset)
+    }
+
     @Test func `Sums up the week from the history and the transcripts`() {
         let end = Date(timeIntervalSince1970: 1_796_000_000)
         let reading = { (percent: Double, reset: Date) in
@@ -367,18 +397,121 @@ struct UsageAlertNotifierTests {
         let notifier = UsageNotifier(settings: settings, defaults: store.defaults, authorizationStatus: { .authorized },
                                      deliver: { collected.requests.append($0) })
         await notifier.refreshAuthorization()
-        let summary = WeeklyDigest.Summary(end: .now, peakPercent: 80, tokens: 5_000, cost: 12)
+        // The weekly limit started over an hour ago.
+        let end: Date = Date.now.addingTimeInterval(-3_600)
+        WeeklyDigest.endedWeek(newReset: end, defaults: store.defaults)
+        WeeklyDigest.endedWeek(newReset: end.addingTimeInterval(7 * 86_400), defaults: store.defaults)
 
         notifier.dailyCostChanged(500)
-        notifier.announceWeeklyDigest(summary)
+        notifier.checkWeeklyDigest(samples: [], records: [])
         #expect(collected.requests.isEmpty)
 
         settings.dailyBudget = 100
         settings.notifiesWeeklyDigest = true
         notifier.dailyCostChanged(500)
-        notifier.announceWeeklyDigest(summary)
+        notifier.checkWeeklyDigest(samples: [], records: [])
 
         #expect(collected.requests.map(\.identifier) == [BudgetAlert.notificationID, WeeklyDigest.notificationID])
+    }
+}
+
+/// The weekly digest goes through the notifier once per week, and only
+/// while it can go out, so a pause or the quiet hours don't use it up.
+@MainActor
+struct WeeklyDigestNotifierTests {
+    private let store = TestDefaults()
+    private let collected = Collected()
+    private let calendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Berlin")!
+        return calendar
+    }()
+
+    private final class Collected {
+        var requests: [UNNotificationRequest] = []
+    }
+
+    private func makeSettings() -> AppSettings {
+        let settings = AppSettings(defaults: store.defaults)
+        settings.notificationsEnabled = true
+        settings.notifiesWeeklyDigest = true
+        return settings
+    }
+
+    private func makeNotifier(_ settings: AppSettings) async -> UsageNotifier {
+        let collected = collected
+        let notifier = UsageNotifier(settings: settings, defaults: store.defaults, authorizationStatus: { .authorized },
+                                     deliver: { collected.requests.append($0) })
+        await notifier.refreshAuthorization()
+        return notifier
+    }
+
+    /// What the app does with the readings around a reset at `end`.
+    private func readReset(_ end: Date, nextAt now: Date) {
+        WeeklyDigest.endedWeek(newReset: end, now: end.addingTimeInterval(-86_400), defaults: store.defaults)
+        WeeklyDigest.endedWeek(newReset: end.addingTimeInterval(7 * 86_400), now: now, defaults: store.defaults)
+    }
+
+    /// Two answers in the week that ended.
+    private func records(before end: Date) -> [TokenUsageRecord] {
+        let counts = TokenCounts(output: 10_000)
+        let first = TokenUsageRecord(date: end.addingTimeInterval(-86_400), model: "claude-opus-5-5", counts: counts, cost: 20)
+        let second = TokenUsageRecord(date: end.addingTimeInterval(-3_600), model: "claude-opus-5-5", counts: counts, cost: 22.5)
+        return [first, second]
+    }
+
+    @Test func `Sends the week that ended during a pause once it is over`() async throws {
+        let settings = makeSettings()
+        settings.notificationsPausedUntil = weeklyReset.addingTimeInterval(3_600)
+        let notifier = await makeNotifier(settings)
+        let answers: [TokenUsageRecord] = records(before: weeklyReset)
+        let afterReset: Date = weeklyReset.addingTimeInterval(300)
+
+        readReset(weeklyReset, nextAt: afterReset)
+        notifier.checkWeeklyDigest(samples: [], records: answers, now: afterReset, calendar: calendar)
+        #expect(collected.requests.isEmpty)
+
+        // The scans after the pause.
+        let afterPause: Date = weeklyReset.addingTimeInterval(3_720)
+        notifier.checkWeeklyDigest(samples: [], records: answers, now: afterPause, calendar: calendar)
+        notifier.checkWeeklyDigest(samples: [], records: answers, now: afterPause.addingTimeInterval(120), calendar: calendar)
+
+        let request = try #require(collected.requests.first)
+        let cost: String = 42.5.formatted(.currency(code: "USD"))
+        #expect(collected.requests.map(\.identifier) == [WeeklyDigest.notificationID])
+        #expect(request.content.title == "Deine Woche mit Claude Code")
+        #expect(request.content.body.contains(cost))
+    }
+
+    /// The week ended at 23:00, in the quiet hours from 22 to 7.
+    @Test func `Sends the week that ended at night once the quiet hours end`() async {
+        let settings = makeSettings()
+        settings.quietHoursEnabled = true
+        let notifier = await makeNotifier(settings)
+        let lateEvening = DateComponents(year: 2026, month: 12, day: 3, hour: 23)
+        let end: Date = calendar.date(from: lateEvening) ?? weeklyReset
+        let midnight: Date = end.addingTimeInterval(3_600)
+
+        readReset(end, nextAt: midnight)
+        notifier.checkWeeklyDigest(samples: [], records: [], now: midnight, calendar: calendar)
+        notifier.checkWeeklyDigest(samples: [], records: [], now: end.addingTimeInterval(7 * 3_600 + 3_540), calendar: calendar)
+        #expect(collected.requests.isEmpty)
+
+        // 7:00 the next morning.
+        notifier.checkWeeklyDigest(samples: [], records: [], now: end.addingTimeInterval(8 * 3_600), calendar: calendar)
+        #expect(collected.requests.map(\.identifier) == [WeeklyDigest.notificationID])
+    }
+
+    @Test func `Doesn't send the same week again after a relaunch`() async {
+        let notifier = await makeNotifier(makeSettings())
+        let afterReset: Date = weeklyReset.addingTimeInterval(300)
+        readReset(weeklyReset, nextAt: afterReset)
+        notifier.checkWeeklyDigest(samples: [], records: [], now: afterReset, calendar: calendar)
+
+        let relaunched = await makeNotifier(AppSettings(defaults: store.defaults))
+        relaunched.checkWeeklyDigest(samples: [], records: [], now: afterReset.addingTimeInterval(3_600), calendar: calendar)
+
+        #expect(collected.requests.map(\.identifier) == [WeeklyDigest.notificationID])
     }
 }
 

@@ -753,6 +753,67 @@ struct UsageNotifierTests {
         #expect(delivered.titles == ["Claude Ring 1.2.9 ist verfügbar"])
     }
 
+    /// Remembered as announced only once it goes out: posting during the
+    /// pause would drop it for good.
+    @Test func `Announces a version that arrived during a pause once it is lifted`() async throws {
+        let settings = AppSettings(defaults: store.defaults)
+        settings.notificationsEnabled = true
+        settings.notificationsPausedUntil = Date.now.addingTimeInterval(3_600)
+        let notifier = await makeNotifier(settings)
+        let available = AvailableVersion()
+        available.version = AppVersion("1.2.9")
+        let task = Task { await notifier.announceUpdates(of: { available.version }) }
+        defer { task.cancel() }
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(delivered.requests.isEmpty)
+
+        settings.notificationsPausedUntil = nil
+        try await waitUntil { !delivered.requests.isEmpty }
+        #expect(delivered.titles == ["Claude Ring 1.2.9 ist verfügbar"])
+    }
+
+    /// Nothing changes when a pause runs out; it comes all the same.
+    @Test func `Announces a version that arrived during a pause when the pause runs out`() async throws {
+        let settings = AppSettings(defaults: store.defaults)
+        settings.notificationsEnabled = true
+        let pauseEnd: Date = Date.now.addingTimeInterval(1)
+        settings.notificationsPausedUntil = pauseEnd
+        let notifier = await makeNotifier(settings)
+        let available = AvailableVersion()
+        available.version = AppVersion("1.2.9")
+        let task = Task { await notifier.announceUpdates(of: { available.version }) }
+        defer { task.cancel() }
+        try await Task.sleep(for: .milliseconds(100))
+        // Only while it still runs: a busy machine may only get here later.
+        if Date.now < pauseEnd {
+            #expect(delivered.requests.isEmpty)
+        }
+
+        try await waitUntil { !delivered.requests.isEmpty }
+        #expect(delivered.titles == ["Claude Ring 1.2.9 ist verfügbar"])
+    }
+
+    @Test func `Announces a version the quiet hours held as soon as they are switched off`() async throws {
+        let settings = AppSettings(defaults: store.defaults)
+        settings.notificationsEnabled = true
+        settings.quietHoursEnabled = true
+        // Around the real clock, which the announcement goes by.
+        let minute: Int = QuietHours.minute(of: .now)
+        settings.quietHoursStart = (minute + QuietHours.minutesPerDay - 60) % QuietHours.minutesPerDay
+        settings.quietHoursEnd = (minute + 60) % QuietHours.minutesPerDay
+        let notifier = await makeNotifier(settings)
+        let available = AvailableVersion()
+        available.version = AppVersion("1.2.9")
+        let task = Task { await notifier.announceUpdates(of: { available.version }) }
+        defer { task.cancel() }
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(delivered.requests.isEmpty)
+
+        settings.quietHoursEnabled = false
+        try await waitUntil { !delivered.requests.isEmpty }
+        #expect(delivered.titles == ["Claude Ring 1.2.9 ist verfügbar"])
+    }
+
     private func waitUntil(_ condition: @MainActor () -> Bool) async throws {
         for _ in 0..<200 where !condition() {
             try await Task.sleep(for: .milliseconds(10))
