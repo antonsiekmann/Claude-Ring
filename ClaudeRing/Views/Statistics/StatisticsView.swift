@@ -139,6 +139,12 @@ struct StatisticsContent: View {
                     )
                 }
 
+                // With all projects, a branch is named with its project.
+                let branches = BranchCosts(records: records, statistics: statistics, namesProjects: project == nil)
+                if !branches.isEmpty {
+                    BranchesSection(branches: branches, limit: Self.rowLimit)
+                }
+
                 UsageShareSection(
                     title: "Modelle",
                     entries: UsageShare.top(statistics.models, limit: Self.rowLimit) { String(localized: "\($0) weitere Modelle") },

@@ -47,6 +47,9 @@ struct TokenUsageRecord: Equatable, Sendable {
     var projectKey: String?
     /// The working folder at the time of the answer.
     var cwd: String?
+    /// The git branch Claude Code saw when it answered; nil where it saw
+    /// none. The scanner keeps one copy per name for all answers on it.
+    var gitBranch: String?
     /// Answered for a subagent, which has a context of its own.
     var isSidechain = false
     /// For an answer of several sampling rounds: the tokens of the rounds
@@ -337,10 +340,19 @@ enum TranscriptLine {
         let record = TokenUsageRecord(
             date: date, model: APIPricing.canonicalID(model), counts: counts,
             cost: usage.cost(with: pricing), isEstimate: isEstimate,
-            sessionID: entry.sessionId, cwd: entry.cwd, isSidechain: entry.isSidechain ?? false,
+            sessionID: entry.sessionId, cwd: entry.cwd, gitBranch: branch(entry.gitBranch), isSidechain: entry.isSidechain ?? false,
             longRoundCounts: usage.longRoundCounts(above: APIPricing.longPromptThreshold)
         )
         return Usage(key: message.id.map { "\($0):\(entry.requestId ?? "")" }, record: record)
+    }
+
+    /// The branch Claude Code wrote, or nil where it names none: an empty or
+    /// missing field outside a repository and from older versions, and
+    /// "HEAD", which it writes on a detached HEAD and, in recent versions,
+    /// also outside a repository. Git allows no branch of that name.
+    private static func branch(_ value: String?) -> String? {
+        guard let value, !value.isEmpty, value != "HEAD" else { return nil }
+        return value
     }
 
     /// Claude Code writes UTC times like `2026-11-30T15:05:40.197Z`. A time
@@ -361,11 +373,12 @@ enum TranscriptLine {
         var requestId: String?
         var sessionId: String?
         var cwd: String?
+        var gitBranch: String?
         var isSidechain: Bool?
         var message: Message?
 
         private enum CodingKeys: String, CodingKey {
-            case type, timestamp, requestId, sessionId, cwd, isSidechain, message
+            case type, timestamp, requestId, sessionId, cwd, gitBranch, isSidechain, message
         }
 
         init(from decoder: any Decoder) throws {
@@ -375,6 +388,7 @@ enum TranscriptLine {
             requestId = container.lenient(String.self, .requestId)
             sessionId = container.lenient(String.self, .sessionId)
             cwd = container.lenient(String.self, .cwd)
+            gitBranch = container.lenient(String.self, .gitBranch)
             isSidechain = container.lenient(Bool.self, .isSidechain)
             message = try? container.decodeIfPresent(Message.self, forKey: .message)
         }

@@ -20,6 +20,9 @@ actor TranscriptScanner {
     /// Keyed by message and request, so repeated answers count once.
     private var keyed: [String: TokenUsageRecord] = [:]
     private var unkeyed: [TokenUsageRecord] = []
+    /// One copy of each branch name, shared by all answers on that branch:
+    /// each line decodes its own, and a session's answers mostly name one.
+    private var branchNames: Set<String> = []
     private var isScanning = false
 
     private let directory: URL
@@ -30,6 +33,9 @@ actor TranscriptScanner {
     init(directory: URL) {
         self.directory = directory
     }
+
+    /// How many branch names the kept answers share. Internal for tests.
+    var branchNameCount: Int { branchNames.count }
 
     /// Reads what is new and returns the answers since `cutoff`, oldest first.
     /// The files are read in parallel; the first scan of a few hundred
@@ -80,8 +86,13 @@ actor TranscriptScanner {
             }
         }
         progress = current
+        let count = keyed.count + unkeyed.count
         keyed = keyed.filter { $0.value.date >= cutoff }
         unkeyed.removeAll { $0.date < cutoff }
+        if keyed.count + unkeyed.count < count {
+            // Names whose answers all left the period go with them.
+            branchNames = Set(keyed.values.lazy.compactMap(\.gitBranch)).union(unkeyed.lazy.compactMap(\.gitBranch))
+        }
         return records(since: cutoff)
     }
 
@@ -179,12 +190,15 @@ actor TranscriptScanner {
     }
 
     private func add(_ usage: TranscriptLine.Usage) {
+        if let key = usage.key, keyed[key] != nil { return }
+        var record = usage.record
+        if let branch = record.gitBranch {
+            record.gitBranch = branchNames.insert(branch).memberAfterInsert
+        }
         if let key = usage.key {
-            if keyed[key] == nil {
-                keyed[key] = usage.record
-            }
+            keyed[key] = record
         } else {
-            unkeyed.append(usage.record)
+            unkeyed.append(record)
         }
     }
 }

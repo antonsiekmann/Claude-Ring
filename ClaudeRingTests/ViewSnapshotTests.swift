@@ -718,6 +718,46 @@ struct ViewSnapshotTests {
             .padding(20).frame(width: StatisticsView.minimumSize.width), name: "statistics-project-long-name-narrow")
     }
 
+    /// The cost per git branch in the busy month of the other renders: main
+    /// in most projects with feature and fix branches beside it, a long branch
+    /// name, and projects outside a repository without one. For all projects
+    /// each branch is named with its project, at the window's minimum width
+    /// and wider, then in the window after the projects; one project's
+    /// branches stand alone. Built step by step for the CI's compiler.
+    @Test(.enabled(if: directory != nil))
+    func `Render the branches of the statistics`() throws {
+        let longBranch: String = "feature/eine-sehr-lange-beschreibung-fuer-die-kostenstatistik"
+        let branches: [String: [String?]] = [
+            "-Users-me-claude-ring": ["main", "feature/branch-costs", "main", nil, "fix/menu-bar-flicker", "release/1.3.1", longBranch],
+            "-Users-me-Ticketverkauf": ["main", "develop"],
+            "-Users-me-shop-app": ["main", "feature/checkout"],
+            "-Users-me-logiclogistic": ["main"],
+            "-Users-me-website": ["main"],
+        ]
+        var records: [TokenUsageRecord] = Self.statisticsRecords()
+        for index in records.indices {
+            let key: String = records[index].projectKey ?? ""
+            guard let names: [String?] = branches[key] else { continue }
+            records[index].gitBranch = names[index % names.count]
+        }
+        let statistics = TokenStatistics(records: records)
+        let all = BranchCosts(records: records, statistics: statistics, namesProjects: true)
+        try Self.write(BranchesSection(branches: all).padding(20).frame(width: StatisticsView.minimumSize.width),
+                       name: "statistics-branches-narrow")
+        try Self.write(BranchesSection(branches: all).padding(20).frame(width: 720), name: "statistics-branches")
+
+        let projectRecords: [TokenUsageRecord] = ProjectFilter.records(records, of: "-Users-me-claude-ring")
+        let project = BranchCosts(records: projectRecords, statistics: TokenStatistics(records: projectRecords), namesProjects: false)
+        try Self.write(BranchesSection(branches: project).padding(20).frame(width: StatisticsView.minimumSize.width),
+                       name: "statistics-branches-project-narrow")
+
+        let settings = AppSettings(defaults: store.defaults)
+        let tokens = TokenUsageStore(directory: FileManager.default.temporaryDirectory.appending(path: "statistics-\(UUID())"))
+        tokens.showPreview(records: records)
+        try Self.write(StatisticsContent(tokenUsage: tokens, settings: settings, monitor: UsageMonitor(settings: settings))
+            .padding(20).frame(width: 720), name: "statistics-branches-window")
+    }
+
     /// The picture the header shares: for all projects, for one project,
     /// and with long folder names, which give way in the middle. The card is
     /// always light, so both halves look the same; the PNG as shared is
