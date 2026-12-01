@@ -173,14 +173,16 @@ struct TokenCostTests {
 
 // MARK: - Transcript lines
 
-/// One answer line as Claude Code writes it, with a placeholder text.
+/// One answer line as Claude Code writes it, with a placeholder text. A
+/// `branch` goes into `gitBranch` as it is, so it may be any JSON value.
 private func answerLine(
     id: String, request: String = "req_1", model: String = "claude-opus-5-5", date: Date,
     input: Int = 10, output: Int = 20, cacheRead: Int = 0, cacheCreation: Int = 0, oneHour: Int = 0,
-    session: String = "s1", cwd: String = "/Users/me/app/src", sidechain: Bool = false
+    session: String = "s1", cwd: String = "/Users/me/app/src", branch: String? = nil, sidechain: Bool = false
 ) -> String {
     let timestamp = Date.ISO8601FormatStyle(includingFractionalSeconds: true).format(date)
-    return #"{"parentUuid":"p","isSidechain":\#(sidechain),"sessionId":"\#(session)","cwd":"\#(cwd)","type":"assistant","message":{"model":"\#(model)","id":"\#(id)","type":"message","role":"assistant","content":[{"type":"text","text":"some answer"}],"usage":{"input_tokens":\#(input),"cache_creation_input_tokens":\#(cacheCreation),"cache_read_input_tokens":\#(cacheRead),"output_tokens":\#(output),"cache_creation":{"ephemeral_1h_input_tokens":\#(oneHour),"ephemeral_5m_input_tokens":\#(cacheCreation - oneHour)},"service_tier":"standard","inference_geo":"global","speed":"standard"}},"requestId":"\#(request)","timestamp":"\#(timestamp)","uuid":"u"}"#
+    let branchField = branch.map { #""gitBranch":\#($0),"# } ?? ""
+    return #"{"parentUuid":"p","isSidechain":\#(sidechain),"sessionId":"\#(session)","cwd":"\#(cwd)",\#(branchField)"type":"assistant","message":{"model":"\#(model)","id":"\#(id)","type":"message","role":"assistant","content":[{"type":"text","text":"some answer"}],"usage":{"input_tokens":\#(input),"cache_creation_input_tokens":\#(cacheCreation),"cache_read_input_tokens":\#(cacheRead),"output_tokens":\#(output),"cache_creation":{"ephemeral_1h_input_tokens":\#(oneHour),"ephemeral_5m_input_tokens":\#(cacheCreation - oneHour)},"service_tier":"standard","inference_geo":"global","speed":"standard"}},"requestId":"\#(request)","timestamp":"\#(timestamp)","uuid":"u"}"#
 }
 
 struct TranscriptLineTests {
@@ -218,6 +220,23 @@ struct TranscriptLineTests {
         #expect(parse(answerLine(id: "msg_1", date: date, input: 0, output: 0)) == nil)
         #expect(parse(#"{"type":"assistant","message":{"usage":"#) == nil)
         #expect(parse(#"{"type":"assistant","message":{"model":"claude-opus-5-5","usage":{"output_tokens":1}}}"#) == nil)
+    }
+
+    @Test func `Reads the git branch Claude Code saw`() throws {
+        let usage = try #require(parse(answerLine(id: "msg_1", date: date, branch: #""feature/branch-costs""#)))
+
+        #expect(usage.record.gitBranch == "feature/branch-costs")
+    }
+
+    /// Empty outside a repository and in older versions, missing before
+    /// Claude Code wrote it, "HEAD" on a detached HEAD, and odd values.
+    @Test(arguments: [#""""#, nil, #""HEAD""#, "null", "42"] as [String?])
+    func `Reads no branch where Claude Code names none, and the answer all the same`(branch: String?) throws {
+        let usage = try #require(parse(answerLine(id: "msg_1", date: date, output: 7, branch: branch)))
+
+        #expect(usage.record.gitBranch == nil)
+        #expect(usage.record.counts.output == 7)
+        #expect(usage.record.sessionID == "s1")
     }
 }
 
@@ -310,6 +329,47 @@ struct TranscriptScannerTests {
         let records = await TranscriptScanner(directory: link).scan(since: now.addingTimeInterval(-3_600))
 
         #expect(records.count == 1)
+    }
+
+    /// Where a string keeps its bytes: the same address for strings that
+    /// share one copy. Only for strings over 15 bytes, which aren't kept inline.
+    private func storage(of string: String?) -> UInt? {
+        string?.utf8.withContiguousStorageIfAvailable { UInt(bitPattern: $0.baseAddress) }
+    }
+
+    @Test func `Keeps one copy of a branch name for all answers on it, across files and scans`() async throws {
+        let branch = #""feature/statistics-branches""#
+        let scanner = TranscriptScanner(directory: folder.url)
+        try write([answerLine(id: "msg_1", date: now, branch: branch), answerLine(id: "msg_2", date: now, branch: branch)],
+                  to: "p/s.jsonl")
+        try write([answerLine(id: "msg_3", date: now, branch: branch, sidechain: true)], to: "p/s/subagents/agent-a.jsonl")
+        #expect(await scanner.scan(since: now.addingTimeInterval(-3_600)).count == 3)
+
+        try append(answerLine(id: "msg_4", date: now, branch: branch) + "\n", to: "p/s.jsonl")
+        let records = await scanner.scan(since: now.addingTimeInterval(-3_600))
+
+        #expect(records.count == 4)
+        #expect(records.allSatisfy { $0.gitBranch == "feature/statistics-branches" })
+        let copies = records.map { storage(of: $0.gitBranch) }
+        #expect(copies.allSatisfy { $0 != nil })
+        #expect(Set(copies).count == 1)
+        // Each line decodes a copy of its own, which the scanner lets go.
+        let line = answerLine(id: "msg_5", date: now, branch: branch)
+        let decoded: [String?] = [line, line].map { TranscriptLine.usage(from: Data($0.utf8), decoder: JSONDecoder())?.record.gitBranch }
+        #expect(Set(decoded.map { storage(of: $0) }).count == 2)
+    }
+
+    @Test func `Lets go of a branch name once its answers left the period`() async throws {
+        let scanner = TranscriptScanner(directory: folder.url)
+        try write([answerLine(id: "old", date: now.addingTimeInterval(-7_200), branch: #""release/1.3.0""#),
+                   answerLine(id: "new", date: now, branch: #""main""#)], to: "p/s.jsonl")
+        #expect(await scanner.scan(since: now.addingTimeInterval(-10_800)).count == 2)
+        #expect(await scanner.branchNameCount == 2)
+
+        let records = await scanner.scan(since: now.addingTimeInterval(-3_600))
+
+        #expect(records.map(\.gitBranch) == ["main"])
+        #expect(await scanner.branchNameCount == 1)
     }
 
     @Test func `Finds nothing without transcripts`() async {

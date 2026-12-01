@@ -3361,6 +3361,56 @@
         }
       }
     },
+    "Branches" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Branches"
+          }
+        }
+      }
+    },
+    "%lld weitere Branches" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld more branches"
+          }
+        }
+      }
+    },
+    "Ohne Branch" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No branch"
+          }
+        }
+      }
+    },
+    "Jede Antwort zählt für den Branch, den Claude Code beim Antworten sah; eine Sitzung, die den Branch gewechselt hat, zählt anteilig bei jedem." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Each answer counts for the branch Claude Code saw when it answered; a session that switched branches is split across them."
+          }
+        }
+      }
+    },
+    "„Ohne Branch“: Antworten, zu denen Claude Code keinen Branch protokolliert hat, etwa außerhalb eines Git-Repositorys oder bei losgelöstem HEAD." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“No branch”: answers for which Claude Code logged no branch, such as outside a Git repository or on a detached HEAD."
+          }
+        }
+      }
+    },
     "Modelle" : {
       "localizations" : {
         "en" : {

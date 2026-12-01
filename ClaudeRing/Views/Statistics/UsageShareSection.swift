@@ -20,6 +20,8 @@ struct UsageShareSection: View {
     var showsColors = false
     /// Nil leaves all rows plain.
     var choice: Choice?
+    /// Short notes below the rows, such as how an entry is counted.
+    var notes: [Text] = []
 
     var body: some View {
         StatisticsCard(title) {
@@ -70,6 +72,16 @@ struct UsageShareSection: View {
             }
             .font(.callout)
             .monospacedDigit()
+            if !notes.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(notes.indices, id: \.self) { index in
+                        notes[index]
+                    }
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 
