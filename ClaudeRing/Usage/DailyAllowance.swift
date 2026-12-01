@@ -14,8 +14,9 @@ import Foundation
 struct DailyAllowance: Equatable, Sendable {
     /// Percent of the weekly limit per day from now on.
     let percent: Double
-    /// Percent of the weekly limit today used so far; nil where the history
-    /// doesn't know. On the day of a reset only what the new week used.
+    /// Percent of the weekly limit today is known to have used so far; nil
+    /// where the history doesn't know. On the day of a reset only what the
+    /// new week used.
     let usedToday: Double?
     /// Percent an even spread gave today as it began: what was left at
     /// midnight, or when the week began if that was later, over the days
@@ -48,9 +49,11 @@ struct DailyAllowance: Equatable, Sendable {
     }
 
     /// With today's use from the usage history, as the daily digest takes
-    /// it: like today's bar in "Wochenlimit pro Tag", but unknown after more
-    /// than a day without readings, which may hold the days before. The
-    /// history keeps only the weekly limit of all models.
+    /// it: like today's bar in "Wochenlimit pro Tag", but without the rise
+    /// since the last reading before midnight, which after a night with the
+    /// screen locked may have been used the evening before; what was left
+    /// at midnight then counts it as used. The history keeps only the weekly
+    /// limit of all models.
     init?(window: UsageWindowInfo, samples: [UsageSample], now: Date, calendar: Calendar) {
         let usedToday = window.id == "weekly" ? DailyDigest.weeklyPoints(in: samples, now: now, calendar: calendar) : nil
         self.init(window: window, usedToday: usedToday, now: now, calendar: calendar)

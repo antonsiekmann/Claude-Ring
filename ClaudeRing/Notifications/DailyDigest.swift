@@ -93,18 +93,14 @@ enum DailyDigest {
                        weeklyPoints: weeklyPoints(in: samples, now: now, calendar: calendar, daysBack: 1), isYesterday: true)
     }
 
-    /// How many percentage points of the weekly limit the day of `now` used
-    /// so far, the same as its bar in "Wochenlimit pro Tag"; nil where the
-    /// history doesn't know. Also nil when the day's first rise came after
-    /// more than a day without readings: what grew meanwhile may have been
-    /// used on the days before, on another device, and the notification has
-    /// no caption to say so like the chart.
+    /// How many percentage points of the weekly limit the day of `now` is
+    /// known to have used so far: its bar in "Wochenlimit pro Tag" without
+    /// the rise since the last reading before midnight, which after a night
+    /// with the screen locked may have been used the evening before, on
+    /// another device. Nil where the history doesn't know.
     /// - Parameter daysBack: 1 for the day before, as its bar shows it now.
     static func weeklyPoints(in samples: [UsageSample], now: Date, calendar: Calendar, daysBack: Int = 0) -> Double? {
-        guard let day = WeeklyLimitPerDay(samples: samples, dayCount: daysBack + 1, now: now, calendar: calendar).days.first,
-              !day.mayIncludeEarlierDays
-        else { return nil }
-        return day.used
+        WeeklyLimitPerDay(samples: samples, dayCount: daysBack + 1, now: now, calendar: calendar).days.first?.usedWithinDay
     }
 
     /// Whether quiet hours hold the digest of `hour` past midnight, so that

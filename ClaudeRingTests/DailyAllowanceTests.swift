@@ -142,6 +142,7 @@ struct DailyAllowanceTests {
         let samples: [UsageSample] = [
             reading(Berlin.date(day: 29, hour: 20), 30, resetsAt: Self.reset),
             reading(Berlin.date(day: 29, hour: 22), 32, resetsAt: Self.reset),
+            reading(Berlin.date(day: 30, hour: 8), 32, resetsAt: Self.reset),
             reading(Berlin.date(day: 30, hour: 9), 40, resetsAt: Self.reset),
             reading(Berlin.date(day: 30, hour: 14, minute: 30), 46, resetsAt: Self.reset),
         ]
@@ -156,18 +157,62 @@ struct DailyAllowanceTests {
         #expect(result.text == "Heute schon 14 % genutzt, mehr als gleichmäßig verteilt")
     }
 
-    @Test func `Knows nothing of today after more than a day without readings or on the history's first day`() throws {
-        // Off from Friday evening to Monday morning.
+    /// The screen was locked from 17:55 on Monday to 08:05 on Tuesday, while
+    /// 20 points were used on the phone in the evening. At midnight 40 points
+    /// were left for the 3 days and 3 hours to Friday's reset.
+    @Test func `Leaves the rise over a night without readings out of today's use`() throws {
+        let friday: Date = Berlin.date(month: 12, day: 4, hour: 3)
+        let evening: [UsageSample] = [
+            reading(Berlin.date(day: 30, hour: 9), 30, resetsAt: friday),
+            reading(Berlin.date(day: 30, hour: 17, minute: 55), 40, resetsAt: friday),
+            reading(Berlin.date(month: 12, day: 1, hour: 8, minute: 5), 60, resetsAt: friday),
+        ]
+        let morning: Date = Berlin.date(month: 12, day: 1, hour: 8, minute: 6)
+        let window = UsageWindowInfo(id: "weekly", usedPercent: 60, resetsAt: friday)
+
+        let result = try #require(DailyAllowance(window: window, samples: evening, now: morning, calendar: Berlin.calendar))
+
+        #expect(result.usedToday == 0)
+        #expect(abs((result.todaysShare ?? 0) - 12.8) < 0.000_1)
+        #expect(!result.isExceeded)
+        #expect(result.text == "Gleichmäßig verteilt: heute noch etwa 13 %")
+
+        // What the day uses itself counts, as after any reading of the day.
+        let busy: [UsageSample] = evening + [reading(Berlin.date(month: 12, day: 1, hour: 11), 66, resetsAt: friday)]
+        let later: Date = Berlin.date(month: 12, day: 1, hour: 11, minute: 1)
+        let used = UsageWindowInfo(id: "weekly", usedPercent: 66, resetsAt: friday)
+        let afterUse = try #require(DailyAllowance(window: used, samples: busy, now: later, calendar: Berlin.calendar))
+        #expect(afterUse.usedToday == 6)
+        #expect(afterUse.text == "Gleichmäßig verteilt: heute noch etwa 7 %")
+    }
+
+    /// Off from Friday evening to Monday morning: what grew meanwhile counts
+    /// for the weekend, what Monday used since then for today.
+    @Test func `Takes only today's own use after days without readings`() throws {
         let afterGap: [UsageSample] = [
             reading(Berlin.date(day: 26, hour: 20), 10, resetsAt: Self.reset),
             reading(Berlin.date(day: 27, hour: 20), 20, resetsAt: Self.reset),
             reading(Berlin.date(day: 30, hour: 9), 40, resetsAt: Self.reset),
             reading(Berlin.date(day: 30, hour: 14), 46, resetsAt: Self.reset),
         ]
-        let firstDay: [UsageSample] = Array(afterGap.suffix(2))
         let window = UsageWindowInfo(id: "weekly", usedPercent: 46, resetsAt: Self.reset)
 
-        for samples in [afterGap, firstDay, []] {
+        let result = try #require(DailyAllowance(window: window, samples: afterGap, now: Berlin.now, calendar: Berlin.calendar))
+
+        #expect(result.usedToday == 6)
+        // 60 points at midnight over the 5 days and 3 hours to Saturday's reset.
+        #expect(abs((result.todaysShare ?? 0) - 60 / 5.125) < 0.000_1)
+        #expect(result.text == "Gleichmäßig verteilt: heute noch etwa 6 %")
+    }
+
+    @Test func `Knows nothing of today on the history's first day`() throws {
+        let firstDay: [UsageSample] = [
+            reading(Berlin.date(day: 30, hour: 9), 40, resetsAt: Self.reset),
+            reading(Berlin.date(day: 30, hour: 14), 46, resetsAt: Self.reset),
+        ]
+        let window = UsageWindowInfo(id: "weekly", usedPercent: 46, resetsAt: Self.reset)
+
+        for samples in [firstDay, []] {
             let result = try #require(DailyAllowance(window: window, samples: samples, now: Berlin.now, calendar: Berlin.calendar))
             #expect(result.usedToday == nil)
             #expect(result.text == "Gleichmäßig verteilt: etwa 12 % pro Tag")
@@ -190,7 +235,10 @@ struct DailyAllowanceTests {
     @MainActor
     @Test func `Reads the samples of the usage history`() throws {
         let history = UsageHistory(defaults: nil)
-        for (date, used) in [(Berlin.date(day: 29, hour: 22), 32.0), (Berlin.date(day: 30, hour: 14), 36.0)] {
+        let readings: [(Date, Double)] = [
+            (Berlin.date(day: 29, hour: 22), 32), (Berlin.date(day: 30, hour: 8), 32), (Berlin.date(day: 30, hour: 14), 36),
+        ]
+        for (date, used) in readings {
             let window = UsageWindowInfo(id: "weekly", usedPercent: used, resetsAt: Self.reset)
             history.record(UsageSnapshot(session: nil, weekly: window, scopedWeekly: [], breakdown: [], planName: nil), at: date)
         }
