@@ -126,6 +126,235 @@ struct CostReportTests {
         #expect(CostPeriod.thisMonth.start(now: now, calendar: utc) == monthStart)
         #expect(CostReport(totals: TokenUsageTotals(records: []), period: .thisMonth).summary.hasPrefix("Claude Code diesen Monat: "))
     }
+
+    @Test func `Names the one project the cost is of`() {
+        let record = TokenUsageRecord(date: now, model: "claude-opus-5-5", counts: TokenCounts(output: 1_000_000), cost: 12.34)
+        let totals = TokenUsageTotals(records: [record])
+
+        let today = CostReport(totals: totals, period: .today, project: "claude-ring")
+
+        #expect(today.summary == "Claude Code im Projekt „claude-ring“ heute: 12,34\u{00A0}$ zu API-Listenpreisen, 1\u{00A0}Mio. Tokens.")
+        #expect(today.cost == 12.34)
+        #expect(today.tokens == 1_000_000)
+        let week: String = CostReport(totals: totals, period: .sevenDays, project: "claude-ring").summary
+        let month: String = CostReport(totals: totals, period: .thisMonth, project: "claude-ring").summary
+        let thirtyDays: String = CostReport(totals: totals, period: .thirtyDays, project: "claude-ring").summary
+        #expect(week.hasPrefix("Claude Code im Projekt „claude-ring“ in den letzten 7 Tagen: 12,34\u{00A0}$"))
+        #expect(month.hasPrefix("Claude Code im Projekt „claude-ring“ diesen Monat: 12,34\u{00A0}$"))
+        #expect(thirtyDays.hasPrefix("Claude Code im Projekt „claude-ring“ in den letzten 30 Tagen: 12,34\u{00A0}$"))
+        // Without a project, the answer stays as it was.
+        #expect(CostReport(totals: totals, period: .today, project: nil) == CostReport(totals: totals, period: .today))
+    }
+}
+
+/// The cost action's totals for one project.
+@MainActor
+struct ProjectCostTests {
+    private let now = Date(timeIntervalSince1970: 1_796_000_000)
+
+    private func record(_ minutesAgo: Double, cost: Double, project: String?) -> TokenUsageRecord {
+        TokenUsageRecord(date: now.addingTimeInterval(-minutesAgo * 60), model: "claude-opus-5-5", counts: TokenCounts(output: 1_000),
+                         cost: cost, projectKey: project)
+    }
+
+    @Test func `Sums up only the chosen project's answers of the period`() {
+        let records: [TokenUsageRecord] = [
+            record(90, cost: 8, project: "-Users-me-app"),
+            record(50, cost: 2, project: "-Users-me-app"),
+            record(40, cost: 3, project: "-Users-me-web"),
+            record(30, cost: 4, project: nil),
+            record(10, cost: 1.5, project: "-Users-me-app"),
+        ]
+        let store = TokenUsageStore(directory: URL(filePath: "/nonexistent"))
+        store.showPreview(records: records)
+        let start: Date = now.addingTimeInterval(-60 * 60)
+
+        let app: TokenUsageTotals = store.totals(since: start, project: "-Users-me-app")
+
+        // The answer from before the start doesn't count.
+        #expect(app.cost == 3.5)
+        #expect(app.counts.total == 2_000)
+        #expect(store.totals(since: start, project: "-Users-me-web").cost == 3)
+        #expect(store.totals(since: start, project: "-Users-me-gone").cost == 0)
+        // Without a project, all answers count, also those without one.
+        #expect(store.totals(since: start, project: nil) == store.totals(since: start))
+        #expect(store.totals(since: start).cost == 10.5)
+    }
+}
+
+/// What the working time action answers.
+struct WorkingTimeReportTests {
+    @Test func `Says how long Claude Code worked in the period`() {
+        let seconds: TimeInterval = 3 * 3_600 + 12 * 60 + 10
+
+        let today = WorkingTimeReport(seconds: seconds, period: .today)
+
+        #expect(today.summary == "Claude Code hat heute 3 Std., 12 Min. gearbeitet.")
+        #expect(today.minutes == 192)
+        #expect(today.hours == 3.2)
+        let week: String = WorkingTimeReport(seconds: seconds, period: .sevenDays).summary
+        let month: String = WorkingTimeReport(seconds: seconds, period: .thisMonth).summary
+        let thirtyDays: String = WorkingTimeReport(seconds: seconds, period: .thirtyDays).summary
+        #expect(week == "Claude Code hat in den letzten 7 Tagen 3 Std., 12 Min. gearbeitet.")
+        #expect(month == "Claude Code hat diesen Monat 3 Std., 12 Min. gearbeitet.")
+        #expect(thirtyDays == "Claude Code hat in den letzten 30 Tagen 3 Std., 12 Min. gearbeitet.")
+    }
+
+    @Test func `Writes whole hours from ten hours on, like the statistics`() {
+        let report = WorkingTimeReport(seconds: 86 * 3_600 + 40 * 60, period: .thirtyDays)
+
+        #expect(report.summary == "Claude Code hat in den letzten 30 Tagen 87 Std. gearbeitet.")
+        #expect(report.minutes == 5_200)
+        #expect(report.hours == 86.67)
+    }
+
+    /// Rounded to whole minutes, like the text, so the values and the text agree.
+    @Test func `Says so when Claude Code didn't work, instead of zero minutes`() {
+        let none = WorkingTimeReport(seconds: 0, period: .today)
+        let moment = WorkingTimeReport(seconds: 29, period: .today)
+        let minute = WorkingTimeReport(seconds: 31, period: .today)
+
+        #expect(none.summary == "Claude Code hat heute noch nicht gearbeitet.")
+        #expect(moment.summary == none.summary)
+        #expect(moment.minutes == 0)
+        #expect(moment.hours == 0)
+        #expect(minute.summary == "Claude Code hat heute 1 Min. gearbeitet.")
+        #expect(minute.minutes == 1)
+        #expect(minute.hours == 0.02)
+        let week: String = WorkingTimeReport(seconds: 0, period: .sevenDays).summary
+        let month: String = WorkingTimeReport(seconds: 0, period: .thisMonth).summary
+        let thirtyDays: String = WorkingTimeReport(seconds: 0, period: .thirtyDays).summary
+        #expect(week == "Claude Code hat in den letzten 7 Tagen nicht gearbeitet.")
+        #expect(month == "Claude Code hat diesen Monat noch nicht gearbeitet.")
+        #expect(thirtyDays == "Claude Code hat in den letzten 30 Tagen nicht gearbeitet.")
+    }
+}
+
+/// Days in Berlin, where the daily digest's day starts at local midnight.
+private enum Berlin {
+    static let calendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Berlin")!
+        return calendar
+    }()
+
+    /// A time on 1 December 2026, a Tuesday, or on the day before.
+    static func date(month: Int = 12, day: Int = 1, hour: Int, minute: Int = 0) -> Date {
+        calendar.date(from: DateComponents(year: 2026, month: month, day: day, hour: hour, minute: minute))!
+    }
+}
+
+/// What the daily digest action answers.
+struct DailyDigestReportTests {
+    private func answer(_ date: Date, cost: Double) -> TokenUsageRecord {
+        TokenUsageRecord(date: date, model: "claude-opus-5-5", counts: TokenCounts(output: 10_000), cost: cost,
+                         sessionID: "main", projectKey: "-Users-me-shop")
+    }
+
+    @Test func `Reads the daily digest's notification in one line`() {
+        let tokens: Int = 3_400_000
+        let summary = DailyDigest.Summary(day: Berlin.date(hour: 0), cost: 12.5, tokens: tokens, workingTime: 11_520, weeklyPoints: 8.4)
+
+        let report = DailyDigestReport(summary: summary)
+
+        let cost: String = 12.5.formatted(.currency(code: "USD"))
+        let compact: String = tokens.formatted(.number.notation(.compactName))
+        let work: String = WorkingTime.text(11_520)
+        let body: String = "\(cost) zu API-Preisen, \(compact) Tokens · \(work) Arbeitszeit · 8 % des Wochenlimits genutzt"
+        #expect(report.summary == "Dein Tag mit Claude Code: \(body).")
+    }
+
+    @Test func `Sums up today's answers so far`() {
+        let records: [TokenUsageRecord] = [
+            answer(Berlin.date(month: 11, day: 30, hour: 22), cost: 5),
+            answer(Berlin.date(hour: 9), cost: 1.25),
+            answer(Berlin.date(hour: 9, minute: 4), cost: 1.25),
+        ]
+        let now: Date = Berlin.date(hour: 15)
+
+        let summary = DailyDigest.summary(records: records, samples: [], now: now, calendar: Berlin.calendar)
+        let report = DailyDigestReport(summary: summary)
+
+        // Without the history, nothing about the weekly limit.
+        let cost: String = 2.5.formatted(.currency(code: "USD"))
+        let compact: String = 20_000.formatted(.number.notation(.compactName))
+        let work: String = WorkingTime.text(240)
+        #expect(report.summary == "Dein Tag mit Claude Code: \(cost) zu API-Preisen, \(compact) Tokens · \(work) Arbeitszeit.")
+    }
+
+    @Test func `Says so when Claude Code did nothing today`() {
+        let yesterday: [TokenUsageRecord] = [answer(Berlin.date(month: 11, day: 30, hour: 23, minute: 58), cost: 5)]
+
+        let summary = DailyDigest.summary(records: yesterday, samples: [], now: Berlin.date(hour: 15), calendar: Berlin.calendar)
+
+        #expect(summary == nil)
+        #expect(DailyDigestReport(summary: summary).summary == "Claude Code hat heute auf diesem Mac noch nichts getan.")
+    }
+}
+
+/// The projects the cost action offers, and how it finds them again by key.
+struct ClaudeCodeProjectQueryTests {
+    /// 30 Nov 2026, 09:00 in Berlin.
+    private let now = Date(timeIntervalSince1970: 1_796_025_600)
+
+    /// An answer in `project`, whose folder is `/Users/me/<project>` unless
+    /// `folder` says otherwise; nil for an answer without a project folder.
+    private func record(_ hoursAgo: Double, cost: Double, project: String?, folder: String? = nil) -> TokenUsageRecord {
+        let key: String? = project.map { "-Users-me-\($0)" }
+        let cwd: String? = folder ?? project.map { "/Users/me/\($0)" }
+        return TokenUsageRecord(date: now.addingTimeInterval(-hoursAgo * 3_600), model: "claude-opus-5-5", counts: TokenCounts(output: 10),
+                                cost: cost, sessionID: "\(project ?? "none")-\(hoursAgo)", projectKey: key, cwd: cwd)
+    }
+
+    private func projects(_ records: [TokenUsageRecord]) -> [ClaudeCodeProjectEntity] {
+        ClaudeCodeProjectQuery.projects(in: records, now: now, calendar: Berlin.calendar)
+    }
+
+    @Test func `Suggests the 30 days' projects, the most expensive first`() {
+        let records: [TokenUsageRecord] = [
+            record(1, cost: 2, project: "web"),
+            record(2, cost: 5, project: "app"),
+            record(3, cost: 9, project: nil),
+            record(4, cost: 2, project: "api"),
+            // Before the first of the 30 days.
+            record(31 * 24, cost: 40, project: "old"),
+        ]
+
+        let suggested = projects(records)
+
+        // Equal costs go by name, as in the statistics window's menu.
+        #expect(suggested.map(\.id) == ["-Users-me-app", "-Users-me-api", "-Users-me-web"])
+        #expect(suggested.map(\.name) == ["app", "api", "web"])
+        #expect(suggested.map(\.title) == ["app", "api", "web"])
+        #expect(projects([]).isEmpty)
+    }
+
+    @Test func `Finds projects by their key, also two of the same name`() {
+        let records: [TokenUsageRecord] = [
+            record(1, cost: 3, project: "work-api", folder: "/Volumes/Work/api"),
+            record(2, cost: 2, project: "home-api", folder: "/Volumes/Home/api"),
+            record(3, cost: 1, project: "web"),
+        ]
+        let suggested = projects(records)
+
+        let found = ClaudeCodeProjectQuery.entities(for: ["-Users-me-home-api", "-Users-me-work-api"], among: suggested)
+
+        #expect(found.map(\.id) == ["-Users-me-home-api", "-Users-me-work-api"])
+        #expect(found.map(\.name) == ["api", "api"])
+        #expect(found.map(\.title) == ["api (/Volumes/Home)", "api (/Volumes/Work)"])
+    }
+
+    /// A shortcut that names a project from long ago still gets that
+    /// project's cost, nothing, rather than all projects' cost.
+    @Test func `Names a project without answers in the 30 days by its key`() {
+        let suggested = projects([record(1, cost: 3, project: "web")])
+
+        let found = ClaudeCodeProjectQuery.entities(for: ["-Users-me-old", "", "-Users-me-web"], among: suggested)
+
+        #expect(found.map(\.id) == ["-Users-me-old", "-Users-me-web"])
+        #expect(found.map(\.name) == ["-Users-me-old", "web"])
+        #expect(found.map(\.title) == ["-Users-me-old", "web"])
+    }
 }
 
 /// The values Shortcuts shows one by one.
@@ -165,6 +394,16 @@ struct IntentEntityTests {
 
         #expect(entity.cost == 0.1)
         #expect(entity.tokens == 5_000)
+        #expect(entity.summary == report.summary)
+    }
+
+    @Test func `Hands the working time to Shortcuts`() {
+        let report = WorkingTimeReport(seconds: 3 * 3_600 + 12 * 60 + 10, period: .today)
+
+        let entity = ClaudeCodeWorkingTimeEntity(report)
+
+        #expect(entity.minutes == 192)
+        #expect(entity.hours == 3.2)
         #expect(entity.summary == report.summary)
     }
 }
