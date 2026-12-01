@@ -94,6 +94,7 @@ struct StatisticsContent: View {
                     MonthsSection(months: ledger.months(calendar: calendar), coveredSince: ledger.coveredSinceDate(calendar: calendar),
                                   export: exportMonthsCSV)
                     WeeksSection(weeks: ledger.weeks(calendar: calendar))
+                    YearOverviewSection(days: ledger.days, coveredSince: ledger.coveredSinceDate(calendar: calendar))
                 }
 
                 UsageShareSection(

@@ -712,6 +712,60 @@ struct ViewSnapshotTests {
                        name: "statistics-months-projection")
     }
 
+    /// The year overview on the afternoon of Tuesday 1 December 2026: busy
+    /// weekdays, quieter weekends, a day off now and then, one very expensive
+    /// day, nothing collected before February and a stretch in May Claude
+    /// Ring didn't run. At the window's minimum width, wider with the
+    /// expensive day under the pointer, and at its widest with weeks from
+    /// Sunday and a day in May under the pointer. Built step by step for the
+    /// CI's compiler.
+    @Test(.enabled(if: directory != nil))
+    func `Render the year overview in the statistics`() throws {
+        var calendar: Calendar = Calendar(identifier: .gregorian)
+        calendar.locale = Locale(identifier: "de_DE")
+        calendar.timeZone = try #require(TimeZone(identifier: "Europe/Berlin"))
+        calendar.firstWeekday = 2
+        calendar.minimumDaysInFirstWeek = 4
+        let now: Date = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 1, hour: 15)))
+        let today: Date = calendar.startOfDay(for: now)
+        var records: [TokenUsageRecord] = []
+        for offset in (0..<330).reversed() {
+            guard let day: Date = calendar.date(byAdding: .day, value: -offset, to: today) else { continue }
+            let weekday: Int = calendar.component(.weekday, from: day)
+            let isWeekend: Bool = weekday == 1 || weekday == 7
+            if offset % 13 == 5 || (isWeekend && offset % 3 != 0) { continue }
+            var cost: Double = (isWeekend ? 4 : 14) + Double((offset * 37) % 45)
+            if offset == 45 {
+                cost = 420
+            }
+            let date: Date = day.addingTimeInterval(10 * 3_600)
+            records.append(TokenUsageRecord(date: date, model: "claude-opus-5-5", counts: TokenCounts(output: Int(cost * 20_000)), cost: cost))
+        }
+        let ledger = CostLedger(fileURL: nil)
+        let february: Date = try #require(calendar.date(from: DateComponents(year: 2026, month: 2, day: 1)))
+        let endOfApril: Date = try #require(calendar.date(from: DateComponents(year: 2026, month: 4, day: 30, hour: 23)))
+        let june: Date = try #require(calendar.date(from: DateComponents(year: 2026, month: 6, day: 1)))
+        ledger.update(from: records, coveredSince: february, now: endOfApril, calendar: calendar)
+        ledger.update(from: records, coveredSince: june, now: now, calendar: calendar)
+        let days: [String: CostLedger.Day] = ledger.days
+        let coveredSince: Date? = ledger.coveredSinceDate(calendar: calendar)
+
+        try Self.write(YearOverviewSection(days: days, coveredSince: coveredSince, now: now)
+            .environment(\.calendar, calendar)
+            .padding(20).frame(width: StatisticsView.minimumSize.width), name: "statistics-year-narrow")
+        let expensive: Date? = calendar.date(byAdding: .day, value: -45, to: today)
+        try Self.write(YearOverviewSection(days: days, coveredSince: coveredSince, now: now, initialSelection: expensive)
+            .environment(\.calendar, calendar)
+            .padding(20).frame(width: 720), name: "statistics-year")
+        var sundays: Calendar = calendar
+        sundays.firstWeekday = 1
+        sundays.minimumDaysInFirstWeek = 1
+        let notCollected: Date? = calendar.date(from: DateComponents(year: 2026, month: 5, day: 15))
+        try Self.write(YearOverviewSection(days: days, coveredSince: coveredSince, now: now, initialSelection: notCollected)
+            .environment(\.calendar, sundays)
+            .padding(20).frame(width: 880), name: "statistics-year-sundays")
+    }
+
     /// 30 days of a busy month: lighter Sundays, a main model with a few
     /// others, eight projects and an unknown model with an estimated price.
     private static func statisticsRecords(now: Date = .now) -> [TokenUsageRecord] {
