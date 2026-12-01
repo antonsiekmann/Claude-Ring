@@ -32,7 +32,7 @@ struct WorkingTimeSection: View {
         let today = Text(WorkingTime.text(workingTime.today))
         let average = Text(WorkingTime.text(workingTime.averagePerWorkingDay ?? 0))
         let perHour = Text(workingTime.costPerHour.map { WorkingTime.hourlyCostText($0) } ?? "–")
-        StatisticsCard("Arbeitszeit") {
+        StatisticsCard(.workingTime) {
             // In one row where there is room, else two by two.
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .firstTextBaseline, spacing: 28) {

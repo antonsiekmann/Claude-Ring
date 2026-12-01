@@ -29,7 +29,8 @@ struct StatisticsView: View {
                 StatisticsContent(tokenUsage: tokenUsage, settings: settings, monitor: monitor, ledger: ledger, exportCSV: exportCSV,
                                   exportReport: exportReport, exportHistoryCSV: exportHistoryCSV, exportMonthsCSV: exportMonthsCSV,
                                   exportWorkingTimeCSV: exportWorkingTimeCSV, projectRequest: projectRequest,
-                                  scrollToTop: { proxy.scrollTo(Self.top, anchor: .top) }, incidents: incidents)
+                                  scrollToTop: { proxy.scrollTo(Self.top, anchor: .top) },
+                                  scrollTo: { proxy.scrollTo($0, anchor: .top) }, incidents: incidents)
                     .padding(20)
                     // Lines of numbers get hard to follow across a wide screen.
                     .frame(maxWidth: 880)
@@ -70,6 +71,8 @@ struct StatisticsContent: View {
     var projectRequest: StatisticsProjectRequest?
     /// Brings the header back into view, which names the chosen project.
     var scrollToTop: () -> Void = {}
+    /// Brings a card into view, chosen in the header's menu.
+    var scrollTo: (StatisticsCardID) -> Void = { _ in }
     /// Claude's incidents from the status page; nil leaves their card out.
     var incidents: IncidentHistoryStore?
     @Environment(\.calendar) private var calendar
@@ -78,6 +81,8 @@ struct StatisticsContent: View {
     @State private var hasChosen = false
     /// How many of `projectRequest`'s requests were followed.
     @State private var followedRequests = 0
+    /// The cards drawn, for the header's menu.
+    @State private var shownCards = ShownStatisticsCards()
 
     /// More rows would make the cards long without telling much more.
     private static let rowLimit = 6
@@ -105,11 +110,12 @@ struct StatisticsContent: View {
                 summary: summary,
                 shareCard: statistics.isEmpty
                     ? nil : ShareCardContent(statistics: statistics, workingTime: workingTime, projectName: project?.title),
-                projects: projects, project: project, choose: choose
+                projects: projects, project: project, choose: choose,
+                cardsMenu: StatisticsCardsMenu(shown: shownCards, settings: settings, scrollTo: scrollTo)
             )
 
             if tokenUsage.lastScan == nil {
-                StatisticsCard("Kosten pro Tag") {
+                StatisticsCard(.dailyCost) {
                     HStack(spacing: 8) {
                         ProgressView()
                             .controlSize(.small)
@@ -153,7 +159,7 @@ struct StatisticsContent: View {
                 // A chosen project would be its only row.
                 if project == nil {
                     UsageShareSection(
-                        title: "Projekte",
+                        card: .projects,
                         entries: UsageShare.top(statistics.projects, limit: Self.rowLimit) { String(localized: "\($0) weitere Projekte") },
                         choice: .init(ids: Set(projects.map(\.id)), help: String(localized: "Ein Klick zeigt nur dieses Projekt.")) {
                             choose($0.id)
@@ -172,7 +178,7 @@ struct StatisticsContent: View {
                 }
 
                 UsageShareSection(
-                    title: "Modelle",
+                    card: .models,
                     entries: UsageShare.top(statistics.models, limit: Self.rowLimit) { String(localized: "\($0) weitere Modelle") },
                     color: { StatisticsPalette.color(of: $0.id, in: chart) },
                     showsColors: true
@@ -201,7 +207,7 @@ struct StatisticsContent: View {
             // The limits' history comes from the usage requests, not from the
             // transcripts, so it shows without token data too.
             if let history = monitor.history {
-                StatisticsCard("Verlauf der Limits") {
+                StatisticsCard(.limitHistory) {
                     UsageHistoryChart(history: history, snapshot: monitor.snapshot)
                     if let hits = UsageHistory.sessionLimitHits(in: history.samples) {
                         Group {
@@ -231,6 +237,7 @@ struct StatisticsContent: View {
                 IncidentsSection(store: incidents)
             }
         }
+        .statisticsCards(hiddenIn: settings, shownIn: shownCards)
         .onChange(of: project?.id) { _, id in
             // A project that dropped out of the 30 days doesn't come back by
             // itself with its next answer.
@@ -267,6 +274,9 @@ private struct StatisticsHeader: View {
     var projects: [ProjectFilter.Option] = []
     var project: ProjectFilter.Option?
     var choose: (String?) -> Void = { _ in }
+    /// Jumps to a card and hides cards; beside the project picker, as both
+    /// choose what the window shows.
+    let cardsMenu: StatisticsCardsMenu
     @State private var copied = false
     @State private var cardImage: ShareCardImage?
     @Environment(\.locale) private var locale
@@ -281,6 +291,7 @@ private struct StatisticsHeader: View {
                 title
                 Spacer(minLength: 0)
                 projectPicker
+                cardsMenu
                 buttons
                 exports(inMenu: false)
             }
@@ -332,6 +343,7 @@ private struct StatisticsHeader: View {
             title
             Spacer(minLength: 0)
             projectPicker
+            cardsMenu
         }
     }
 
@@ -404,19 +416,21 @@ private struct StatisticsHeader: View {
 
 // MARK: - Building blocks
 
-/// A titled card like those in the popover: a calm fill and no border.
+/// A titled card like those in the popover: a calm fill and no border. It
+/// draws nothing while hidden; otherwise the header's menu lists it and
+/// scrolls to it.
 struct StatisticsCard<Content: View>: View {
-    let title: LocalizedStringKey
+    let card: StatisticsCardID
     @ViewBuilder var content: Content
 
-    init(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) {
-        self.title = title
+    init(_ card: StatisticsCardID, @ViewBuilder content: () -> Content) {
+        self.card = card
         self.content = content()
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(title)
+            Text(card.title)
                 .font(.headline)
                 .accessibilityAddTraits(.isHeader)
             content
@@ -424,6 +438,7 @@ struct StatisticsCard<Content: View>: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.fill.quaternary, in: .rect(cornerRadius: 12))
+        .modifier(StatisticsCardPresence(card: card))
     }
 }
 

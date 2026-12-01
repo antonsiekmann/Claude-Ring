@@ -8,7 +8,7 @@ struct ActivityHeatmapSection: View {
     @Environment(\.calendar) private var calendar
 
     var body: some View {
-        StatisticsCard("Wann Claude Code arbeitet") {
+        StatisticsCard(.activity) {
             let highest = hourly.map(\.cost).max() ?? 0
             // Numeric rows, so every cell fills its hour and its day.
             Chart(hourly) { cell in

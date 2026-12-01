@@ -17,7 +17,7 @@ struct YearOverviewSection: View {
 
     var body: some View {
         let overview = YearOverview(totals: days, now: now, calendar: calendar)
-        StatisticsCard("Jahresübersicht") {
+        StatisticsCard(.yearOverview) {
             YearFigures(overview: overview)
                 .padding(.bottom, 4)
             // VoiceOver reads the days one by one. Built here rather than in

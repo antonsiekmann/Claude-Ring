@@ -20,7 +20,7 @@ struct WeeksSection: View {
         let shown = Array(weeks.prefix(Self.limit))
         let highest = shown.map(\.cost).max() ?? 0
         let thisWeek = calendar.dateInterval(of: .weekOfYear, for: now)?.start
-        StatisticsCard("Wochen") {
+        StatisticsCard(.weeks) {
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 9) {
                 ForEach(shown) { week in
                     PeriodRow(name: Text(Self.name(of: week.start, calendar: calendar)), period: week,

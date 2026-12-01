@@ -1287,6 +1287,42 @@ struct ViewSnapshotTests {
             .padding(20).frame(width: 720), name: "statistics-loading")
     }
 
+    /// The window with some cards hidden in its menu „Karten“, which sits
+    /// beside the project picker: the months, the year overview, the
+    /// projects, what-if and the most expensive answers stay out without a
+    /// gap, wide and at the window's minimum width. Built step by step for
+    /// the CI's compiler.
+    @Test(.enabled(if: directory != nil))
+    func `Render the statistics with some cards hidden`() throws {
+        let settings = AppSettings(defaults: store.defaults)
+        settings.hiddenStatisticsCards = [.months, .yearOverview, .projects, .whatIf, .expensiveAnswers]
+        // A day of the limits, for their history.
+        let history = UsageHistory(defaults: nil)
+        let now: Date = .now
+        for quarter in 0..<96 {
+            let date: Date = now.addingTimeInterval(Double(quarter - 96) * 900)
+            let session = UsageWindowInfo(id: "session", usedPercent: Double(quarter % 20) * 3.5, resetsAt: now.addingTimeInterval(3_600))
+            let weekly = UsageWindowInfo(id: "weekly", usedPercent: 45 + Double(quarter) * 0.2, resetsAt: now.addingTimeInterval(300_000))
+            history.record(UsageSnapshot(session: session, weekly: weekly, scopedWeekly: [], breakdown: [], planName: nil), at: date)
+        }
+        let monitor = UsageMonitor(settings: settings, history: history)
+        let tokens = TokenUsageStore(directory: FileManager.default.temporaryDirectory.appending(path: "statistics-\(UUID())"))
+        tokens.showPreview(records: Self.statisticsRecords())
+        let ledger = CostLedger(fileURL: nil)
+        let today: Date = Calendar.current.startOfDay(for: now)
+        var ledgerRecords: [TokenUsageRecord] = []
+        for offset in (0..<60).reversed() {
+            let day: Date = today.addingTimeInterval(Double(offset) * -86_400 + 43_200)
+            ledgerRecords.append(TokenUsageRecord(date: day, model: "claude-opus-5-5", counts: TokenCounts(output: 4_000_000), cost: 30))
+        }
+        ledger.update(from: ledgerRecords, coveredSince: today.addingTimeInterval(-61 * 86_400))
+
+        try Self.write(StatisticsContent(tokenUsage: tokens, settings: settings, monitor: monitor, ledger: ledger)
+            .padding(20).frame(width: 720), name: "statistics-cards-hidden")
+        try Self.write(StatisticsContent(tokenUsage: tokens, settings: settings, monitor: monitor, ledger: ledger)
+            .padding(20).frame(width: StatisticsView.minimumSize.width), name: "statistics-cards-hidden-narrow")
+    }
+
     /// The daily cost by kind of token in the busy month of the other
     /// renders, priced by its tokens like the transcripts, now and then in
     /// fast mode or with US-only inference: wide and at the window's minimum
