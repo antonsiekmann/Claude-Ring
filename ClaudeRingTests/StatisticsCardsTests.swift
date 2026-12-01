@@ -222,13 +222,23 @@ struct StatisticsCardVisibilityTests {
         try await waitUntil { reader.proxy != nil }
         #expect(scrollView.contentView.bounds.minY == 0)
 
-        reader.proxy?.scrollTo(StatisticsCardID.activity, anchor: .top)
-        try await waitUntil { scrollView.contentView.bounds.minY > 0 }
+        // Asked again while nothing moves: on a slow machine the card may
+        // not be laid out yet when the first request comes.
+        try await waitUntil {
+            if scrollView.contentView.bounds.minY == 0 {
+                reader.proxy?.scrollTo(StatisticsCardID.activity, anchor: .top)
+            }
+            return scrollView.contentView.bounds.minY > 0
+        }
         let atActivity: CGFloat = scrollView.contentView.bounds.minY
         #expect(atActivity > 500)
         // The first card, below the header.
-        reader.proxy?.scrollTo(StatisticsCardID.dailyCost, anchor: .top)
-        try await waitUntil { scrollView.contentView.bounds.minY < atActivity }
+        try await waitUntil {
+            if scrollView.contentView.bounds.minY >= atActivity {
+                reader.proxy?.scrollTo(StatisticsCardID.dailyCost, anchor: .top)
+            }
+            return scrollView.contentView.bounds.minY < atActivity
+        }
         #expect(scrollView.contentView.bounds.minY > 0)
         #expect(scrollView.contentView.bounds.minY < 300)
     }

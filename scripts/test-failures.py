@@ -7,15 +7,17 @@ import json
 import sys
 
 
-def walk(node, test):
+def walk(node, test, failed):
     kind = node.get("nodeType")
     name = node.get("name", "")
     if kind == "Test Case":
         test = name
-    if kind == "Failure Message":
+        # Skipped tests carry a message too, "Test skipped".
+        failed = node.get("result") == "Failed"
+    if kind == "Failure Message" and failed:
         print(f"{test}: {name}")
     for child in node.get("children", []):
-        walk(child, test)
+        walk(child, test, failed)
 
 
 def main():
@@ -24,7 +26,7 @@ def main():
     except ValueError:
         return
     for node in data.get("testNodes", []):
-        walk(node, "")
+        walk(node, "", False)
 
 
 main()
