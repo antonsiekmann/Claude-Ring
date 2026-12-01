@@ -5221,6 +5221,176 @@
         }
       }
     },
+    "Kosten pro Antwort" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cost per answer"
+          }
+        }
+      }
+    },
+    "Kontext der Hauptunterhaltung" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Main conversation’s context"
+          }
+        }
+      }
+    },
+    "Antworten" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Answers"
+          }
+        }
+      }
+    },
+    "teuerste Antwort" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "most expensive answer"
+          }
+        }
+      }
+    },
+    "größter Kontext" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "largest context"
+          }
+        }
+      }
+    },
+    "Antwort" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Answer"
+          }
+        }
+      }
+    },
+    "Kontext" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Context"
+          }
+        }
+      }
+    },
+    "Hauptunterhaltung" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Main conversation"
+          }
+        }
+      }
+    },
+    "Subagenten" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subagents"
+          }
+        }
+      }
+    },
+    "komprimiert" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "compacted"
+          }
+        }
+      }
+    },
+    "Kontext: %@ Tokens" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Context: %@ tokens"
+          }
+        }
+      }
+    },
+    "Ausgabe: %@ Tokens" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Output: %@ tokens"
+          }
+        }
+      }
+    },
+    "%@ · Subagent" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · subagent"
+          }
+        }
+      }
+    },
+    "Die erste Antwort nach dem Komprimieren." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The first answer after compacting."
+          }
+        }
+      }
+    },
+    "Ein Balken pro Antwort, in der Reihenfolge, in der sie kamen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One bar per answer, in the order they came."
+          }
+        }
+      }
+    },
+    "Ein Balken pro Antwort, in der Reihenfolge, in der sie kamen. Wo der Kontext der Hauptunterhaltung auf weniger als die Hälfte fiel, hat Claude Code die Unterhaltung komprimiert." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One bar per answer, in the order they came. Where the main conversation’s context fell to less than half, Claude Code compacted the conversation."
+          }
+        }
+      }
+    },
+    "Ein Klick zeigt den Verlauf der Sitzung." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Click to show the session’s timeline."
+          }
+        }
+      }
+    },
     "Teuerste Antworten" : {
       "localizations" : {
         "en" : {
@@ -6127,6 +6297,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cost per day at API list prices; each of the four steps holds about a quarter of the days with Claude Code. A streak counts consecutive days with a cost; a day Claude Ring didn't record ends it."
+          }
+        }
+      }
+    },
+    "Verlauf zeigen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show Timeline"
           }
         }
       }

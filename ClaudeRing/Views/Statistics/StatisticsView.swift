@@ -151,7 +151,7 @@ struct StatisticsContent: View {
                 }
 
                 if statistics.sessionCount > 0 {
-                    SessionsSection(statistics: statistics, projects: tokenUsage.directory)
+                    SessionsSection(statistics: statistics, records: records, projects: tokenUsage.directory)
                 }
 
                 let answers = ExpensiveAnswers(records: records, statistics: statistics)

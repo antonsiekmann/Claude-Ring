@@ -495,6 +495,80 @@ struct ViewSnapshotTests {
             .frame(width: StatisticsView.minimumSize.width), name: "statistics-sessions")
     }
 
+    /// A session's course as its popover shows it: three and a half hours in
+    /// which the main conversation grows to half a million tokens until it
+    /// is compacted, grows again after a pause, and subagents answer beside
+    /// it for a while; then with the first answer after the compaction under
+    /// the pointer, and a long day of 1,500 answers. Built step by step for
+    /// the CI's compiler.
+    @Test(.enabled(if: directory != nil))
+    func `Render the course of a session`() throws {
+        let start: Date = Calendar.current.startOfDay(for: .now).addingTimeInterval(-86_400 + 13 * 3_600 + 20 * 60)
+        let opus: TokenRates = APIPricing.pricing(for: "claude-opus-5-5").pricing.standard
+        var records: [TokenUsageRecord] = []
+        var context: Int = 24_000
+        var time: Double = 0
+        for step in 0..<96 {
+            var counts: TokenCounts
+            let output: Int = 900 + (step * 577) % 4_200
+            if step == 58 {
+                // After a pause, /compact replaced the conversation with its summary.
+                time += 25 * 60
+                counts = TokenCounts(input: 6, output: output, cacheWrite5m: 20_000, cacheRead: 18_000)
+                context = 38_000
+            } else {
+                let added: Int = step < 58 ? 6_000 + (step * 1_301) % 5_000 : 3_500 + (step * 977) % 4_000
+                counts = TokenCounts(input: 6, output: output, cacheWrite5m: added, cacheRead: context)
+                context += added
+            }
+            let cost: Double = TokenCosts(counts, at: opus).total
+            records.append(TokenUsageRecord(date: start.addingTimeInterval(time), model: "claude-opus-5-5", counts: counts, cost: cost,
+                                            sessionID: "course", projectKey: "-Users-me-claude-ring", cwd: "/Users/me/claude-ring"))
+            if (24..<40).contains(step) && step % 2 == 0 {
+                // A subagent with a context of its own, which grows apart.
+                let subagentContext: Int = 16_000 + (step - 24) * 5_500
+                let subagent: TokenCounts = TokenCounts(input: 4, output: 1_600, cacheWrite5m: 3_000, cacheRead: subagentContext - 3_004)
+                let subagentCost: Double = TokenCosts(subagent, at: opus).total
+                records.append(TokenUsageRecord(date: start.addingTimeInterval(time + 20), model: "claude-opus-5-5", counts: subagent,
+                                                cost: subagentCost, sessionID: "course", projectKey: "-Users-me-claude-ring",
+                                                cwd: "/Users/me/claude-ring", isSidechain: true))
+            }
+            time += Double(45 + (step * 37) % 140)
+        }
+        let statistics = TokenStatistics(records: records)
+        let session = try #require(statistics.topSessions.first)
+        let course = SessionCourse(records: records, session: session.id, statistics: statistics)
+        try Self.write(SessionCourseView(course: course, session: session), name: "statistics-session-course")
+        let compaction = try #require(course.compactions.first)
+        try Self.write(SessionCourseView(course: course, session: session, initialSelection: compaction.id),
+                       name: "statistics-session-course-hover")
+
+        // A long day of 1,500 answers, compacted twice: too many for a gap between the bars.
+        var long: [TokenUsageRecord] = []
+        var longContext: Int = 30_000
+        for step in 0..<1_500 {
+            let date: Date = start.addingTimeInterval(Double(step * 24))
+            let output: Int = 1_200 + (step * 211) % 3_000
+            let isSubagent: Bool = step % 25 > 21
+            if step == 610 || step == 1_180 {
+                longContext = 36_000
+            }
+            let added: Int = isSubagent ? 2_000 : 800 + (step * 389) % 1_400
+            let read: Int = isSubagent ? 20_000 + (step % 25) * 9_000 : longContext
+            let counts: TokenCounts = TokenCounts(input: 6, output: output, cacheWrite5m: added, cacheRead: read)
+            let cost: Double = TokenCosts(counts, at: opus).total
+            long.append(TokenUsageRecord(date: date, model: "claude-opus-5-5", counts: counts, cost: cost, sessionID: "long",
+                                         projectKey: "-Users-me-shop-app", cwd: "/Users/me/shop-app", isSidechain: isSubagent))
+            if !isSubagent {
+                longContext += added
+            }
+        }
+        let longStatistics = TokenStatistics(records: long)
+        let longSession = try #require(longStatistics.topSessions.first)
+        let longCourse = SessionCourse(records: long, session: longSession.id, statistics: longStatistics)
+        try Self.write(SessionCourseView(course: longCourse, session: longSession), name: "statistics-session-course-long")
+    }
+
     /// The statistics' most expensive answers at the window's minimum width
     /// and wider: a dearer model, an unknown one at an estimated price, a
     /// long folder name and a conversation whose answers grow with it. The
