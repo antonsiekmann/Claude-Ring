@@ -229,9 +229,27 @@ struct WeeklyLimitPerDayTests {
         #expect(perDay(samples).days.map(\.used) == [nil, nil, nil, nil, 5, 8, nil])
     }
 
+    /// The screen was locked from Sunday evening to Monday morning, while 20
+    /// points were used on another device: in the evening, most likely.
+    @Test func `Leaves the rise over a night without readings out of what the day is known to have used`() {
+        let samples: [UsageSample] = [
+            reading(Berlin.date(day: 28, hour: 22), 30, resetsAt: Self.week),
+            reading(Berlin.date(day: 29, hour: 9), 30, resetsAt: Self.week),
+            reading(Berlin.date(day: 29, hour: 17, minute: 55), 40, resetsAt: Self.week),
+            reading(Berlin.date(day: 30, hour: 8, minute: 5), 60, resetsAt: Self.week),
+            reading(Berlin.date(day: 30, hour: 12), 64, resetsAt: Self.week),
+        ]
+
+        let days: [WeeklyLimitPerDay.Day] = perDay(samples).days
+
+        // The bar counts the rise for the day of the reading that saw it.
+        #expect(days.map(\.used) == [nil, nil, nil, nil, nil, 10, 24])
+        #expect(days.map(\.usedWithinDay) == [nil, nil, nil, nil, nil, 10, 4])
+    }
+
     /// Off from Friday evening to Monday: what grew meanwhile may have been
     /// used on another device on the days without readings.
-    @Test func `Marks a rise after more than a day without readings`() {
+    @Test func `Leaves a rise after days without readings out of what the day is known to have used`() {
         let samples: [UsageSample] = [
             reading(Berlin.date(day: 26, hour: 20), 10, resetsAt: Self.week),
             reading(Berlin.date(day: 27, hour: 20), 20, resetsAt: Self.week),
@@ -247,11 +265,37 @@ struct WeeklyLimitPerDayTests {
 
         let days: [WeeklyLimitPerDay.Day] = perDay(samples).days
         #expect(days.map(\.used) == [nil, nil, nil, 10, nil, nil, 14])
-        #expect(days.map(\.mayIncludeEarlierDays) == [false, false, false, false, false, false, true])
+        // Friday's only reading saw a rise since Thursday evening, too.
+        #expect(days.map(\.usedWithinDay) == [nil, nil, nil, 0, nil, nil, 4])
         // The same usage after the gap: nothing was used on the days without readings.
         let known: [WeeklyLimitPerDay.Day] = perDay(unchanged).days
         #expect(known.map(\.used) == [nil, nil, nil, 10, 0, 0, 4])
-        #expect(known.allSatisfy { !$0.mayIncludeEarlierDays })
+        #expect(known.map(\.usedWithinDay) == [nil, nil, nil, 0, 0, 0, 4])
+    }
+
+    /// Readings up to Sunday evening of the week that resets at `reset`, then
+    /// none until the new week's on Monday morning.
+    private static func asleepOverReset(_ reset: Date) -> [UsageSample] {
+        let next: Date = reset.addingTimeInterval(7 * 86_400)
+        return [
+            reading(Berlin.date(day: 28, hour: 20), 90, resetsAt: reset),
+            reading(Berlin.date(day: 29, hour: 9), 90, resetsAt: reset),
+            reading(Berlin.date(day: 29, hour: 18), 95, resetsAt: reset),
+            reading(Berlin.date(day: 30, hour: 9), 4, resetsAt: next),
+            reading(Berlin.date(day: 30, hour: 12), 6, resetsAt: next),
+        ]
+    }
+
+    /// A week that began after midnight was used on that day only.
+    @Test func `Counts a week that began after midnight whole in what the day is known to have used`() {
+        let afterMidnight: [WeeklyLimitPerDay.Day] = perDay(Self.asleepOverReset(Berlin.date(day: 30, hour: 3))).days
+        let beforeMidnight: [WeeklyLimitPerDay.Day] = perDay(Self.asleepOverReset(Berlin.date(day: 29, hour: 22))).days
+
+        #expect(afterMidnight.map(\.used) == [nil, nil, nil, nil, nil, 5, 6])
+        #expect(afterMidnight.map(\.usedWithinDay) == [nil, nil, nil, nil, nil, 5, 6])
+        // A week that began at 22:00 on Sunday may have been used that evening.
+        #expect(beforeMidnight.map(\.used) == [nil, nil, nil, nil, nil, 5, 6])
+        #expect(beforeMidnight.map(\.usedWithinDay) == [nil, nil, nil, nil, nil, 5, 2])
     }
 
     @Test func `Dates the days in the calendar's time zone`() throws {

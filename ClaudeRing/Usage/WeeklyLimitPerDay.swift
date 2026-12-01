@@ -13,8 +13,14 @@ import Foundation
 /// though: nothing was used on them, and the history keeps an unchanged
 /// reading only as the start and the end of a pause, so a day without usage
 /// often has no reading of its own. The day of the history's first reading
-/// has no value either: what it used before that reading is unknown. Pure,
-/// so it is easy to test.
+/// has no value either: what it used before that reading is unknown.
+///
+/// Polling pauses while the screen is locked or the display sleeps, so most
+/// days begin with a rise since the evening before. The bars count it for
+/// the day of the reading that saw it; today's share in the popover and the
+/// daily digest take only what is known to fall within the day, as it may
+/// have been used before midnight on another device. Pure, so it is easy to
+/// test.
 struct WeeklyLimitPerDay: Equatable, Sendable {
     /// One calendar day.
     struct Day: Equatable, Sendable, Identifiable {
@@ -25,10 +31,12 @@ struct WeeklyLimitPerDay: Equatable, Sendable {
         /// Percent of the weekly limit used on the day; nil when that is
         /// unknown, as without a weekly reading in it.
         let used: Double?
-        /// Whether `used` may hold usage of the days before: a rise after more
-        /// than a day without readings, while the Mac slept or was off and
-        /// other devices may have used the limit.
-        var mayIncludeEarlierDays = false
+        /// What of `used` is known to fall within the day: without a rise
+        /// since a reading before midnight, which may have been used the
+        /// evening or the days before. A new week that began during the
+        /// day counts whole, as all of it came after midnight. Nil where
+        /// `used` is.
+        let usedWithinDay: Double?
 
         var id: Date { start }
 
@@ -40,10 +48,6 @@ struct WeeklyLimitPerDay: Equatable, Sendable {
     /// doesn't count again when the usage climbs back; a larger drop, as after
     /// a change of plan, starts over from there, like in the forecast.
     static let dropTolerance: Double = 1
-
-    /// A rise after a longer time without readings may hold usage of the
-    /// days before.
-    static let earlierDaysGap: TimeInterval = 24 * 3_600
 
     /// Oldest first; the last one is today, so far.
     let days: [Day]
@@ -65,7 +69,7 @@ struct WeeklyLimitPerDay: Equatable, Sendable {
         intervals.reverse()
 
         var used = [Double?](repeating: nil, count: intervals.count)
-        var includesEarlierDays = [Bool](repeating: false, count: intervals.count)
+        var usedWithin = [Double?](repeating: nil, count: intervals.count)
         var previous: (date: Date, reading: UsageSample.Reading)?
         // The reset time of the week the readings are in, kept across readings
         // without one, as of an unused week or after a hiccup of the API.
@@ -79,13 +83,19 @@ struct WeeklyLimitPerDay: Equatable, Sendable {
             guard let reading = sample.weekly else { continue }
             let index = intervals.firstIndex { $0.start <= sample.date && sample.date < $0.end }
             var rise = 0.0
+            // From when on the rise may have grown.
+            var since: Date?
             if let previous {
+                since = previous.date
                 let known = UsageSample.Reading(usedPercent: previous.reading.usedPercent,
                                                 resetsAt: previous.reading.resetsAt ?? knownReset)
                 if Self.startsNewWeek(reading, at: sample.date, after: known) {
                     rise = reading.usedPercent
                     level = reading.usedPercent
                     knownReset = reading.resetsAt
+                    // A new week grew only after it began: a week before its
+                    // reset, or without a reset time when the old week ended.
+                    since = reading.resetsAt.map { $0.addingTimeInterval(-7 * 86_400) } ?? known.resetsAt
                 } else {
                     let isUnchanged = reading.usedPercent <= level && level - reading.usedPercent <= Self.dropTolerance
                     if isUnchanged {
@@ -94,15 +104,13 @@ struct WeeklyLimitPerDay: Equatable, Sendable {
                         for day in intervals.indices
                         where intervals[day].start > previous.date && intervals[day].end <= sample.date {
                             used[day] = 0
+                            usedWithin[day] = 0
                         }
                     } else {
                         rise = max(0, reading.usedPercent - level)
                         level = reading.usedPercent
                     }
                     knownReset = reading.resetsAt ?? knownReset
-                }
-                if rise > 0, let index, previous.date < intervals[index].start.addingTimeInterval(-Self.earlierDaysGap) {
-                    includesEarlierDays[index] = true
                 }
             } else {
                 level = reading.usedPercent
@@ -112,14 +120,19 @@ struct WeeklyLimitPerDay: Equatable, Sendable {
             previous = (sample.date, reading)
             if let index {
                 used[index] = (used[index] ?? 0) + rise
+                // A rise that may have begun before midnight, as over a night
+                // without readings, isn't known to be the day's.
+                let isWithinDay = since.map { $0 >= intervals[index].start } ?? false
+                usedWithin[index] = (usedWithin[index] ?? 0) + (isWithinDay ? rise : 0)
             }
         }
         if let firstDay {
             used[firstDay] = nil
+            usedWithin[firstDay] = nil
         }
         days = intervals.indices.map { index in
             Day(start: intervals[index].start, end: intervals[index].end, used: used[index],
-                mayIncludeEarlierDays: includesEarlierDays[index])
+                usedWithinDay: usedWithin[index])
         }
     }
 

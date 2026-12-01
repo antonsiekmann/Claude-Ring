@@ -97,7 +97,10 @@ struct DailyDigestTests {
             answer(Berlin.date(day: 1, hour: 10), cost: 1.5),
             answer(Berlin.date(day: 1, hour: 10, minute: 4), cost: 1.5),
         ]
-        let samples: [UsageSample] = [weekly(Berlin.date(month: 11, day: 30, hour: 23), 40), weekly(Berlin.date(day: 1, hour: 19), 46)]
+        let samples: [UsageSample] = [
+            weekly(Berlin.date(month: 11, day: 30, hour: 23), 40), weekly(Berlin.date(day: 1, hour: 8), 40),
+            weekly(Berlin.date(day: 1, hour: 19), 46),
+        ]
 
         let summary = try #require(DailyDigest.summary(records: records, samples: samples, now: evening, calendar: Berlin.calendar))
 
@@ -130,6 +133,7 @@ struct DailyDigestTests {
         let newReset: Date = Berlin.date(day: 8, hour: 7)
         let samples: [UsageSample] = [
             weekly(Berlin.date(month: 11, day: 30, hour: 22), 95, resetsAt: previousReset),
+            weekly(Berlin.date(day: 1, hour: 0, minute: 30), 95, resetsAt: previousReset),
             weekly(Berlin.date(day: 1, hour: 6, minute: 30), 97, resetsAt: previousReset),
             weekly(Berlin.date(day: 1, hour: 9), 3, resetsAt: newReset),
             weekly(Berlin.date(day: 1, hour: 19), 9, resetsAt: newReset),
@@ -163,6 +167,7 @@ struct DailyDigestTests {
     @Test func `Doesn't count small dips again when the usage climbs back`() {
         let samples: [UsageSample] = [
             weekly(Berlin.date(month: 11, day: 30, hour: 23), 40),
+            weekly(Berlin.date(day: 1, hour: 8), 40),
             weekly(Berlin.date(day: 1, hour: 9), 45),
             weekly(Berlin.date(day: 1, hour: 10), 44.5),
             weekly(Berlin.date(day: 1, hour: 11), 45),
@@ -194,13 +199,34 @@ struct DailyDigestTests {
 
     /// The Mac was off over the weekend: what grew before Tuesday's first
     /// reading may have been used on another device on Saturday.
-    @Test func `Leaves the weekly limit out after days without readings, unless it didn't grow meanwhile`() {
+    @Test func `Leaves out what grew over days without readings`() {
         let saturday: UsageSample = weekly(Berlin.date(month: 11, day: 28, hour: 18), 40)
         let grown: [UsageSample] = [saturday, weekly(Berlin.date(day: 1, hour: 9), 45), weekly(Berlin.date(day: 1, hour: 19), 52)]
         let unchanged: [UsageSample] = [saturday, weekly(Berlin.date(day: 1, hour: 9), 40), weekly(Berlin.date(day: 1, hour: 19), 47)]
 
-        #expect(DailyDigest.weeklyPoints(in: grown, now: evening, calendar: Berlin.calendar) == nil)
+        #expect(DailyDigest.weeklyPoints(in: grown, now: evening, calendar: Berlin.calendar) == 7)
         #expect(DailyDigest.weeklyPoints(in: unchanged, now: evening, calendar: Berlin.calendar) == 7)
+    }
+
+    /// The screen was locked from 17:55 on Monday to 08:05 on Tuesday, while
+    /// 20 points were used on the phone in the evening.
+    @Test func `Leaves out what grew over a night without readings`() {
+        let overnight: [UsageSample] = [
+            weekly(Berlin.date(month: 11, day: 30, hour: 9), 30),
+            weekly(Berlin.date(month: 11, day: 30, hour: 17, minute: 55), 40),
+            weekly(Berlin.date(day: 1, hour: 8, minute: 5), 60),
+        ]
+        let idle: [UsageSample] = overnight + [weekly(Berlin.date(day: 1, hour: 19, minute: 55), 60)]
+        let busy: [UsageSample] = overnight + [weekly(Berlin.date(day: 1, hour: 19), 66)]
+
+        let idlePoints: Double? = DailyDigest.weeklyPoints(in: idle, now: evening, calendar: Berlin.calendar)
+        let busyPoints: Double? = DailyDigest.weeklyPoints(in: busy, now: evening, calendar: Berlin.calendar)
+
+        #expect(idlePoints == 0)
+        #expect(busyPoints == 6)
+        let tokens: Int = 20_000
+        let summary = DailyDigest.Summary(day: midnight, cost: 0.4, tokens: tokens, workingTime: 45, weeklyPoints: idlePoints)
+        #expect(DailyDigest.text(for: summary).body.hasSuffix(" · unter 1 % des Wochenlimits genutzt"))
     }
 
     /// Usage only grows within a window: a drop doesn't count against the day,
@@ -208,6 +234,7 @@ struct DailyDigestTests {
     @Test func `Counts on from a lower reading, as after a change of plan`() {
         let samples: [UsageSample] = [
             weekly(Berlin.date(month: 11, day: 30, hour: 23), 40),
+            weekly(Berlin.date(day: 1, hour: 8), 40),
             weekly(Berlin.date(day: 1, hour: 10), 44),
             weekly(Berlin.date(day: 1, hour: 11), 22),
             weekly(Berlin.date(day: 1, hour: 15), 25),

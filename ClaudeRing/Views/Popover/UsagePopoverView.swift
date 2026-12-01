@@ -33,6 +33,16 @@ struct UsagePopoverView: View {
         return tokenUsage.lastScan == nil || !tokenUsage.records.isEmpty
     }
 
+    /// The weekly budget's bar counts like its notification, from the reset
+    /// seen last while the limit reads without one.
+    private var weeklyBudgetCost: Double? {
+        guard settings.weeklyBudget != nil, let tokenUsage else { return nil }
+        return TokenUsageCard.weeklyBudgetCost(
+            tokenUsage, weeklyReset: monitor.snapshot?.weekly?.resetsAt,
+            lastReset: UserDefaults.standard.object(forKey: WeeklyDigest.lastResetKey) as? Date
+        )
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             PopoverHeader(planName: monitor.planName, settings: settings)
@@ -86,6 +96,7 @@ struct UsagePopoverView: View {
                     lastHourCost: tokenUsage.lastScan == nil ? nil : tokenUsage.totals(since: .now.addingTimeInterval(-3_600)).cost,
                     dailyBudget: settings.dailyBudget,
                     weeklyBudget: settings.weeklyBudget,
+                    weeklyBudgetCost: weeklyBudgetCost,
                     monthlyPrice: settings.monthlyPlanPrice ?? SubscriptionValue.suggestedMonthlyPrice(forPlan: monitor.planName)
                 )
             }
@@ -459,8 +470,11 @@ struct TokenUsageCard: View {
     var lastHourCost: Double?
     /// From Settings ▸ Kosten; shown against today when set.
     var dailyBudget: Double?
-    /// Likewise, shown against the week's row ("Woche" or "7 Tage").
+    /// Likewise, shown against `weeklyBudgetCost`.
     var weeklyBudget: Double?
+    /// What the weekly budget counts so far, from `weeklyBudgetCost(_:weeklyReset:lastReset:now:)`;
+    /// nil leaves its bar out.
+    var weeklyBudgetCost: Double?
     /// The subscription's price, for the month's tooltip.
     var monthlyPrice: Double?
     @Environment(\.locale) private var locale
@@ -491,9 +505,8 @@ struct TokenUsageCard: View {
                 if let dailyBudget, dailyBudget > 0, let today = windows.first(where: { $0.id == .today }) {
                     BudgetRow(title: "Tagesbudget", spent: today.totals.cost, budget: dailyBudget)
                 }
-                if let weeklyBudget, weeklyBudget > 0,
-                   let week = windows.first(where: { $0.id == .week || $0.id == .sevenDays }) {
-                    BudgetRow(title: "Wochenbudget", spent: week.totals.cost, budget: weeklyBudget)
+                if let weeklyBudget, weeklyBudget > 0, let weeklyBudgetCost {
+                    BudgetRow(title: "Wochenbudget", spent: weeklyBudgetCost, budget: weeklyBudget)
                 }
             } else {
                 HStack(spacing: 6) {
@@ -517,6 +530,17 @@ struct TokenUsageCard: View {
             .help(APIPricing.pricesAsOfNote(locale: locale))
         }
         .card()
+    }
+
+    /// What the weekly budget's bar counts: the cost since the start of the
+    /// week its notification checks. After a reset that is the new week,
+    /// also while the limit reads without a reset time until the week is
+    /// used, when the week's row falls back to the last 7 days, mostly the
+    /// week before. Nil while the notification waits.
+    /// - Parameter lastReset: The weekly reset seen last, `WeeklyDigest.lastResetKey`.
+    static func weeklyBudgetCost(_ tokenUsage: TokenUsageStore, weeklyReset: Date?, lastReset: Date?, now: Date = .now) -> Double? {
+        guard let week = WeeklyBudgetAlert.checkedWeek(weeklyReset: weeklyReset, lastReset: lastReset, now: now) else { return nil }
+        return tokenUsage.totals(since: week.start).cost
     }
 
     /// The tooltip: tokens by kind and the cost per model; for the month
