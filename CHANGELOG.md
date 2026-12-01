@@ -52,6 +52,10 @@ Release-Job ab.
   Anteil am Wochenlimit.
 - „Ruhezeiten“ halten Mitteilungen jeden Tag zu einer festen Zeit zurück, standardmäßig von 22 bis 7 Uhr;
   Budgets und Rückblicke kommen danach, wie nach einer Pause.
+- Ein Klick auf eine Mitteilung einer Claude-Code-Sitzung holt in iTerm2 und Terminal auch Fenster und
+  Tab der Sitzung nach vorn, auch wenn Claude Code dort inzwischen beendet und der Tab noch offen ist.
+  Dafür fragt macOS beim ersten Klick, ob Claude Ring iTerm2 bzw. Terminal steuern darf, und weil die App
+  nur ad hoc signiert ist, nach jedem Update erneut; ohne Erlaubnis kommt nur die App nach vorn.
 
 ### Kurzbefehle und Einstellungen
 
@@ -75,6 +79,14 @@ Release-Job ab.
 - Statistik: Bei der Mindestbreite des Fensters schneidet „Kosten pro Tag“ seine Zahlen nicht mehr ab.
 - Antworten von Haiku 5.5 mit mehreren Runden gehen auch in die Ersparnis durch den Prompt-Cache Runde
   für Runde ein, wie in die Kosten; vorher galt dort die Summe aller Runden als ein langer Prompt.
+- Ein Klick auf eine Mitteilung zu einer Claude-Code-Sitzung (fertig, wartet, Kontext fast voll, teure
+  Sitzung) landet im Terminal oder Editor der Sitzung. Bisher holte macOS Claude Ring nach dem Klick
+  selbst nach vorn, nachdem es den Fokus schon ans Terminal abgegeben hatte, und öffnete dabei teils die
+  Einstellungen.
+- Eine Mitteilung, die nichts öffnet (Limits, Resets, Vorhersagen), lässt den Fokus bei der App, die
+  vorher vorn war, statt ihn bei Claude Ring ohne Fenster zu lassen; nach einer Störungsmeldung bleibt
+  der Browser mit der Statusseite vorn.
+- Nach einem Neustart von iTerm2 findet Claude Ring Sitzungen wieder, die iTerm2 weiterführt.
 
 ## 1.3.0
 
