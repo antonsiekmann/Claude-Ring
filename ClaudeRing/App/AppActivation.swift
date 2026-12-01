@@ -4,7 +4,13 @@ import AppKit
 /// windows is open; otherwise it lives in the menu bar alone.
 @MainActor
 enum AppActivation {
+    /// Runs whenever the app shows a window or the popover on purpose, so a
+    /// hand-over that a notification click left pending doesn't take the
+    /// focus from it. Set by the app delegate.
+    static var willShowOwnUI: () -> Void = {}
+
     static func windowWillShow() {
+        willShowOwnUI()
         NSApp.setActivationPolicy(.regular)
     }
 

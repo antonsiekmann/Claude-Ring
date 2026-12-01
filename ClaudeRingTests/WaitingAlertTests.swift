@@ -65,17 +65,150 @@ struct WaitingAlertTrackerTests {
 @MainActor
 struct WaitingNotificationClickTests {
     private let store = TestDefaults()
+    private let activator = RecordingActivator()
+    private let runner = RecordingScriptRunner()
+    private let center = NotificationCenter()
+    private let clock = FocusClock()
+
+    /// A notifier whose clicks hand the focus to a recorder, never to a real app.
+    private func makeNotifier(locator: SessionLocator = SessionLocator()) -> UsageNotifier {
+        let notifier = UsageNotifier(settings: AppSettings(defaults: store.defaults), defaults: store.defaults)
+        let clock = clock
+        notifier.focus = NotificationFocus(activator: activator, runner: runner, center: center, now: { clock.now })
+        notifier.locator = locator
+        return notifier
+    }
+
+    private func becomeActive() {
+        center.post(name: NSApplication.didBecomeActiveNotification, object: nil)
+    }
+
+    private func click(_ identifier: String, session: SessionNotificationInfo = SessionNotificationInfo()) -> UsageNotifier.Click {
+        UsageNotifier.Click(identifier: identifier, session: session, deliveredAt: clock.now)
+    }
 
     @Test func `Opens the popover instead of an app that got the pid of an ended session`() {
-        let notifier = UsageNotifier(settings: AppSettings(defaults: store.defaults), defaults: store.defaults)
+        let notifier = makeNotifier()
         var openedPopover = false
         notifier.showSessions = { openedPopover = true }
         // Any app with a Dock icon stands in for the program that got the pid
         // later; its process started after the notification.
         let pid = NSWorkspace.shared.runningApplications.first { $0.activationPolicy == .regular }?.processIdentifier
-        notifier.showWaitingSession(pid: pid ?? getpid(), deliveredAt: .distantPast)
+        notifier.showSession(SessionNotificationInfo(pid: pid ?? getpid()), deliveredAt: .distantPast)
 
         #expect(openedPopover)
+        #expect(activator.handOvers.isEmpty)
+    }
+
+    /// The log of the bug: Claude Ring handed the focus to iTerm2, then
+    /// usernoted brought Claude Ring forward 7 ms later and kept it.
+    @Test func `Brings the session's terminal and tab forward and keeps them there`() async throws {
+        var locator = SessionLocator()
+        locator.isAlive = { _, _ in true }
+        locator.hostApp = { _ in iTermTarget }
+        locator.terminal = { _ in "/dev/ttys001" }
+        let notifier = makeNotifier(locator: locator)
+        var openedPopover = false
+        notifier.showSessions = { openedPopover = true }
+
+        notifier.handle(click("done-15014-a", session: SessionNotificationInfo(pid: 15_014)))
+        clock.advance(0.007)
+        becomeActive()
+        try await waitForFocus { !runner.calls.isEmpty }
+
+        #expect(activator.handOvers == [iTermTarget, iTermTarget])
+        #expect(runner.calls.map(\.arguments) == [["/dev/ttys001"]])
+        #expect(!openedPopover)
+    }
+
+    @Test func `Brings the tab of a session that ended forward by what its notification stored`() async throws {
+        var locator = SessionLocator()
+        locator.isAlive = { _, _ in false }
+        locator.runningApp = { $0 == TerminalTab.iTermBundleID ? iTermTarget : nil }
+        locator.isHeld = { _, _ in true }
+        let notifier = makeNotifier(locator: locator)
+        var openedPopover = false
+        notifier.showSessions = { openedPopover = true }
+
+        let stored = SessionNotificationInfo(pid: 15_014, tty: "/dev/ttys001", hostBundleID: TerminalTab.iTermBundleID)
+        notifier.handle(click("waiting-15014-a", session: stored))
+        try await waitForFocus { !runner.calls.isEmpty }
+
+        #expect(activator.handOvers == [iTermTarget])
+        #expect(runner.calls.map(\.arguments) == [["/dev/ttys001"]])
+        #expect(!openedPopover)
+    }
+
+    @Test func `Gives the focus back after a click on a notification that opens nothing`() {
+        let notifier = makeNotifier()
+        notifier.focus.history.noteActivation(of: chromeTarget, isOwn: false, at: clock.now)
+
+        notifier.handle(click("five_hour-warning"))
+        becomeActive()
+
+        #expect(activator.handOvers == [chromeTarget])
+    }
+
+    @Test func `Keeps the statistics in front that a click opened`() {
+        let notifier = makeNotifier()
+        var openedStatistics = 0
+        notifier.openStatistics = { openedStatistics += 1 }
+        notifier.focus.history.noteActivation(of: chromeTarget, isOwn: false, at: clock.now)
+
+        notifier.handle(click(DailyDigest.notificationID))
+        becomeActive()
+
+        #expect(openedStatistics == 1)
+        #expect(activator.handOvers.isEmpty)
+    }
+
+    @Test func `Leaves the browser in front after opening the status page`() {
+        let notifier = makeNotifier()
+        var opened: [URL] = []
+        notifier.openURL = { opened.append($0) }
+
+        notifier.handle(click("incident-abc"))
+        notifier.focus.history.noteActivation(of: chromeTarget, isOwn: false, at: clock.now)
+        becomeActive()
+
+        #expect(opened == [AnthropicStatus.pageURL])
+        #expect(activator.handOvers == [chromeTarget])
+    }
+
+    /// The app delegate tells usernoted's reopen from one people asked for.
+    @Test func `Reports every response before handling it`() {
+        let notifier = makeNotifier()
+        var responses = 0
+        notifier.onResponse = { responses += 1 }
+
+        notifier.handle(click("five_hour-reset"))
+        notifier.handle(UsageNotifier.Click(action: UsageNotifier.pauseActionID, identifier: "done-1-a", deliveredAt: clock.now))
+
+        #expect(responses == 2)
+        #expect(activator.handOvers.isEmpty)
+    }
+
+    @Test func `Leads each notification where it belongs`() {
+        let routes: [String: UsageNotifier.Route] = [
+            "update": .update,
+            "waiting-15014-a": .session,
+            "done-15014-a": .session,
+            "context-15014-a": .session,
+            SessionCostAlert.notificationPrefix + "15014-a": .expensiveSession,
+            "incident-abc": .statusPage,
+            ProjectBudgetAlert.notificationPrefix + "claude-ring": .projectBudget,
+            BudgetAlert.notificationID: .statistics,
+            WeeklyDigest.notificationID: .statistics,
+            DailyDigest.notificationID: .statistics,
+            "five_hour-warning": .nothing,
+            "seven_day-critical": .nothing,
+            "five_hour-reset": .nothing,
+            ForecastAlert.notificationID: .nothing,
+            "test": .nothing,
+        ]
+        for (identifier, route) in routes {
+            #expect(UsageNotifier.route(for: identifier) == route, "\(identifier)")
+        }
     }
 }
 
@@ -90,5 +223,21 @@ struct HostAppTests {
         #expect(HostApp.parentPID(of: 1) == nil)
         #expect(HostApp.parentPID(of: 0) == nil)
         #expect(HostApp.parentPID(of: 99_999) == nil)
+    }
+
+    /// iTerm2 restarted, its session server outlived it under launchd.
+    @Test func `Maps an orphaned session server of iTerm2 to iTerm2`() {
+        #expect(HostApp.serverAppBundleID(forProcessName: "iTermServer-3.7.") == TerminalTab.iTermBundleID)
+        for name in ["iTerm2", "login", "-zsh", "tmux", "2.1.332"] {
+            #expect(HostApp.serverAppBundleID(forProcessName: name) == nil)
+        }
+    }
+
+    @Test func `Reads a process's name and start from the kernel`() throws {
+        let info = try #require(KernelProcess.info(of: getpid()))
+
+        #expect(KernelProcess.name(of: info) == "ClaudeRing")
+        #expect(KernelProcess.startDate(of: info) <= .now)
+        #expect(KernelProcess.info(of: 99_999) == nil)
     }
 }

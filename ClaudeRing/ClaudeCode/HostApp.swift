@@ -16,7 +16,7 @@ enum HostApp {
             if let app = NSRunningApplication(processIdentifier: current), app.activationPolicy == .regular {
                 return app
             }
-            guard let parent = parentPID(of: current) else { return nil }
+            guard let parent = parentPID(of: current) else { return appOfOrphanedServer(current) }
             current = parent
         }
         return nil
@@ -25,14 +25,25 @@ enum HostApp {
     /// The parent of `pid`; nil when the process is gone or its parent is
     /// launchd.
     static func parentPID(of pid: pid_t) -> pid_t? {
-        guard pid > 1 else { return nil }
-        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]
-        var info = kinfo_proc()
-        var size = MemoryLayout<kinfo_proc>.stride
-        // The size comes back as 0 when no such process exists.
-        guard sysctl(&mib, UInt32(mib.count), &info, &size, nil, 0) == 0, size > 0 else { return nil }
+        guard pid > 1, let info = KernelProcess.info(of: pid) else { return nil }
         let parent = info.kp_eproc.e_ppid
         return parent > 1 ? parent : nil
+    }
+
+    /// iTerm2 keeps its sessions in a server process that outlives a restart
+    /// of the app and then belongs to launchd; the new iTerm2 shows them again.
+    @MainActor
+    private static func appOfOrphanedServer(_ pid: pid_t) -> NSRunningApplication? {
+        guard let info = KernelProcess.info(of: pid),
+              let bundleID = serverAppBundleID(forProcessName: KernelProcess.name(of: info))
+        else { return nil }
+        return NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first { !$0.isTerminated }
+    }
+
+    /// The app whose session server a process is: "iTermServer-3.7.9", which
+    /// the kernel cuts to 16 characters. Internal for tests.
+    static func serverAppBundleID(forProcessName name: String) -> String? {
+        name.hasPrefix("iTermServer") ? TerminalTab.iTermBundleID : nil
     }
 }
 

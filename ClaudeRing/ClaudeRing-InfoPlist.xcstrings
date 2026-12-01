@@ -37,6 +37,24 @@
         }
       }
     },
+    "NSAppleEventsUsageDescription" : {
+      "comment" : "Privacy - AppleEvents Sending Usage Description",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Nach einem Klick auf eine Mitteilung holt Claude Ring das Fenster und den Tab der Claude-Code-Sitzung in iTerm2 oder Terminal nach vorn. Es wählt dort nur Fenster und Tab aus."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "After you click a notification, Claude Ring brings the window and tab of the Claude Code session in iTerm2 or Terminal to the front. It only selects the window and tab there."
+          }
+        }
+      }
+    },
     "NSHumanReadableCopyright" : {
       "comment" : "Copyright (human-readable)",
       "extractionState" : "extracted_with_value",

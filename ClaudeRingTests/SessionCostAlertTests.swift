@@ -262,9 +262,10 @@ struct SessionCostNotifierTests {
         notifier.openStatistics = { openedStatistics += 1 }
         notifier.showSessions = { openedPopover = true }
 
-        notifier.showExpensiveSession(pid: nil, deliveredAt: now)
+        notifier.showExpensiveSession(SessionNotificationInfo(), deliveredAt: now)
         // This process started after the notification, so it stands for another program.
-        notifier.showExpensiveSession(pid: getpid(), deliveredAt: .distantPast)
+        notifier.showExpensiveSession(SessionNotificationInfo(pid: getpid(), tty: "/dev/ttys001", hostBundleID: TerminalTab.iTermBundleID),
+                                      deliveredAt: .distantPast)
 
         #expect(openedStatistics == 2)
         #expect(!openedPopover)
