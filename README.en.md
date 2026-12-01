@@ -489,11 +489,26 @@ the session's server through its socket, never the default server, which termina
 now. That terminal comes forward, in iTerm2 and Terminal with its window and tab, and tmux switches it to
 the session's window and pane. If several terminals show the session, the one used last wins; if none
 does, say after `tmux detach`, its row can't be clicked. Claude Ring tells that a session runs in tmux by
-the `TMUX` and `TMUX_PANE` variables tmux gives the process and looks at no other environment variables.
-It asks a server only through a socket you own in a folder nobody else may write to, and only while the
-process behind it is your tmux. It runs the `tmux` the server runs on, otherwise the one in
-`/opt/homebrew/bin`, `/usr/local/bin`, `/usr/bin` or `/opt/local/bin`, and only if the program and its
-folder belong to root or you and nobody else may change them.
+the `TMUX` and `TMUX_PANE` variables tmux gives the process. It asks a server only through a socket you
+own in a folder nobody else may write to, and only while the process behind it is your tmux. It runs the
+`tmux` the server runs on, otherwise the one in `/opt/homebrew/bin`, `/usr/local/bin`, `/usr/bin` or
+`/opt/local/bin`, and only if the program and its folder belong to root or you and nobody else may change
+them.
+
+Sessions in Orca run in Orca's background process “Orca Agents” rather than in the app. While Orca runs,
+clicking their row brings Orca to the front; the tooltip says “Show in Orca”. For a session in one of
+Orca's terminals, Orca switches to its tab (`orca terminal switch`); after a restart of Orca, which hands
+out new handles, Claude Ring finds the tab by its pane in `orca terminal list`. Orca's CLI can't show a
+chat itself, so for a chat Orca opens the worktree it runs in (`orca agent show`, `orca worktree
+activate`). If tmux runs in one of Orca's terminals, Orca switches to that terminal and tmux to the
+session. While Orca isn't running, the row can't be clicked. Claude Ring counts a session as Orca's only
+if Orca's background process comes before any other app among its parent processes, and only then reads
+`ORCA_TERMINAL_HANDLE`, `ORCA_PANE_KEY` and `ORCA_AGENT_SESSION_ID`; an editor you start from one of
+Orca's terminals inherits these variables but counts as an app of its own. Apart from these three and
+tmux's two, Claude Ring looks at no environment variables; it never reads the tokens and pairing codes
+Orca gives its agents. It runs only the `orca` CLI from the bundle of the Orca that runs, only if the
+script and its folders up to the bundle belong to root or you and nobody else may change them, and with
+no Orca variables in its environment.
 
 **Done notification:** when a session goes from working back to idle after working at least the time
 set (1 minute by default), “Claude Code is done” names the project folder and how long it worked;
@@ -517,8 +532,10 @@ terminal shows the session, the click opens the popover. To select the tab, macO
 whether Claude Ring may control iTerm2 or Terminal (later under System Settings ▸ Privacy & Security ▸
 Automation); Claude Ring only selects the window and tab there. As the app is only ad-hoc signed, macOS
 doesn't recognize a new version as the same app and asks again after every update. Without permission,
-only the app comes forward. Notifications about limits, resets and forecasts open nothing, and the focus
-stays with the app that was in front; an incident notification opens the status page in the browser.
+only the app comes forward. For a session in Orca, Orca comes forward and shows its terminal tab, for a
+chat its worktree, even after the session ended while the tab is still open; macOS asks nothing for this.
+Notifications about limits, resets and forecasts open nothing, and the focus stays with the app that was
+in front; an incident notification opens the status page in the browser.
 
 ## Claude Code status line
 

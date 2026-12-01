@@ -533,12 +533,26 @@ der Sitzung über dessen Socket, nie den Standard-Server, welches Terminal die S
 Dieses kommt nach vorn, in iTerm2 und Terminal mit Fenster und Tab, und tmux schaltet dort auf Fenster
 und Pane der Sitzung um. Zeigen mehrere Terminals die Sitzung, gewinnt das zuletzt benutzte; zeigt keins
 sie, etwa nach `tmux detach`, lässt sich ihre Zeile nicht anklicken. Dass eine Sitzung in tmux läuft,
-erkennt Claude Ring an den Variablen `TMUX` und `TMUX_PANE`, die tmux dem Prozess mitgibt; andere
-Umgebungsvariablen wertet es nicht aus. Claude Ring fragt einen Server nur über einen Socket, der dir
-gehört und in einem Ordner liegt, in den sonst niemand schreiben darf, und nur, solange der Prozess
-dahinter dein tmux ist. Es startet das `tmux`, mit dem der Server läuft, sonst das aus
-`/opt/homebrew/bin`, `/usr/local/bin`, `/usr/bin` oder `/opt/local/bin`, und das nur, wenn Programm und
-Ordner root oder dir gehören und niemand sonst sie ändern darf.
+erkennt Claude Ring an den Variablen `TMUX` und `TMUX_PANE`, die tmux dem Prozess mitgibt. Claude Ring
+fragt einen Server nur über einen Socket, der dir gehört und in einem Ordner liegt, in den sonst niemand
+schreiben darf, und nur, solange der Prozess dahinter dein tmux ist. Es startet das `tmux`, mit dem der
+Server läuft, sonst das aus `/opt/homebrew/bin`, `/usr/local/bin`, `/usr/bin` oder `/opt/local/bin`, und
+das nur, wenn Programm und Ordner root oder dir gehören und niemand sonst sie ändern darf.
+
+Sitzungen in Orca laufen in Orcas Hintergrundprozess „Orca Agents“ statt in der App. Solange Orca läuft,
+holt ein Klick auf ihre Zeile Orca nach vorn; der Tooltip sagt „In Orca zeigen“. Für eine Sitzung in
+einem Terminal von Orca schaltet Orca auf dessen Tab um (`orca terminal switch`); nach einem Neustart von
+Orca, der neue Handles vergibt, findet Claude Ring den Tab über seinen Pane in `orca terminal list`.
+Einen Chat kann Orcas CLI nicht selbst zeigen, also öffnet Orca den Worktree, in dem er läuft (`orca
+agent show`, `orca worktree activate`). Läuft tmux in einem Terminal von Orca, schaltet Orca auf dieses
+Terminal und tmux auf die Sitzung um. Läuft Orca nicht, lässt sich die Zeile nicht anklicken. Claude Ring
+zählt eine Sitzung nur dann zu Orca, wenn Orcas Hintergrundprozess vor jeder anderen App unter ihren
+Elternprozessen liegt, und liest erst dann `ORCA_TERMINAL_HANDLE`, `ORCA_PANE_KEY` und
+`ORCA_AGENT_SESSION_ID`; ein Editor, den du aus einem Terminal von Orca startest, erbt diese Variablen,
+zählt aber als eigene App. Außer diesen drei und den beiden von tmux wertet Claude Ring keine
+Umgebungsvariablen aus; Tokens und Kopplungscodes, die Orca seinen Agenten mitgibt, liest es nie. Es
+startet nur die `orca`-CLI aus dem Bundle des laufenden Orca, und nur, wenn Skript und Ordner bis zum
+Bundle root oder dir gehören und niemand sonst sie ändern darf, mit einer Umgebung ohne Orcas Variablen.
 
 **Fertig-Mitteilung:** Geht eine Sitzung vom Arbeiten zurück auf frei, nachdem sie mindestens die
 eingestellte Zeit gearbeitet hat (Standard 1 Minute), kommt „Claude Code ist fertig“ mit Projektordner
@@ -562,8 +576,10 @@ kein Terminal die Sitzung, öffnet der Klick das Popover. Dafür fragt macOS bei
 Ring iTerm2 bzw. Terminal steuern darf (später unter Systemeinstellungen ▸ Datenschutz & Sicherheit ▸
 Automation); Claude Ring wählt dort nur Fenster und Tab aus. Weil die App nur ad-hoc signiert ist,
 erkennt macOS eine neue Version nicht als dieselbe App und fragt nach jedem Update erneut. Ohne Erlaubnis
-kommt nur die App nach vorn. Mitteilungen zu Limits, Resets und Vorhersagen öffnen nichts, der Fokus
-bleibt bei der App, die vorher vorn war; eine Störungsmeldung öffnet die Statusseite im Browser.
+kommt nur die App nach vorn. Bei einer Sitzung in Orca kommt Orca nach vorn und zeigt ihren Terminal-Tab,
+bei einem Chat seinen Worktree, auch wenn die Sitzung inzwischen geendet hat und der Tab noch offen ist;
+dafür fragt macOS nichts. Mitteilungen zu Limits, Resets und Vorhersagen öffnen nichts, der Fokus bleibt
+bei der App, die vorher vorn war; eine Störungsmeldung öffnet die Statusseite im Browser.
 
 Grenzen: Für das Genehmigen einer Berechtigung gibt es kein Ereignis. Deshalb wird der Punkt erst
 gelb, wenn Claude Code die Berechtigung nach 6 Sekunden als unbeantwortet meldet, und bleibt nach

@@ -29,6 +29,14 @@ Release-Job ab.
 - Zeigt kein Terminal die Sitzung (`tmux detach`), bleibt ihre Zeile wie bisher nicht anklickbar, und ihre
   Mitteilung öffnet das Popover. Ist der Pane nach der Mitteilung geschlossen worden, führt ihr Klick zum
   Tab des Terminals, das ihn zeigte.
+- Sitzungen in Orca führen zu Orca: Ein Klick auf ihre Zeile im Popover oder auf ihre Mitteilung holt
+  Orca nach vorn, und Orca schaltet auf den Terminal-Tab der Sitzung um; der Tooltip sagt „In Orca
+  zeigen“. Für einen Chat öffnet Orca den Worktree, in dem er läuft, denn Orcas CLI kann einen Chat nicht
+  selbst zeigen. Läuft tmux in einem Terminal von Orca, schaltet Orca auf dieses Terminal und tmux auf die
+  Sitzung um.
+- Ist eine Sitzung in Orca nach ihrer Mitteilung zu Ende gegangen, führt deren Klick noch zu ihrem Tab,
+  solange er offen ist, auch nach einem Neustart von Orca. Wie bei anderen Terminals kommt die
+  Fertig-Mitteilung einer Sitzung in Orca nicht, solange Orca die aktive App ist.
 
 ### Behoben
 
