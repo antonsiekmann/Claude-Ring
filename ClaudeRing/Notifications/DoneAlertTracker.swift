@@ -130,6 +130,13 @@ struct DoneAlertTracker {
         return changes
     }
 
+    /// True from the end of a turn that gets an announcement until the
+    /// session goes on or ends, which makes the announcement out of date.
+    /// - Parameter id: The session's `id`, as in `outdated`.
+    func isAnnounced(_ id: String) -> Bool {
+        states[id]?.isAnnounced == true
+    }
+
     /// "45 Sek." below a minute, otherwise like "12 Min." or "1 Std., 5 Min.".
     static func durationText(_ seconds: TimeInterval) -> String {
         let start = Date(timeIntervalSinceReferenceDate: 0)

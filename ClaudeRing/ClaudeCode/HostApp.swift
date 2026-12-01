@@ -6,7 +6,8 @@ import Darwin
 enum HostApp {
     /// - Returns: The first app with a Dock icon among the parents of `pid`;
     ///   nil for sessions without one, such as background sessions or those
-    ///   inside tmux, whose server does not run in the terminal.
+    ///   inside tmux, whose server does not run in the terminal. For those
+    ///   tmux names the terminal; see `TmuxPane`.
     @MainActor
     static func of(pid: pid_t) -> NSRunningApplication? {
         var current = pid
@@ -55,6 +56,12 @@ extension HostApp {
     static func of(_ session: ClaudeSession, probe: any ProcessProbing = SystemProcessProbe()) -> NSRunningApplication? {
         guard probe.isAlive(pid: session.pid, recordedAt: session.since) else { return nil }
         return of(pid: session.pid)
+    }
+
+    /// How the popover names an app: "iTerm2".
+    @MainActor
+    static func displayName(of app: NSRunningApplication) -> String {
+        app.localizedName ?? app.bundleURL?.deletingPathExtension().lastPathComponent ?? app.bundleIdentifier ?? ""
     }
 
     /// Brings `app` to the front.

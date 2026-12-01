@@ -226,11 +226,11 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
             recheckAuthorization { [weak self] in self?.announceWaiting(session) }
             return
         }
-        post(id: Self.waitingPrefix + session.id,
-             title: String(localized: "Claude Code wartet auf dich"),
-             body: String(localized: "„\(session.projectName)“ braucht deine Antwort oder Freigabe."),
-             userInfo: sessionInfo(session).userInfo,
-             threadIdentifier: "waiting")
+        postSession(session, id: Self.waitingPrefix + session.id,
+                    title: String(localized: "Claude Code wartet auf dich"),
+                    body: String(localized: "„\(session.projectName)“ braucht deine Antwort oder Freigabe."),
+                    threadIdentifier: "waiting",
+                    isStillDue: { [weak self] in self?.waitingTracker.isWaiting(session) == true })
     }
 
     // MARK: Finished turns
@@ -308,9 +308,8 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
         if let cost, cost >= 0.01 {
             body += " · " + String(localized: "\(cost.formatted(.currency(code: "USD"))) zu API-Preisen")
         }
-        post(id: Self.donePrefix + session.id, title: title, body: body,
-             userInfo: sessionInfo(session).userInfo,
-             threadIdentifier: "done")
+        postSession(session, id: Self.donePrefix + session.id, title: title, body: body, threadIdentifier: "done",
+                    isStillDue: { [weak self] in self?.doneTracker.isAnnounced(session.id) == true })
     }
 
     // MARK: Claude status
@@ -380,11 +379,10 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
         guard settings.notificationsEnabled, settings.notifiesWhenContextFull, !due.isEmpty, isAuthorized else { return }
         for item in due {
             guard let session = sessions.first(where: { $0.sessionID == item.sessionID }) else { continue }
-            post(id: Self.contextPrefix + session.id,
-                 title: String(localized: "Kontext fast voll"),
-                 body: String(localized: "„\(session.projectName)“ hat \(item.percent) % des Kontexts belegt; Claude Code komprimiert die Unterhaltung bald."),
-                 userInfo: sessionInfo(session).userInfo,
-                 threadIdentifier: "context")
+            postSession(session, id: Self.contextPrefix + session.id,
+                        title: String(localized: "Kontext fast voll"),
+                        body: String(localized: "„\(session.projectName)“ hat \(item.percent) % des Kontexts belegt; Claude Code komprimiert die Unterhaltung bald."),
+                        threadIdentifier: "context")
         }
     }
 
@@ -443,11 +441,10 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
         for item in SessionCostAlert.due(costs: costs, amount: amount, now: now, defaults: defaults) {
             guard let session = sessions.first(where: { $0.sessionID == item.sessionID }) else { continue }
             let cost = item.cost.formatted(.currency(code: "USD"))
-            post(id: SessionCostAlert.notificationPrefix + session.id,
-                 title: String(localized: "Teure Sitzung"),
-                 body: String(localized: "„\(session.projectName)“ hat schon \(cost) zu API-Preisen gekostet."),
-                 userInfo: sessionInfo(session).userInfo,
-                 threadIdentifier: "session-cost", now: now, calendar: calendar)
+            postSession(session, id: SessionCostAlert.notificationPrefix + session.id,
+                        title: String(localized: "Teure Sitzung"),
+                        body: String(localized: "„\(session.projectName)“ hat schon \(cost) zu API-Preisen gekostet."),
+                        threadIdentifier: "session-cost", now: now, calendar: calendar)
         }
     }
 
@@ -602,6 +599,28 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
         deliver(UNNotificationRequest(identifier: id, content: content, trigger: nil))
     }
 
+    /// A session's notification, with what a click needs. For a session in
+    /// tmux, tmux first names the terminal that shows its pane, so a click
+    /// after the pane closed still finds the tab; it goes out only if still
+    /// due by then. Others go out at once.
+    private func postSession(
+        _ session: ClaudeSession, id: String, title: String, body: String, threadIdentifier: String,
+        now: Date = .now, calendar: Calendar = .current, isStillDue: @escaping @MainActor () -> Bool = { true }
+    ) {
+        let info = sessionInfo(session)
+        guard let pane = info.tmuxPane else {
+            post(id: id, title: title, body: body, userInfo: info.userInfo, threadIdentifier: threadIdentifier, now: now, calendar: calendar)
+            return
+        }
+        let locator = locator
+        Task { [weak self] in
+            let terminal = await locator.locate(pane)
+            guard let self, isStillDue() else { return }
+            self.post(id: id, title: title, body: body, userInfo: info.showing(terminal).userInfo, threadIdentifier: threadIdentifier,
+                      now: now, calendar: calendar)
+        }
+    }
+
     private func loadStates() -> [String: ThresholdEvaluator.State] {
         guard let data = defaults.data(forKey: Self.stateKey) else { return [:] }
         return (try? JSONDecoder().decode([String: ThresholdEvaluator.State].self, from: data)) ?? [:]
@@ -730,7 +749,22 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
     /// notification is another program, whose app must not come forward.
     /// The terminal and tty stored with the notification still lead to the
     /// tab whose shell outlived the session.
+    ///
+    /// For a session in tmux, tmux is asked which terminal shows its pane;
+    /// once the pane is gone, what the notification stored leads to the
+    /// terminal that showed it. A stored pane whose socket or server fails
+    /// the check counts as none.
     func showSession(_ info: SessionNotificationInfo, deliveredAt date: Date) {
+        if let pane = locator.tmuxPane(of: info, deliveredAt: date) {
+            let locator = locator
+            focus.showTerminal(lookingUp: {
+                if let location = await locator.locate(pane, startedBy: date) { return location }
+                return locator.locate(info, deliveredAt: date)
+            }, otherwise: { [weak self] in
+                self?.showSessions()
+            })
+            return
+        }
         guard let location = locator.locate(info, deliveredAt: date) else {
             showSessions()
             return

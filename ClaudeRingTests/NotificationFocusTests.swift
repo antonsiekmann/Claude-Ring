@@ -574,7 +574,7 @@ struct SessionLocatorTests {
         #expect(locator(alive: false).locate(stored, deliveredAt: delivered) == nil)
         #expect(locator(alive: false, running: [TerminalTab.iTermBundleID: iTermTarget])
             .locate(SessionNotificationInfo(pid: 15_014), deliveredAt: delivered) == nil)
-        // A session in tmux runs in no app.
+        // A session in tmux runs in no app; tmux is asked for it on its own.
         #expect(locator(alive: true, terminal: "/dev/ttys009").locate(SessionNotificationInfo(pid: 15_014), deliveredAt: delivered) == nil)
     }
 }

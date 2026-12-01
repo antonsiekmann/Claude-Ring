@@ -92,57 +92,7 @@ struct OSAScriptRunner: ScriptRunning {
     func run(_ source: String, arguments: [String], timeout: Duration) async -> String? {
         // Tests never send Apple Events.
         guard !AppEnvironment.isRunningTests, !Task.isCancelled else { return nil }
-        let script = ScriptProcess(arguments: ["-e", source] + arguments)
-        return await withTaskCancellationHandler {
-            await script.run(timeout: timeout)
-        } onCancel: {
-            script.stop()
-        }
-    }
-}
-
-/// One run of osascript. `Process` isn't Sendable, but its methods may be
-/// called from any thread.
-private final class ScriptProcess: @unchecked Sendable {
-    private let process = Process()
-    private let output = Pipe()
-
-    init(arguments: [String]) {
-        process.executableURL = URL(filePath: "/usr/bin/osascript")
-        process.arguments = arguments
-        process.standardInput = FileHandle.nullDevice
-        process.standardOutput = output
-        process.standardError = FileHandle.nullDevice
-    }
-
-    func run(timeout: Duration) async -> String? {
-        await withCheckedContinuation { continuation in
-            // Stops osascript when nobody answers macOS's question.
-            let timer = Task.detached { [weak self] in
-                try? await Task.sleep(for: timeout)
-                guard !Task.isCancelled else { return }
-                self?.stop()
-            }
-            let output = output
-            process.terminationHandler = { finished in
-                timer.cancel()
-                // A few bytes, so the pipe never filled up while it ran.
-                let data = (try? output.fileHandleForReading.readToEnd()) ?? Data()
-                let text = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-                let succeeded = finished.terminationReason == .exit && finished.terminationStatus == 0
-                continuation.resume(returning: succeeded ? text : nil)
-            }
-            do {
-                try process.run()
-            } catch {
-                timer.cancel()
-                process.terminationHandler = nil
-                continuation.resume(returning: nil)
-            }
-        }
-    }
-
-    func stop() {
-        if process.isRunning { process.terminate() }
+        return await ChildProcess(executable: URL(filePath: "/usr/bin/osascript"), arguments: ["-e", source] + arguments)
+            .run(timeout: timeout)
     }
 }
