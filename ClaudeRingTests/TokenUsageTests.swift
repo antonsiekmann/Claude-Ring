@@ -238,6 +238,36 @@ struct TranscriptLineTests {
         #expect(usage.record.counts.output == 7)
         #expect(usage.record.sessionID == "s1")
     }
+
+    /// The scanner, the store and their sorting each hold every answer of
+    /// the last 32 days, often more than 100,000: a record stays small, and
+    /// the tokens of long rounds, which few answers have, are kept apart.
+    @Test func `Keeps a record small and the tokens of long rounds apart`() throws {
+        #expect(MemoryLayout<TokenUsageRecord>.stride <= 160)
+
+        // Haiku 5.5 in two rounds, the second over 100,000 prompt tokens.
+        let rounds = #"[{"type":"message","input_tokens":40000,"output_tokens":1000,"cache_read_input_tokens":0,"cache_creation_input_tokens":0},{"type":"message","input_tokens":110000,"output_tokens":1000,"cache_read_input_tokens":0,"cache_creation_input_tokens":0}]"#
+        let line = #"{"type":"assistant","sessionId":"s1","timestamp":"2026-11-30T00:53:20Z","requestId":"req_1","message":{"model":"claude-haiku-5-5","id":"msg_1","usage":{"input_tokens":150000,"output_tokens":2000,"iterations":\#(rounds)}}}"#
+        let record = try #require(parse(line)).record
+        let long = TokenCounts(input: 110_000, output: 1_000)
+
+        #expect(record.longRoundCounts == long)
+        #expect(record.longPromptCounts == long)
+        // Priced again from the tokens kept, the answer costs what it cost.
+        let period: Range<Date> = date.addingTimeInterval(-60)..<date.addingTimeInterval(60)
+        let comparison = ModelComparison(records: [record], period: period, models: ["claude-haiku-5-5"])
+        let haiku = try #require(comparison.alternatives.first)
+        #expect(record.cost > 0)
+        #expect(abs(haiku.difference) < 1e-12)
+        // Records are equal by their tokens, wherever those are kept.
+        var copy = record
+        copy.longRoundCounts = TokenCounts(input: 110_000, output: 1_000)
+        #expect(copy == record)
+        copy.longRoundCounts = TokenCounts()
+        #expect(copy != record)
+        copy.longRoundCounts = nil
+        #expect(copy.longPromptCounts == record.counts)
+    }
 }
 
 // MARK: - Scanning the transcripts
@@ -359,6 +389,22 @@ struct TranscriptScannerTests {
         #expect(Set(decoded.map { storage(of: $0) }).count == 2)
     }
 
+    @Test func `Keeps one copy of a branch name per file while reading it`() throws {
+        let branch = #""feature/statistics-branches""#
+        let answer = answerLine(id: "msg_1", date: now, branch: branch)
+        // Claude Code writes an answer once per content block.
+        try write([answer, answer, answerLine(id: "msg_2", date: now, branch: branch)], to: "p/s.jsonl")
+
+        let (_, usages) = TranscriptScanner.read(folder.url.appending(path: "p/s.jsonl"), from: 0, projectKey: "p")
+
+        // The first scan holds the answers of every file until it keeps them:
+        // one copy of the name per file then, rather than one per line.
+        let copies: [UInt?] = usages.map { storage(of: $0.record.gitBranch) }
+        #expect(usages.count == 3)
+        #expect(copies.allSatisfy { $0 != nil })
+        #expect(Set(copies).count == 1)
+    }
+
     @Test func `Lets go of a branch name once its answers left the period`() async throws {
         let scanner = TranscriptScanner(directory: folder.url)
         try write([answerLine(id: "old", date: now.addingTimeInterval(-7_200), branch: #""release/1.3.0""#),
@@ -375,6 +421,62 @@ struct TranscriptScannerTests {
     @Test func `Finds nothing without transcripts`() async {
         let records = await TranscriptScanner(directory: folder.url.appending(path: "missing")).scan(since: .distantPast)
         #expect(records.isEmpty)
+    }
+
+    /// The actor is reentrant while the files are read. A scan asked for
+    /// meanwhile, such as the store's when the reading is switched off and
+    /// on again, must not get the answers read so far: in the first scan none.
+    @Test func `A scan asked for while one runs waits for its answers`() async throws {
+        for file in 0..<4 {
+            let lines: [String] = (0..<1_000).map { (index: Int) -> String in answerLine(id: "msg_\(file)_\(index)", date: now) }
+            try write(lines, to: "p/s\(file).jsonl")
+        }
+        let scanner = TranscriptScanner(directory: folder.url)
+        let cutoff = now.addingTimeInterval(-3_600)
+
+        async let first = scanner.scan(since: cutoff)
+        async let second = scanner.scan(since: cutoff)
+        let firstCount = await first.count
+        let secondCount = await second.count
+
+        #expect(firstCount == 4_000)
+        #expect(secondCount == 4_000)
+    }
+}
+
+// MARK: - The store's scans
+
+@MainActor
+struct TokenUsageStoreScanTests {
+    private let folder = TemporaryFolder("ClaudeRingStoreScans")
+    private let now = Date.now
+
+    /// Like the token card switched off and on again while the app reads
+    /// the transcripts for the first time after launch.
+    @Test func `Keeps the answers of a scan running while the reading stops and starts again`() async throws {
+        // Enough lines that the first scan is still reading meanwhile.
+        for session in 0..<4 {
+            let url = folder.url.appending(path: "-Users-me-app/s\(session).jsonl")
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            let lines: [String] = (0..<500).map { (index: Int) -> String in
+                answerLine(id: "msg_\(session)_\(index)", date: now.addingTimeInterval(-Double(index)), session: "s\(session)")
+            }
+            try Data((lines.joined(separator: "\n") + "\n").utf8).write(to: url)
+        }
+        let store = TokenUsageStore(directory: folder.url)
+
+        let first = Task { await store.scan() }
+        // The first scan begins, then the reading stops.
+        await Task.yield()
+        store.stop()
+        // Started again, the reading waits for that scan rather than taking
+        // the answers it has read so far.
+        await store.scan()
+        #expect(store.records.count == 2_000)
+        #expect(store.lastScan != nil)
+
+        await first.value
+        #expect(store.records.count == 2_000)
     }
 }
 

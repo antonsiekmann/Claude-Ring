@@ -25,7 +25,8 @@ actor TranscriptScanner {
     /// One copy of each branch name, shared by all answers on that branch:
     /// each line decodes its own, and a session's answers mostly name one.
     private var branchNames: Set<String> = []
-    private var isScanning = false
+    /// The scan in progress, which a second caller waits for.
+    private var running: Task<Void, Never>?
 
     /// The projects folders, the standard one first: of an answer in two of
     /// them, the first folder's copy counts.
@@ -50,12 +51,22 @@ actor TranscriptScanner {
     /// The files are read in parallel; the first scan of a few hundred
     /// megabytes takes about a second.
     func scan(since cutoff: Date) async -> [TokenUsageRecord] {
-        // The actor is reentrant across the await below: a second caller
-        // must not read the same bytes again.
-        guard !isScanning else { return records(since: cutoff) }
-        isScanning = true
-        defer { isScanning = false }
+        // The actor is reentrant across the reads: a second caller waits for
+        // the scan in progress rather than reading the same bytes again or
+        // taking the answers read so far, which in the first scan are none.
+        if let running {
+            await running.value
+        } else {
+            let task = Task { await readNew(since: cutoff) }
+            running = task
+            await task.value
+            running = nil
+        }
+        return records(since: cutoff)
+    }
 
+    /// Reads what was appended to the transcripts and keeps the answers since `cutoff`.
+    private func readNew(since cutoff: Date) async {
         var pending: [(url: URL, offset: UInt64, projectKey: String?)] = []
         var current: [URL: Progress] = [:]
         var roots: Set<String> = []
@@ -109,7 +120,6 @@ actor TranscriptScanner {
             // Names whose answers all left the period go with them.
             branchNames = Set(keyed.values.lazy.compactMap(\.gitBranch)).union(unkeyed.lazy.compactMap(\.gitBranch))
         }
-        return records(since: cutoff)
     }
 
     private func records(since cutoff: Date) -> [TokenUsageRecord] {
@@ -147,8 +157,8 @@ actor TranscriptScanner {
 
     /// Reads the complete lines after `offset`. Returns the offset after the
     /// last of them and the answers found. A line Claude Code is still
-    /// writing waits for the next scan.
-    private static func read(_ url: URL, from offset: UInt64, projectKey: String?) -> (UInt64, [TranscriptLine.Usage]) {
+    /// writing waits for the next scan. Internal for tests.
+    static func read(_ url: URL, from offset: UInt64, projectKey: String?) -> (UInt64, [TranscriptLine.Usage]) {
         let descriptor = Darwin.open(url.path, O_RDONLY)
         guard descriptor >= 0 else { return (offset, []) }
         defer { Darwin.close(descriptor) }
@@ -156,6 +166,10 @@ actor TranscriptScanner {
 
         let decoder = JSONDecoder()
         var usages: [TranscriptLine.Usage] = []
+        // One copy of each branch name for the file's answers: the first scan
+        // holds those of every file until add() keeps one copy per name, and
+        // otherwise each line's own copy would wait in memory until then.
+        var branches: Set<String> = []
         var consumed = offset
         // One buffer per file, reused for every read. A new chunk per read
         // left a few hundred megabytes of freed but dirty memory with the
@@ -176,6 +190,9 @@ actor TranscriptScanner {
                 completeLines(in: UnsafeRawBufferPointer(rebasing: bytes[..<filled])) { line in
                     if var usage = TranscriptLine.usage(from: Data(line), decoder: decoder) {
                         usage.record.projectKey = projectKey
+                        if let branch = usage.record.gitBranch {
+                            usage.record.gitBranch = branches.insert(branch).memberAfterInsert
+                        }
                         usages.append(usage)
                     }
                 }
@@ -333,8 +350,8 @@ final class TokenUsageStore {
     func stop() {
         pollingTask?.cancel()
         pollingTask = nil
-        scanTask?.cancel()
-        scanTask = nil
+        // A scan in progress goes on and keeps its answers: reading switched
+        // off and on again meanwhile waits for it rather than starting over.
     }
 
     /// For the popover: reads what is new unless that just happened.
@@ -364,7 +381,7 @@ final class TokenUsageStore {
         }
         scanTask = task
         await task.value
-        // stop() and a new start() may have replaced it meanwhile.
+        // A new list of folders may have replaced it meanwhile.
         if scanTask == task {
             scanTask = nil
         }

@@ -22,13 +22,14 @@ enum ProjectFilter {
         options(of: statistics.projects)
     }
 
-    /// The same projects as the window's menu offers for 30 days, summed up
-    /// from the store: for the settings, which need no more of the
-    /// statistics, whatever period the window shows.
+    /// The same projects as the window's menu offers for `dayCount` days,
+    /// summed up from the store: for the settings and the Shortcuts action,
+    /// which need no more of the statistics, whatever period the window shows.
     @MainActor
-    static func options(in store: TokenUsageStore, now: Date = .now, calendar: Calendar = .current) -> [Option] {
+    static func options(in store: TokenUsageStore, dayCount: Int = TokenStatistics.dayCount, now: Date = .now,
+                        calendar: Calendar = .current) -> [Option] {
         let today = calendar.startOfDay(for: now)
-        let firstDay = calendar.date(byAdding: .day, value: 1 - TokenStatistics.dayCount, to: today) ?? today
+        let firstDay = calendar.date(byAdding: .day, value: 1 - dayCount, to: today) ?? today
         return options(of: store.topProjects(since: firstDay, limit: .max))
     }
 

@@ -252,6 +252,11 @@ struct ClaudeCodeProjectQuery: EntityQuery {
     @Dependency private var tokenUsage: TokenUsageStore
     @Dependency private var settings: AppSettings
 
+    /// How old a scan may be to name the projects without reading again:
+    /// running a shortcut resolves its project right before the action
+    /// reads what is new itself.
+    private static let recentScan: TimeInterval = 60
+
     @MainActor
     func entities(for identifiers: [String]) async throws -> [ClaudeCodeProjectEntity] {
         Self.entities(for: identifiers, among: try await projects())
@@ -265,17 +270,30 @@ struct ClaudeCodeProjectQuery: EntityQuery {
     @MainActor
     private func projects() async throws -> [ClaudeCodeProjectEntity] {
         guard settings.readsTokenUsage else { throw ClaudeRingIntentError.tokenUsageOff }
-        await tokenUsage.scan()
-        return Self.projects(in: tokenUsage.records, now: .now)
+        return await Self.projects(readingIfStale: tokenUsage)
+    }
+
+    /// The projects after reading what is new, unless the last scan is
+    /// recent; right after launch, once the first scan is done.
+    @MainActor
+    static func projects(readingIfStale store: TokenUsageStore, now: Date = .now) async -> [ClaudeCodeProjectEntity] {
+        let isRecent = store.lastScan.map { now.timeIntervalSince($0) < recentScan } ?? false
+        if !isRecent {
+            await store.scan()
+        }
+        return projects(in: store, now: now)
     }
 
     /// The projects with answers in the days the action's periods reach,
     /// the most expensive first; answers without a project count for none.
     /// A calendar day more than the statistics' 30: "Diesen Monat" on the
     /// 31st and "30 Tage" later in the day start on the 31st day back.
-    static func projects(in records: [TokenUsageRecord], now: Date, calendar: Calendar = .current) -> [ClaudeCodeProjectEntity] {
-        let statistics = TokenStatistics(records: records, now: now, calendar: calendar, dayCount: TokenStatistics.dayCount + 1)
-        return ProjectFilter.options(in: statistics).map { option in
+    /// Summed up from the store in one pass, without the rest of the
+    /// statistics, which take long on the main actor with many answers.
+    @MainActor
+    static func projects(in store: TokenUsageStore, now: Date, calendar: Calendar = .current) -> [ClaudeCodeProjectEntity] {
+        let options = ProjectFilter.options(in: store, dayCount: TokenStatistics.dayCount + 1, now: now, calendar: calendar)
+        return options.map { option in
             ClaudeCodeProjectEntity(id: option.id, name: option.name, title: option.title)
         }
     }
