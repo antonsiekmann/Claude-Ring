@@ -663,6 +663,36 @@ struct ViewSnapshotTests {
             .padding(20).frame(width: StatisticsView.minimumSize.width), name: "statistics-project-long-name-narrow")
     }
 
+    /// The picture the header shares: for all projects, for one project,
+    /// and with long folder names, which give way in the middle. The card is
+    /// always light, so both halves look the same; the PNG as shared is
+    /// written beside them. Built step by step for the CI's compiler.
+    @Test(.enabled(if: directory != nil))
+    func `Render the statistics as a picture to share`() async throws {
+        let directory: String = try #require(Self.directory)
+        let records: [TokenUsageRecord] = Self.statisticsRecords() + Self.workingTimeRecords()
+        let statistics = TokenStatistics(records: records)
+        let workingTime = WorkingTime(records: records, statistics: statistics)
+        let all = ShareCardContent(statistics: statistics, workingTime: workingTime, projectName: nil)
+        try Self.write(ShareCard(content: all), name: "statistics-share-card")
+        let png: Data = try #require(await ShareCard.pngData(all))
+        try png.write(to: URL(filePath: directory).appending(path: "statistics-share-card-rendered.png"))
+
+        let projectRecords: [TokenUsageRecord] = ProjectFilter.records(records, of: "-Users-me-claude-ring")
+        let projectStatistics = TokenStatistics(records: projectRecords)
+        let projectTime = WorkingTime(records: projectRecords, statistics: projectStatistics)
+        let project = ShareCardContent(statistics: projectStatistics, workingTime: projectTime, projectName: "claude-ring")
+        try Self.write(ShareCard(content: project), name: "statistics-share-card-project")
+
+        let longName = "ein-projekt-mit-einem-wirklich-sehr-langen-ordnernamen"
+        var long: ShareCardContent = all
+        long.topProject?.name = longName
+        try Self.write(ShareCard(content: long), name: "statistics-share-card-long-name")
+        var longProject: ShareCardContent = project
+        longProject.projectName = longName
+        try Self.write(ShareCard(content: longProject), name: "statistics-share-card-project-long-name")
+    }
+
     /// Wide and at the window's minimum width with a day under the pointer,
     /// then without data and while the first scan runs. The daily costs end
     /// with the date of the prices and the link to Anthropic's pricing page.

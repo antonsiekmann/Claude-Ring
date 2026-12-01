@@ -4661,6 +4661,26 @@
         }
       }
     },
+    "Claude Code · letzte %lld Tage" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code · last %lld days"
+          }
+        }
+      }
+    },
+    "zu API-Listenpreisen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "at API list prices"
+          }
+        }
+      }
+    },
     "Der Prompt-Cache hat %@ gespart" : {
       "localizations" : {
         "en" : {
@@ -4767,6 +4787,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Top model: %@ (%@)"
+          }
+        }
+      }
+    },
+    "Teuerstes Projekt" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Top project"
+          }
+        }
+      }
+    },
+    "Teuerstes Modell" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Top model"
           }
         }
       }
@@ -5171,12 +5211,42 @@
         }
       }
     },
-    "Die wichtigsten Zahlen teilen, etwa per Nachrichten oder AirDrop" : {
+    "Teilen" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Share the main numbers, for example with Messages or AirDrop"
+            "value" : "Share"
+          }
+        }
+      }
+    },
+    "Als Bild teilen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share as Image"
+          }
+        }
+      }
+    },
+    "Bild kopieren" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy Image"
+          }
+        }
+      }
+    },
+    "Die wichtigsten Zahlen als Text oder Bild teilen, etwa per Nachrichten oder AirDrop" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share the main numbers as text or as an image, for example with Messages or AirDrop"
           }
         }
       }

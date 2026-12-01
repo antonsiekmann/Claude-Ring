@@ -72,6 +72,7 @@ struct StatisticsContent: View {
         let project = ProjectFilter.option(hasChosen ? chosenProject : initialProject, in: projects)
         let records = ProjectFilter.records(tokenUsage.records, of: project?.id)
         let statistics = project == nil ? all : TokenStatistics(records: records, calendar: calendar)
+        let workingTime = WorkingTime(records: records, statistics: statistics)
         VStack(alignment: .leading, spacing: 16) {
             let summary = statistics.summary(planName: monitor.planName, projectName: project?.name)
             StatisticsHeader(
@@ -81,6 +82,8 @@ struct StatisticsContent: View {
                     NSPasteboard.general.setString(summary, forType: .string)
                 },
                 summary: summary,
+                shareCard: statistics.isEmpty
+                    ? nil : ShareCardContent(statistics: statistics, workingTime: workingTime, projectName: project?.name),
                 projects: projects, project: project, choose: choose
             )
 
@@ -105,7 +108,6 @@ struct StatisticsContent: View {
                 let chart = DailyCostChart(statistics: statistics)
                 DailyCostSection(statistics: statistics, chart: chart, initialSelection: selectedDay, grouping: grouping)
 
-                let workingTime = WorkingTime(records: records, statistics: statistics)
                 if !workingTime.isEmpty {
                     WorkingTimeSection(workingTime: workingTime, initialSelection: selectedDay)
                 }
@@ -198,12 +200,17 @@ private struct StatisticsHeader: View {
     var copySummary: () -> Void = {}
     /// For sharing, as text.
     var summary = ""
+    /// For sharing as a picture; nil without numbers.
+    var shareCard: ShareCardContent?
     /// The projects the window can show on their own, the one it shows, if
     /// any, and how to choose another.
     var projects: [ProjectFilter.Option] = []
     var project: ProjectFilter.Option?
     var choose: (String?) -> Void = { _ in }
     @State private var copied = false
+    @State private var cardImage: ShareCardImage?
+    @Environment(\.locale) private var locale
+    @Environment(\.calendar) private var calendar
 
     var body: some View {
         // Side by side when there is room, else the buttons below the title.
@@ -229,6 +236,18 @@ private struct StatisticsHeader: View {
             guard copied else { return }
             try? await Task.sleep(for: .seconds(2))
             copied = false
+        }
+        .task(id: shareCard) {
+            // Rendered ahead, as the share menu must hold the picture before
+            // anyone chooses it; again only when the numbers change.
+            guard let shareCard else {
+                cardImage = nil
+                return
+            }
+            let image = await ShareCardImage.render(shareCard, locale: locale, calendar: calendar)
+            // Numbers that changed meanwhile are being rendered already.
+            guard !Task.isCancelled else { return }
+            cardImage = image
         }
     }
 
@@ -288,12 +307,9 @@ private struct StatisticsHeader: View {
         }
         .disabled(!canExport)
         .help("Die wichtigsten Zahlen als Text in die Zwischenablage")
-        ShareLink(item: summary) {
-            Label("Zusammenfassung teilen", systemImage: "square.and.arrow.up")
-        }
-        .labelStyle(.iconOnly)
-        .disabled(!canExport)
-        .help("Die wichtigsten Zahlen teilen, etwa per Nachrichten oder AirDrop")
+        StatisticsShareMenu(summary: summary, image: cardImage)
+            .disabled(!canExport)
+            .help("Die wichtigsten Zahlen als Text oder Bild teilen, etwa per Nachrichten oder AirDrop")
         let exportHelp: LocalizedStringKey = project == nil
             ? "Tokens und Kosten pro Tag und Modell als Tabelle sichern"
             : "Tokens und Kosten dieses Projekts pro Tag und Modell als Tabelle sichern"
