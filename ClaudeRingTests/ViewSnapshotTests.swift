@@ -1500,6 +1500,46 @@ struct ViewSnapshotTests {
                        name: "statistics-months-projection")
     }
 
+    /// The months card on the afternoon of 20 November, each month with its
+    /// change against the month before: the running one against October up
+    /// to the 20th at this time, a quiet August at -100 %, none for the
+    /// September after it, for the oldest month, known from its 12th on, and
+    /// for the month after that one. At the window's minimum width and wider.
+    /// Built step by step for the CI's compiler.
+    @Test(.enabled(if: directory != nil))
+    func `Render the month comparisons in the statistics`() throws {
+        let calendar: Calendar = .current
+        let now: Date = try #require(calendar.date(from: DateComponents(year: 2026, month: 11, day: 20, hour: 15)))
+        let today: Date = calendar.startOfDay(for: now)
+        let thisMonth: Date = try #require(calendar.dateInterval(of: .month, for: now)?.start)
+        // The months by how many lie between them and this one, busier or quieter.
+        let pace: [Double] = [1.15, 1.0, 0.8, 0, 1.2, 1.0, 0.9, 1.0]
+        var records: [TokenUsageRecord] = []
+        for offset in (0..<225).reversed() {
+            let day: Date = try #require(calendar.date(byAdding: .day, value: -offset, to: today))
+            let month: Date = try #require(calendar.dateInterval(of: .month, for: day)?.start)
+            let monthsAgo: Int = calendar.dateComponents([.month], from: month, to: thisMonth).month ?? 0
+            let factor: Double = monthsAgo < pace.count ? pace[monthsAgo] : 1
+            guard factor > 0 else { continue }
+            let cost: Double = factor * Double(14 + (offset * 7) % 23)
+            let tokens: Int = Int(cost * 150_000)
+            let date: Date = day.addingTimeInterval(offset == 0 ? 36_000 : 43_200)
+            records.append(TokenUsageRecord(date: date, model: "claude-opus-5-5", counts: TokenCounts(output: tokens), cost: cost))
+        }
+        let coveredSince: Date = try #require(calendar.date(from: DateComponents(year: 2026, month: 4, day: 11, hour: 12)))
+        let ledger = CostLedger(fileURL: nil)
+        ledger.update(from: records, coveredSince: coveredSince, now: now, calendar: calendar)
+        let months: [CostLedger.Month] = ledger.months(now: now, calendar: calendar)
+        let comparisons: [Date: WeekComparison] = ledger.monthComparisons(now: now, calendar: calendar) { span in
+            records.filter { span.contains($0.date) }.reduce(0) { $0 + $1.cost }
+        }
+        let firstDay: Date? = ledger.coveredSinceDate(calendar: calendar)
+        try Self.write(MonthsSection(months: months, coveredSince: firstDay, comparisons: comparisons, now: now).padding(20)
+            .frame(width: StatisticsView.minimumSize.width), name: "statistics-months-comparison-narrow")
+        try Self.write(MonthsSection(months: months, coveredSince: firstDay, comparisons: comparisons, now: now).padding(20)
+            .frame(width: 720), name: "statistics-months-comparison")
+    }
+
     /// The year overview on the afternoon of Tuesday 1 December 2026: busy
     /// weekdays, quieter weekends, a day off now and then, one very expensive
     /// day, nothing collected before February and a stretch in May Claude
@@ -1552,6 +1592,43 @@ struct ViewSnapshotTests {
         try Self.write(YearOverviewSection(days: days, coveredSince: coveredSince, now: now, initialSelection: notCollected)
             .environment(\.calendar, sundays)
             .padding(20).frame(width: 880), name: "statistics-year-sundays")
+    }
+
+    /// The year overview on Tuesday 1 December 2026 with the daily totals of
+    /// the weekdays since 28 October 2025, before the calendar's first week:
+    /// the total names its first day with the year. At the window's minimum
+    /// width and wider. Built step by step for the CI's compiler.
+    @Test(.enabled(if: directory != nil))
+    func `Render the year overview's total over more than a year`() throws {
+        var calendar: Calendar = Calendar(identifier: .gregorian)
+        calendar.locale = Locale(identifier: "de_DE")
+        calendar.timeZone = try #require(TimeZone(identifier: "Europe/Berlin"))
+        calendar.firstWeekday = 2
+        calendar.minimumDaysInFirstWeek = 4
+        let now: Date = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 1, hour: 15)))
+        let today: Date = calendar.startOfDay(for: now)
+        var records: [TokenUsageRecord] = []
+        for offset in (0..<400).reversed() {
+            guard let day: Date = calendar.date(byAdding: .day, value: -offset, to: today) else { continue }
+            let weekday: Int = calendar.component(.weekday, from: day)
+            if weekday == 1 || weekday == 7 { continue }
+            let cost: Double = 12 + Double((offset * 29) % 41)
+            let tokens: Int = Int(cost * 20_000)
+            let date: Date = day.addingTimeInterval(11 * 3_600)
+            records.append(TokenUsageRecord(date: date, model: "claude-opus-5-5", counts: TokenCounts(output: tokens), cost: cost))
+        }
+        let coveredSince: Date = try #require(calendar.date(from: DateComponents(year: 2025, month: 10, day: 27, hour: 12)))
+        let ledger = CostLedger(fileURL: nil)
+        ledger.update(from: records, coveredSince: coveredSince, now: now, calendar: calendar)
+        let days: [String: CostLedger.Day] = ledger.days
+        let firstDay: Date? = ledger.coveredSinceDate(calendar: calendar)
+
+        try Self.write(YearOverviewSection(days: days, coveredSince: firstDay, now: now)
+            .environment(\.calendar, calendar)
+            .padding(20).frame(width: StatisticsView.minimumSize.width), name: "statistics-year-total-narrow")
+        try Self.write(YearOverviewSection(days: days, coveredSince: firstDay, now: now)
+            .environment(\.calendar, calendar)
+            .padding(20).frame(width: 720), name: "statistics-year-total")
     }
 
     /// The weeks card on the afternoon of Wednesday 25 November, each week

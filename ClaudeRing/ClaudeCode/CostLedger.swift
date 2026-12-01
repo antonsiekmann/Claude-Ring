@@ -192,7 +192,8 @@ final class CostLedger {
         return String(format: "%04d-%02d-%02d", day.year ?? 0, day.month ?? 0, day.day ?? 0)
     }
 
-    private static func date(for key: String, calendar: Calendar) -> Date? {
+    /// The midnight a key like "2026-11-30" stands for in the calendar.
+    nonisolated static func date(for key: String, calendar: Calendar) -> Date? {
         let parts = key.split(separator: "-").compactMap { Int($0) }
         guard parts.count == 3 else { return nil }
         return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))

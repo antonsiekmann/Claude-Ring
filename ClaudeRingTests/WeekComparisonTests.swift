@@ -207,7 +207,7 @@ struct WeekComparisonLedgerTests {
 
         let running = try #require(comparisons[thisWeek])
         #expect(running.previousCost == 24)
-        #expect(running.weekHelp == "Vorwoche bis zu diesem Zeitpunkt: \(dollars(24))")
+        #expect(running.help == "Vorwoche bis zu diesem Zeitpunkt: \(dollars(24))")
     }
 
     @Test func `Names what the week before cost in the help`() throws {
@@ -216,8 +216,8 @@ struct WeekComparisonLedgerTests {
         let whole = try #require(comparisons[Berlin.date(11, 2, hour: 0)])
         let running = try #require(comparisons[Berlin.date(11, 23, hour: 0)])
 
-        #expect(whole.weekHelp == "Vorwoche: \(dollars(100))")
-        #expect(running.weekHelp == "Vorwoche bis zu diesem Zeitpunkt: \(dollars(24))")
+        #expect(whole.help == "Vorwoche: \(dollars(100))")
+        #expect(running.help == "Vorwoche bis zu diesem Zeitpunkt: \(dollars(24))")
     }
 
     @Test func `Leaves out weeks known in part and the weeks after them`() {
