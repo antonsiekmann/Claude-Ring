@@ -53,12 +53,12 @@ private struct WeeklyLimitPerWeekChart: View {
                     .opacity(week.isRunning ? 0.55 : 1))
                 .cornerRadius(2)
                 .annotation(position: .top, spacing: 3) {
-                    WeeklyPeakValue(peak: week.peak, isAtLeast: !week.isSeenToTheEnd)
+                    WeeklyPeakValue(peak: week.peak, isAtLeast: week.isAtLeast)
                 }
                 .accessibilityLabel(week.isRunning
                     ? Text("Laufende Woche")
                     : Text("Woche bis \(week.end.formatted(.dateTime.day().month(.wide)))"))
-                .accessibilityValue(WeeklyPeakValue.spoken(peak: week.peak, isAtLeast: !week.isSeenToTheEnd))
+                .accessibilityValue(WeeklyPeakValue.spoken(peak: week.peak, isAtLeast: week.isAtLeast))
             }
         }
         .chartXScale(domain: places)

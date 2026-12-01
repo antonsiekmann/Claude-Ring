@@ -469,6 +469,33 @@ struct WeeklyLimitPlanHintTests {
         #expect(WeeklyLimitPlanHint(perWeek: early, planName: "Pro") == .largerPlanHasMore(.max5x, factor: 5, reached: 2, weeks: 4))
     }
 
+    /// Four weeks seen to their end, and one whose last days went unseen
+    /// at "≥ 22 %": the hint can't say "höchstens 18 %" below that bar.
+    @Test func `Needs every week seen to its end for a smaller plan`() {
+        var recorded: [WeeklyPeakStore.Week] = []
+        for (offset, peak) in [(-4, 10.0), (-3, 12.0), (-2, 15.0), (-1, 18.0)] {
+            recorded.append(week(offset, peak, plan: "Max 20x"))
+        }
+        let unseenEnd: Date = Weeks.end(0)
+        recorded.append(WeeklyPeakStore.Week(end: unseenEnd, peak: 22, planName: "Max 20x",
+                                             lastReading: unseenEnd.addingTimeInterval(-3 * 86_400)))
+        let perWeek = WeeklyLimitPerWeek(recorded: recorded, samples: [], now: Weeks.now)
+
+        #expect(perWeek.weeks.last?.isAtLeast == true)
+        #expect(WeeklyLimitPlanHint(perWeek: perWeek, planName: "Max 20x") == nil)
+    }
+
+    /// Used up on Tuesday, then the Mac slept past the reset: 100 % is all
+    /// there is, not "≥ 100 %".
+    @Test func `Shows a used-up week without "at least"`() {
+        let end: Date = Weeks.end(0)
+        let usedUp = WeeklyPeakStore.Week(end: end, peak: 100, planName: "Pro", lastReading: end.addingTimeInterval(-3 * 86_400))
+        let perWeek = WeeklyLimitPerWeek(recorded: [usedUp], samples: [], now: Weeks.now)
+
+        #expect(perWeek.weeks.last?.isSeenToTheEnd == false)
+        #expect(perWeek.weeks.last?.isAtLeast == false)
+    }
+
     @Test func `Counts only the weeks of the current plan`() {
         // Upgraded from Pro to Max 5x: the weeks on Pro were measured against its smaller limit.
         var recorded: [WeeklyPeakStore.Week] = [week(-7, 100, plan: "Pro"), week(-6, 100, plan: "Pro"), week(-5, 100, plan: "Pro")]

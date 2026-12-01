@@ -29,6 +29,10 @@ struct WeeklyLimitPerWeek: Equatable, Sendable {
 
         /// Recorded and over.
         var isComplete: Bool { peak != nil && !isRunning }
+
+        /// Whether the peak is only what the week reached at least: its last
+        /// hours went unseen. A used-up limit can't have been more.
+        var isAtLeast: Bool { !isSeenToTheEnd && !reachedLimit }
     }
 
     /// A quarter of a year.
@@ -100,16 +104,15 @@ enum WeeklyLimitPlanHint: Equatable, Sendable {
         }
         guard weeks.count >= Self.minimumWeeks else { return nil }
         // Rounded like the bars' values, so that the hint agrees with them.
-        let seen = weeks.filter(\.isSeenToTheEnd)
-        let highestSeen = seen.compactMap(\.peak).map { Int($0.rounded()) }.max() ?? 0
-        // A week seen in part reached its peak at least.
-        let highestAtLeast = weeks.compactMap(\.peak).map { Int($0.rounded()) }.max() ?? 0
+        let highest = weeks.compactMap(\.peak).map { Int($0.rounded()) }.max() ?? 0
         let reached = weeks.filter(\.reachedLimit).count
         // The smaller plan's whole weekly limit is 25 % of Max 20x's for
-        // Max 5x and 20 % of Max 5x's for Pro.
-        if let smaller = plan.smaller, seen.count >= Self.minimumWeeks,
-           highestAtLeast * plan.weeklyLimit < 100 * smaller.weeklyLimit {
-            self = .smallerPlanWouldDo(smaller, highestPercent: highestSeen)
+        // Max 5x and 20 % of Max 5x's for Pro. Only weeks seen to their end
+        // vouch for it: one seen in part may have used more than its bar
+        // shows, and "höchstens" would no longer hold.
+        if let smaller = plan.smaller, weeks.allSatisfy(\.isSeenToTheEnd),
+           highest * plan.weeklyLimit < 100 * smaller.weeklyLimit {
+            self = .smallerPlanWouldDo(smaller, highestPercent: highest)
         } else if let larger = plan.larger, reached >= Self.minimumReached {
             self = .largerPlanHasMore(larger, factor: larger.weeklyLimit / plan.weeklyLimit, reached: reached, weeks: weeks.count)
         } else {

@@ -153,8 +153,7 @@ final class AppSettings {
     }
     /// Whether the transcripts are read at all: for the popover's card, for
     /// a cost or the working time in the menu bar, the daily, weekly or
-    /// project budgets,
-    /// expensive sessions or the summaries.
+    /// project budgets, expensive sessions or the summaries.
     var readsTokenUsage: Bool {
         showsTokenUsage || menuBarValue.readsTranscripts
             || (notificationsEnabled && (dailyBudget != nil || weeklyBudget != nil || expensiveSessionAmount != nil

@@ -63,8 +63,9 @@ Willkommensfenster benutzt hat, bekommt es nach dem Update nicht zu sehen.
   aufgebrauchten Limit vorbehalten. Bei mehreren Sitzungen gilt Gelb vor Koralle vor Grün.
 
   Statt des Anteils kann neben dem Ring auch stehen, was Claude Code heute zu API-Listenpreisen
-  gekostet hätte (`◔ 12 $`, unter 10 $ mit Cent), oder die Zeit bis zum Reset der Sitzung
-  (`◔ 1:23`). Der Ring zeigt dabei weiter, was übrig ist. Einstellbar unter Menüleiste ▸ Wert.
+  gekostet hätte (`◔ 12 $`, unter 10 $ mit Cent), die Zeit bis zum Reset der Sitzung (`◔ 1:23`) oder
+  wie lange Claude Code heute gearbeitet hat (`◔ 1:19`). Der Ring zeigt dabei weiter, was übrig ist.
+  Einstellbar unter Menüleiste ▸ Wert.
 - **Mitteilung, wenn Claude Code wartet:** Wartet eine Sitzung 10 Sekunden lang auf eine Antwort oder
   Freigabe, kommt eine Mitteilung mit dem Projektordner. Eine offene Freigabe meldet Claude Code selbst
   erst nach 6 Sekunden, die Mitteilung kommt dann also etwa 16 Sekunden nach der Frage. Sie verschwindet
@@ -87,6 +88,11 @@ Willkommensfenster benutzt hat, bekommt es nach dem Update nicht zu sehen.
   zu API-Preisen, Tokens und Arbeitszeit des Tages und, soweit der Verlauf der Limits es kennt, wie viel
   vom Wochenlimit heute genutzt wurde. Schläft der Mac zu dieser Uhrzeit, kommt er nach dem Aufwachen;
   hat Claude Code bis dahin nichts getan, kommt keiner. Unter Mitteilungen ▸ Kosten, standardmäßig aus.
+- **Projektbudgets:** Unter Mitteilungen ▸ Kosten bekommt auf Wunsch jedes Projekt der letzten 30 Tage
+  ein eigenes Budget pro Kalendermonat. Kostet es seit dem Monatsersten zu API-Preisen mehr, kommt
+  einmal im Monat „Projektbudget überschritten“ mit Projekt, Kosten und Budget; nach einer Erhöhung kann
+  sie im selben Monat wieder kommen. Ein Klick öffnet die Statistik mit dem Projekt, wo der Tooltip
+  seiner Zeile den Stand nennt, etwa „Budget: 212 von 200 $ in diesem Monat“.
 - **Teure Sitzungen:** Auf Wunsch kommt eine Mitteilung, sobald eine laufende Claude-Code-Sitzung samt
   Subagenten mehr als einen eingestellten Betrag zu API-Preisen gekostet hat, einmal pro Sitzung; ein
   Klick holt ihr Terminal nach vorn. Braucht die Statusanzeige unter Claude Code, standardmäßig aus.
@@ -109,6 +115,10 @@ Willkommensfenster benutzt hat, bekommt es nach dem Update nicht zu sehen.
   erreicht ist („Limit voraussichtlich um 16:40“) oder dass es bis zum Reset reicht; die Wochenkarte
   zeigt dasselbe für die Woche („Aufgebraucht voraussichtlich Mi., 14:00“). Auf Wunsch kommt etwa
   30 Minuten vorher eine Mitteilung.
+- **Tagesanteil der Woche:** Die Wochenkarte nennt, wie viel vom Wochenlimit gleichmäßig verteilt auf
+  heute käme („Gleichmäßig verteilt: heute noch etwa 9 %“): was übrig ist, geteilt durch die Zeit bis
+  zum Reset in Tagen, mindestens einen. Hat der Tag laut Verlauf schon mehr verbraucht, als ihm zu
+  Tagesbeginn zustand, steht dort „Heute schon 12 % genutzt, mehr als gleichmäßig verteilt“.
 - **Tastenkürzel:** Auf Wunsch öffnet und schließt ⌃⌥⌘C (oder ⌃⌥⌘U, ⌃⌥⌘ Leertaste) das Popover aus
   jeder App heraus, ohne Freigabe unter Bedienungshilfen.
 - **Kurzbefehle:** Die Aktionen „Claude-Nutzung abfragen“, „API-Kosten von Claude Code“ (auf Wunsch für
@@ -138,9 +148,9 @@ Willkommensfenster benutzt hat, bekommt es nach dem Update nicht zu sehen.
 | Tab | Inhalt |
 |---|---|
 | Allgemein | Bei der Anmeldung öffnen, Willkommensfenster, Tastenkürzel zum Öffnen (aus, ⌃⌥⌘C, ⌃⌥⌘U oder ⌃⌥⌘ Leertaste), Abrufintervall (1 bis 10 Min., Standard 5 Min.), Updates, gesammelte Daten löschen, vollständig entfernen |
-| Menüleiste | Stil (Ring und Zahl, zwei Balken, nur Zahlen), Limit, Wert (übrig, genutzt, Kosten heute, Kosten der Sitzung, Reset in, Reset der Woche in), Farben, Statuspunkt, Live-Vorschau |
+| Menüleiste | Stil (Ring und Zahl, zwei Balken, nur Zahlen), Limit, Wert (übrig, genutzt, Kosten heute, Kosten der Sitzung, Reset in, Reset der Woche in, Arbeitszeit heute), Farben, Statuspunkt, Live-Vorschau |
 | Popover | Abschnitte ein- und ausblenden |
-| Mitteilungen | Warn- und kritische Schwelle (färben auch Ring und Balken), Wochenlimit, Meldung nach Sitzungs-Reset, Vorwarnung vor dem Sitzungs- und dem Wochenlimit, wartendes Claude Code, fertiges Claude Code (ab 30 Sek. bis 5 Min. Arbeit), Kontext fast voll, Tages- und Wochenbudget, Tagesrückblick (mit Uhrzeit), Wochen- und Monatsrückblick, teure Sitzungen, Claude-Status (Hinweis im Popover, Mitteilung bei neuer Störung), neue Version |
+| Mitteilungen | Warn- und kritische Schwelle (färben auch Ring und Balken), Wochenlimit, Meldung nach Sitzungs-Reset, Vorwarnung vor dem Sitzungs- und dem Wochenlimit, wartendes Claude Code, fertiges Claude Code (ab 30 Sek. bis 5 Min. Arbeit), Kontext fast voll, Tages- und Wochenbudget, Projektbudgets pro Monat, Tagesrückblick (mit Uhrzeit), Wochen- und Monatsrückblick, teure Sitzungen, Claude-Status (Hinweis im Popover, Mitteilung bei neuer Störung), neue Version |
 | Claude Code | Statusanzeige einrichten oder entfernen, Token-Status (Einrichten geht auch direkt im Tab Menüleiste und im Popover) |
 | Statistik (eigenes Fenster) | Monatspreis deines Abos für den Vergleich mit den API-Preisen |
 
@@ -263,7 +273,7 @@ Protokollen, Preisen und Grenzen wie die Karte „Token-Verbrauch“ und lässt 
   „Projekte“ wählt es ebenso. Kosten pro Tag, Arbeitszeit, Branches, Modelle, „Was wäre, wenn …“, Sitzungen,
   teuerste Antworten, Prompt-Cache und die Heatmap zeigen dann nur dessen Antworten. „Projekte“, „Wert deines Abos“ und die
   Karten aus den Tagessummen sind so lange ausgeblendet, denn Abo und Tagessummen lassen sich nicht nach
-  Projekt aufteilen; der Verlauf der Limits bleibt. Zusammenfassung, CSV-Export und PDF-Bericht gelten
+  Projekt aufteilen; der Verlauf der Limits bleibt. Zusammenfassung, beide CSV-Exporte und PDF-Bericht gelten
   dann für das Projekt. Antworten ohne Projektordner zählen nur unter „Alle Projekte“.
 - **Kosten pro Tag:** gestapelte Balken nach Modell, darüber die Summe der 30 Tage, heute und die
   Tokens. Die vier teuersten Modelle haben eine eigene Farbe, die übrigen stehen grau unter „Andere“.
@@ -278,6 +288,10 @@ Protokollen, Preisen und Grenzen wie die Karte „Token-Verbrauch“ und lässt 
   Arbeitstag, dazu die Kosten pro Arbeitsstunde zu API-Listenpreisen und ein Balken pro Tag. Gezählt
   werden die Abstände zwischen aufeinanderfolgenden Antworten derselben Sitzung, Subagenten
   eingeschlossen; ein Abstand über 5 Minuten ist eine Pause, gleichzeitige Sitzungen zählen jede für sich.
+  Darunter zeigt der Tagesverlauf für den Tag unter dem Zeiger, sonst für heute, wann Claude Code an
+  welchem Projekt gearbeitet hat: eine Zeile pro Projekt mit Balken von 0 bis 24 Uhr. „Nach Projekt“
+  nennt die Arbeitszeit jedes Projekts in den 30 Tagen mit ihrem Anteil; die Projekte ergeben zusammen
+  die Arbeitszeit der 30 Tage.
 - **Wert deines Abos:** etwa „30 Tage zu API-Preisen: 1.840 $ – das 9-Fache deines Abos“. Den
   Monatspreis in US-Dollar trägst du im Fenster ein. Ohne Eintrag gilt der Listenpreis von Pro (20 $),
   Max 5x (100 $) oder Max 20x (200 $); bei anderen Plänen erscheint der Vergleich erst mit einem Preis.
@@ -302,7 +316,7 @@ Protokollen, Preisen und Grenzen wie die Karte „Token-Verbrauch“ und lässt 
   Tag; ein nicht erfasster Tag beendet eine Serie. Der Zeiger auf einem Tag zeigt Datum und Kosten.
 - **Projekte und Modelle:** Kosten, Tokens und Anteil, die teuersten zuerst. Ein Projekt heißt nach dem
   Ordner, in dem Claude Code gestartet wurde (der kürzeste Arbeitsordner in seinen Protokollen); der
-  Tooltip nennt den Pfad und die Tokens nach Art.
+  Tooltip nennt den Pfad und die Tokens nach Art, bei einem Projekt mit Budget auch den Stand des Monats.
 - **Branches:** was Claude Code auf jedem Git-Branch gekostet hat, mit Tokens und Anteil, die
   teuersten zuerst; die sechs teuersten einzeln, die übrigen in einer Zeile. Jede Antwort zählt für den
   Branch, den Claude Code mit ihr ins Protokoll schreibt (`gitBranch`), eine Sitzung mit Branch-Wechsel
@@ -347,7 +361,8 @@ Protokollen, Preisen und Grenzen wie die Karte „Token-Verbrauch“ und lässt 
   ein größerer mehr Spielraum gäbe, mit Wochenlimits etwa im Verhältnis Pro 1, Max 5x 5 und Max 20x 20.
   Sitzungslimits zählen nicht mit, und die tatsächlichen Limits von Anthropic können abweichen. Wochen
   mit einem Planwechsel zählen nicht für den Hinweis. „≥“ vor einem Wert heißt, dass Claude Ring die
-  letzten Stunden vor dem Reset nicht gesehen hat; solche Wochen sprechen nicht für einen kleineren Plan.
+  letzten Stunden vor dem Reset nicht gesehen hat; einen kleineren Plan schlägt der Hinweis nur vor, wenn
+  jede der Wochen bis zu ihrem Ende gesehen wurde.
 - **Störungen bei Claude:** die Vorfälle, die status.claude.com in den letzten 30 Tagen gemeldet hat,
   die neuesten zuerst, mit Name, Auswirkung (Symbol und Farbe wie beim Hinweis im Popover), Beginn und
   Ende oder „läuft noch“, Dauer und den betroffenen Teilen wie claude.ai oder Claude Code; darüber die
@@ -364,6 +379,9 @@ Protokollen, Preisen und Grenzen wie die Karte „Token-Verbrauch“ und lässt 
   Projekt.
 - **Als CSV exportieren …:** eine Zeile pro Tag und Modell mit Datum (ISO 8601), Modell, Eingabe,
   Ausgabe, Cache-Schreiben, Cache-Lesen und Kosten in US-Dollar, mit Punkt als Dezimalzeichen.
+- **Arbeitszeit als CSV exportieren …:** eine Zeile pro Tag und Projekt mit Datum (ISO 8601), Projekt,
+  Arbeitszeit in Stunden mit zwei Nachkommastellen und den Kosten des Projekts an dem Tag zu
+  API-Listenpreisen, etwa um einem Kunden die Zeit in Rechnung zu stellen.
 - **Bericht als PDF sichern …:** ein Bericht der 30 Tage auf A4-Seiten, etwa für eine Spesenabrechnung
   oder um die Kosten einem Kunden in Rechnung zu stellen: Zeitraum, Projekt, Erstellungsdatum und Plan,
   Kosten zu API-Listenpreisen, Tokens, Arbeitszeit, Antworten und Sitzungen, die Kosten pro Tag nach

@@ -57,8 +57,8 @@ Applications. Open it again any time via **right-click ▸ Setup…** or **Setti
   over coral over green.
 
   Instead of the share, the number next to the ring can show what Claude Code would have cost today
-  at API list prices (`◔ $12`, with cents below $10) or the time until the session resets
-  (`◔ 1:23`); the ring keeps showing what is left. Choose it under Settings ▸ Menu Bar ▸ Value.
+  at API list prices (`◔ $12`, with cents below $10), the time until the session resets (`◔ 1:23`) or
+  how long Claude Code worked today (`◔ 1:19`); the ring keeps showing what is left. Choose it under Settings ▸ Menu Bar ▸ Value.
 - **Notification when Claude Code is waiting:** when a session has been waiting 10 seconds for an
   answer or approval, a notification names its project folder. Claude Code itself reports an open
   approval only after 6 seconds, so for approvals the notification comes about 16 seconds after the
@@ -81,6 +81,11 @@ Applications. Open it again any time via **right-click ▸ Setup…** or **Setti
   its tokens and working time and, as far as the limits' history knows, how much of the weekly limit
   was used today. If the Mac is asleep at that time, it comes after waking; if Claude Code hasn't done
   anything by then, none arrives. Under Notifications ▸ Cost, off by default.
+- **Project budgets:** under Notifications ▸ Cost, any project of the last 30 days can get a budget of
+  its own per calendar month. When its cost at API prices since the first of the month passes it,
+  “Project budget exceeded” comes once that month; after the budget is raised it can come again the same
+  month. Clicking it opens the statistics with the project chosen, where its row's tooltip shows the
+  month so far, such as “Budget: 212 of $200 this month”.
 - **Expensive sessions:** optionally, a notification comes once per session when a running Claude Code
   session, subagents included, cost more than an amount you set at API prices; clicking it brings its
   terminal forward. Needs the status display under Claude Code, off by default.
@@ -100,6 +105,10 @@ Applications. Open it again any time via **right-click ▸ Setup…** or **Setti
 - **Forecast:** below the session ring, when the limit will likely be reached at the pace so far
   (“Limit expected at 4:40 PM”) or that it lasts until the reset; the weekly card does the same for the
   week (“Expected to run out Wed 2:00 PM”). Optionally, a notification comes about 30 minutes ahead.
+- **Daily allowance:** the weekly card shows how much of the weekly limit today gets when the rest is
+  spread evenly (“Spread evenly: about 9% for today”): what is left, divided by the time until the
+  reset in days, at least one. If today has already used more than its share as the day began, it says
+  “Already used 12% today, more than an even spread allows”.
 - **Keyboard shortcut:** if you like, ⌃⌥⌘C (or ⌃⌥⌘U, ⌃⌥⌘ Space) opens and closes the popover from any
   app, without an Accessibility permission. Off by default; turn it on under Settings ▸ General.
 - **Shortcuts:** the actions “Get Claude Usage”, “Claude Code API Cost” (optionally for one project),
@@ -240,7 +249,7 @@ as the “Token usage” card, and it can be resized.
   as well. Cost per day, working time, branches, models, “What if…”, sessions, most expensive answers, prompt cache and the heat map then
   show only its answers. “Projects”, “Your subscription's value” and the cards from the daily totals
   are hidden meanwhile, as the subscription and the daily totals can't be split by project; the limits'
-  history stays. The summary, the CSV export and the PDF report then cover the project. Answers without a project
+  history stays. The summary, both CSV exports and the PDF report then cover the project. Answers without a project
   folder count only under “All Projects”.
 - **Cost per day:** bars stacked by model, with the 30-day total, today and the tokens above them. The
   four most expensive models get a color each, the others show in gray as “Other”. Resting the pointer
@@ -253,7 +262,10 @@ as the “Token usage” card, and it can be resized.
 - **Working time:** how long Claude Code worked, in the 30 days, today and on average per working day,
   the cost per working hour at API list prices and a bar per day. It adds up the gaps between
   consecutive answers of the same session, subagents included; a gap over 5 minutes is a pause, and
-  sessions at the same time count each on their own.
+  sessions at the same time count each on their own. Below it, the timeline of the day under the
+  pointer, or of today, shows when Claude Code worked on which project: a row per project with bars
+  from 0:00 to 24:00. “By project” lists each project's working time in the 30 days with its share;
+  together they add up to the 30 days' working time.
 - **Your subscription’s value:** for example “30 days at API prices: $1,840 – 9 times your
   subscription”. You enter the monthly price in US dollars in the window. Without one, the list price
   of Pro ($20), Max 5x ($100) or Max 20x ($200) applies; for other plans the comparison appears once
@@ -277,7 +289,8 @@ as the “Token usage” card, and it can be resized.
   ends a streak. Resting the pointer on a day shows its date and cost.
 - **Projects and models:** cost, tokens and share, the most expensive first. A project is named after
   the folder Claude Code was started in (the shortest working folder in its transcripts); the tooltip
-  shows the path and the tokens by kind.
+  shows the path and the tokens by kind, and for a project with a budget how much of it this month has
+  used.
 - **Branches:** what Claude Code cost on each git branch, with tokens and share, the most expensive
   first; the six most expensive get a row each, the others share one. Each answer counts for the branch
   Claude Code writes into its transcript with it (`gitBranch`), so a session that switched branches is
@@ -321,7 +334,7 @@ as the “Token usage” card, and it can be resized.
   would give more room, taking the weekly limits as roughly Pro 1, Max 5x 5 and Max 20x 20. Session
   limits aren't included, and Anthropic's actual limits may differ. Weeks with a change of plan don't
   count for the hint. “≥” before a value means Claude Ring didn't see the last hours before the reset;
-  such weeks don't speak for a smaller plan.
+  the hint suggests a smaller plan only when every one of the weeks was seen to its end.
 - **Incidents at Claude:** the incidents status.claude.com reported in the last 30 days, newest first,
   with name, impact (symbol and color as in the popover's note), start and end or “ongoing”, duration
   and the affected parts such as claude.ai or Claude Code; above them how many there were, their total
@@ -337,6 +350,9 @@ as the “Token usage” card, and it can be resized.
   always light. With a project chosen, all of it covers the project.
 - **Export as CSV…:** one line per day and model with the date (ISO 8601), model, input, output, cache
   writes, cache reads and the cost in US dollars, with a dot as the decimal separator.
+- **Export Working Time as CSV…:** one line per day and project with the date (ISO 8601), the
+  project, the working time in hours with two decimals and the project's cost that day at API list
+  prices, for example to bill a client for the time.
 - **Save Report as PDF…:** a report of the 30 days on A4 pages, for an expense report or to bill a
   client: period, project, creation date and plan, cost at API list prices, tokens, working time,
   answers and sessions, the cost per day by model, tables per model and project with totals, and the

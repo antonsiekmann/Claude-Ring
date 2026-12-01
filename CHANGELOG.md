@@ -66,6 +66,12 @@ Release-Job ab.
 - Statistik: „Bericht als PDF sichern …“ legt einen Bericht der 30 Tage als PDF ab, etwa für eine
   Spesenabrechnung, auf Wunsch für ein Projekt.
 - Statistik: Die Karte „Störungen bei Claude“ zeigt die Vorfälle der letzten 30 Tage laut Statusseite.
+- Statistik: Die Karte „Arbeitszeit“ zeigt die Arbeitszeit pro Projekt und den Tagesverlauf; „Arbeitszeit
+  als CSV exportieren …“ schreibt Stunden und Kosten pro Tag und Projekt, etwa für eine Abrechnung.
+- Popover: Die Wochenkarte nennt den Tagesanteil des Wochenlimits („Gleichmäßig verteilt: heute noch etwa
+  9 %“); die Menüleiste kann „Arbeitszeit heute“ zeigen.
+- Mitteilungen ▸ Kosten: „Projektbudgets“ melden sich einmal im Monat, wenn ein Projekt sein Budget
+  überschreitet.
 
 ### Behoben
 
