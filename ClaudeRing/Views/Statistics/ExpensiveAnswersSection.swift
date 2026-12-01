@@ -7,9 +7,9 @@ import SwiftUI
 /// transcript in Finder.
 struct ExpensiveAnswersSection: View {
     let answers: ExpensiveAnswers
-    /// Claude Code's projects folder, where the transcripts are looked for;
-    /// nil leaves the context menu out.
-    var projects: URL?
+    /// Claude Code's projects folders, where the transcripts are looked for;
+    /// none leaves the context menu out.
+    var projects: [URL] = []
     /// The days of the period the answers are from.
     var dayCount = TokenStatistics.dayCount
     @Environment(\.calendar) private var calendar
@@ -35,8 +35,8 @@ struct ExpensiveAnswersSection: View {
                     let record = answer.record
                     // Looked up whenever the card is drawn, like the sessions'
                     // transcripts: Claude Code deletes old ones.
-                    let transcript = projects.flatMap { folder in
-                        record.sessionID.flatMap { SessionTranscript.url(ofSession: $0, projectKey: record.projectKey, in: folder) }
+                    let transcript = record.sessionID.flatMap {
+                        SessionTranscript.url(ofSession: $0, projectKey: record.projectKey, in: projects)
                     }
                     GridRow {
                         VStack(alignment: .leading, spacing: 1) {

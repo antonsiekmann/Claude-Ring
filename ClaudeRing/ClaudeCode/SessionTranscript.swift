@@ -1,16 +1,28 @@
 import Foundation
 
 /// Finds the transcript Claude Code writes for a session,
-/// `~/.claude/projects/<project key>/<session id>.jsonl`, to show it in
-/// Finder. Looks at names only: a transcript is never opened here.
+/// `~/.claude/projects/<project key>/<session id>.jsonl` or the same in the
+/// projects folder of another profile, to show it in Finder. Looks at names
+/// only: a transcript is never opened here.
 enum SessionTranscript {
-    /// The transcript of the session `sessionID` in the projects folder
-    /// `projects`; nil when there is none, such as before the session's first
-    /// prompt or after Claude Code deleted old transcripts. With the project
-    /// key only that project's folder counts; without it, any project's.
-    static func url(ofSession sessionID: String, projectKey: String?, in projects: URL) -> URL? {
+    /// The transcript of the session `sessionID` in the projects folders
+    /// `folders`, the first folder first, like the scanner counts its copy
+    /// of an answer; nil when there is none, such as before the session's
+    /// first prompt or after Claude Code deleted old transcripts. With the
+    /// project key only that project's folders count; without it, any
+    /// project's.
+    static func url(ofSession sessionID: String, projectKey: String?, in folders: [URL]) -> URL? {
         guard isPlainName(sessionID) else { return nil }
         let name = "\(sessionID).jsonl"
+        for projects in folders {
+            if let url = url(named: name, projectKey: projectKey, in: projects) {
+                return url
+            }
+        }
+        return nil
+    }
+
+    private static func url(named name: String, projectKey: String?, in projects: URL) -> URL? {
         // Resolved like the scanner does: the projects folder may be a link
         // to another disk.
         let projects = projects.resolvingSymlinksInPath()
@@ -47,13 +59,20 @@ enum SessionTranscript {
 @MainActor
 final class SessionTranscriptCache {
     private var found: [String: URL] = [:]
+    /// The folders the transcripts were found in.
+    private var folders: [URL] = []
 
-    /// The existing transcripts of `sessions`, by session id.
-    func transcripts(of sessions: [(id: String, projectKey: String?)], in projects: URL) -> [String: URL] {
+    /// The existing transcripts of `sessions` in the projects folders `folders`, by session id.
+    func transcripts(of sessions: [(id: String, projectKey: String?)], in folders: [URL]) -> [String: URL] {
+        // A folder taken out of the list takes its transcripts along.
+        if folders != self.folders {
+            found = [:]
+            self.folders = folders
+        }
         var transcripts: [String: URL] = [:]
         for session in sessions {
             transcripts[session.id] = found[session.id]
-                ?? SessionTranscript.url(ofSession: session.id, projectKey: session.projectKey, in: projects)
+                ?? SessionTranscript.url(ofSession: session.id, projectKey: session.projectKey, in: folders)
         }
         // Only the sessions shown: the app runs for weeks.
         found = transcripts

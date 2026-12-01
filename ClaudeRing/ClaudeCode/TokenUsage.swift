@@ -43,7 +43,8 @@ struct TokenUsageRecord: Equatable, Sendable {
     /// The Claude Code session the answer belongs to.
     var sessionID: String?
     /// The folder of the session's transcripts under `~/.claude/projects`,
-    /// which stands for the folder the session was started in.
+    /// which stands for the folder the session was started in. The same
+    /// name in the projects folder of another profile is the same project.
     var projectKey: String?
     /// The working folder at the time of the answer.
     var cwd: String?

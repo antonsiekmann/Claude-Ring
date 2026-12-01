@@ -2,6 +2,7 @@ import AppKit
 import SwiftUI
 
 struct ClaudeCodeSettingsView: View {
+    let settings: AppSettings
     let monitor: UsageMonitor
     let installer: HookInstaller
     let sessions: ClaudeSessionStore
@@ -9,10 +10,111 @@ struct ClaudeCodeSettingsView: View {
     var body: some View {
         Form {
             HookSection(installer: installer, lastEventDate: sessions.lastEventDate)
+            TranscriptFoldersSection(settings: settings)
             CredentialSection(planName: monitor.planName, tokenExpiry: monitor.tokenExpiry)
         }
         .formStyle(.grouped)
         .onAppear { installer.refresh() }
+    }
+}
+
+/// The config folders of further Claude Code profiles, whose transcripts
+/// count along with those in `~/.claude/projects`: a row per folder, then a
+/// button that adds folders chosen in an open panel. Internal for tests.
+struct TranscriptFoldersSection: View {
+    let settings: AppSettings
+
+    var body: some View {
+        Section {
+            ForEach(settings.extraTranscriptFolders, id: \.self) { folder in
+                // Looked at with every redraw: a profile's first session
+                // creates its projects folder only later.
+                TranscriptFolderRow(folder: folder, status: TranscriptFolders.status(of: folder), remove: { remove(folder) })
+            }
+            LabeledContent {
+                Button("Ordner hinzufügen …", action: chooseFolders)
+            } label: {
+                if settings.extraTranscriptFolders.isEmpty {
+                    Text("Keine weiteren Ordner")
+                        .foregroundStyle(.secondary)
+                }
+            }
+        } header: {
+            Text("Weitere Protokollordner")
+        } footer: {
+            // The paths as they are: in the key, Markdown would take the two
+            // tildes for a strikethrough.
+            Text("Claude Ring liest immer „\(Text(verbatim: "~/.claude/projects"))“. Nutzt du Claude Code mit einem weiteren Profil, etwa mit „\(Text(verbatim: "CLAUDE_CONFIG_DIR=~/.claude-work"))“, füge dessen Ordner hinzu; die Protokolle liegen in seinem Unterordner „projects“. Popover, Statistik, Mitteilungen und Kurzbefehle zählen alle Ordner zusammen: Dasselbe Projekt in zwei Profilen gilt als ein Projekt, und eine Antwort, die in zwei Ordnern liegt, zählt nur einmal.")
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private func remove(_ folder: URL) {
+        settings.extraTranscriptFolders.removeAll { $0 == folder }
+    }
+
+    /// Asks for folders in a sheet on the settings window, starting in the
+    /// home folder, where profiles' folders usually are.
+    private func chooseFolders() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = true
+        // A profile's folder starts with a dot, like ~/.claude-work.
+        panel.showsHiddenFiles = true
+        panel.directoryURL = FileManager.default.homeDirectoryForCurrentUser
+        panel.prompt = String(localized: "Hinzufügen")
+        panel.message = String(localized: "Wähle den Ordner eines weiteren Claude-Code-Profils, etwa „~/.claude-work“. Claude Ring liest die Protokolle in seinem Unterordner „projects“.")
+        let settings = settings
+        Task {
+            let response = if let window = NSApp.keyWindow {
+                await panel.beginSheetModal(for: window)
+            } else {
+                await panel.begin()
+            }
+            guard response == .OK else { return }
+            settings.extraTranscriptFolders = TranscriptFolders.adding(panel.urls, to: settings.extraTranscriptFolders)
+        }
+    }
+}
+
+/// One added folder: its path, a warning while Claude Ring finds no
+/// transcripts in it, and a button to remove it.
+private struct TranscriptFolderRow: View {
+    let folder: URL
+    let status: TranscriptFolders.Status
+    let remove: () -> Void
+
+    var body: some View {
+        let path = TranscriptFolders.displayPath(of: folder)
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: path)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .help(folder.path)
+                switch status {
+                case .ready:
+                    EmptyView()
+                case .withoutProjects:
+                    Label("Kein Unterordner „projects“: Hier findet Claude Ring keine Protokolle.", systemImage: "exclamationmark.triangle")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                case .missing:
+                    Label("Ordner nicht gefunden", systemImage: "exclamationmark.triangle")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                }
+            }
+            Spacer(minLength: 12)
+            Button(action: remove) {
+                Image(systemName: "minus.circle.fill")
+            }
+            .buttonStyle(.borderless)
+            .foregroundStyle(.secondary)
+            .help("Ordner entfernen")
+            .accessibilityLabel(Text("„\(path)“ entfernen"))
+        }
     }
 }
 

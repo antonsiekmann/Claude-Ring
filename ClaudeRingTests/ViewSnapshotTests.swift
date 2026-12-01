@@ -40,6 +40,7 @@ struct ViewSnapshotTests {
             ("settings-notifications", AnyView(NotificationSettingsView(settings: settings, notifier: notifier))),
             ("settings-costs", AnyView(CostSettingsView(settings: settings))),
             ("settings-claudecode", AnyView(ClaudeCodeSettingsView(
+                settings: settings,
                 monitor: monitor,
                 installer: HookInstaller(paths: .init(home: FileManager.default.temporaryDirectory.appending(path: "home-\(UUID())"))),
                 sessions: sessions
@@ -601,7 +602,7 @@ struct ViewSnapshotTests {
         let updater = AppUpdater(settings: settings, defaults: store.defaults)
         try Self.write(UsagePopoverView(monitor: UsageMonitor(settings: settings), settings: settings, sessions: sessions, updater: updater,
                                         openSettings: {}, tokenUsage: tokens), name: "popover-session-usage")
-        try Self.write(ClaudeSessionsCard(sessions: sessions.sessions, tokenUsage: tokens, projects: projects)
+        try Self.write(ClaudeSessionsCard(sessions: sessions.sessions, tokenUsage: tokens, projects: [projects])
             .padding(UsagePopoverView.padding)
             .frame(width: 340)
             .containerShape(.rect(cornerRadius: UsagePopoverView.containerRadius)), name: "sessions-card-usage")
@@ -620,7 +621,7 @@ struct ViewSnapshotTests {
             try FileManager.default.createDirectory(at: transcript.deletingLastPathComponent(), withIntermediateDirectories: true)
             try Data().write(to: transcript)
         }
-        try Self.write(SessionsSection(statistics: statistics, projects: folder.url).padding(20)
+        try Self.write(SessionsSection(statistics: statistics, projects: [folder.url]).padding(20)
             .frame(width: StatisticsView.minimumSize.width), name: "statistics-sessions")
     }
 
@@ -747,9 +748,9 @@ struct ViewSnapshotTests {
             try FileManager.default.createDirectory(at: transcript.deletingLastPathComponent(), withIntermediateDirectories: true)
             try Data().write(to: transcript)
         }
-        try Self.write(ExpensiveAnswersSection(answers: answers, projects: folder.url).padding(20)
+        try Self.write(ExpensiveAnswersSection(answers: answers, projects: [folder.url]).padding(20)
             .frame(width: StatisticsView.minimumSize.width), name: "statistics-answers-narrow")
-        try Self.write(ExpensiveAnswersSection(answers: answers, projects: folder.url).padding(20).frame(width: 720),
+        try Self.write(ExpensiveAnswersSection(answers: answers, projects: [folder.url]).padding(20).frame(width: 720),
                        name: "statistics-answers")
     }
 

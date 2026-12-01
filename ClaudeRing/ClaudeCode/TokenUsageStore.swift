@@ -2,12 +2,13 @@ import Foundation
 import Observation
 import OSLog
 
-/// Reads Claude Code's transcripts (`~/.claude/projects`, subagents and
-/// workflows included) and keeps the usage of every answer. Each scan reads
-/// only what was appended since the last one; the first scan reads the
-/// files of the retention period once. Prompts and other contents are never
-/// decoded: a line is only parsed when it mentions both `"usage"` and
-/// `"assistant"`, and only the usage fields are kept.
+/// Reads Claude Code's transcripts (`~/.claude/projects` and the projects
+/// folders of further profiles, subagents and workflows included) and keeps
+/// the usage of every answer. Each scan reads only what was appended since
+/// the last one; the first scan reads the files of the retention period
+/// once. Prompts and other contents are never decoded: a line is only parsed
+/// when it mentions both `"usage"` and `"assistant"`, and only the usage
+/// fields are kept.
 actor TranscriptScanner {
     /// How far each file was read: up to the end of the last complete line,
     /// and which file that was, to notice a file replaced under the same name.
@@ -17,7 +18,8 @@ actor TranscriptScanner {
     }
 
     private var progress: [URL: Progress] = [:]
-    /// Keyed by message and request, so repeated answers count once.
+    /// Keyed by message and request, so repeated answers count once, also
+    /// when two folders hold the same transcript.
     private var keyed: [String: TokenUsageRecord] = [:]
     private var unkeyed: [TokenUsageRecord] = []
     /// One copy of each branch name, shared by all answers on that branch:
@@ -25,13 +27,20 @@ actor TranscriptScanner {
     private var branchNames: Set<String> = []
     private var isScanning = false
 
-    private let directory: URL
+    /// The projects folders, the standard one first: of an answer in two of
+    /// them, the first folder's copy counts.
+    private let directories: [URL]
     /// Grows only for a line longer than this.
     private static let bufferSize = 1 << 20
     private static let needles = [Array(#""usage""#.utf8), Array(#""assistant""#.utf8)]
 
+    init(directories: [URL]) {
+        self.directories = directories
+    }
+
+    /// One projects folder alone.
     init(directory: URL) {
-        self.directory = directory
+        self.init(directories: [directory])
     }
 
     /// How many branch names the kept answers share. Internal for tests.
@@ -47,40 +56,47 @@ actor TranscriptScanner {
         isScanning = true
         defer { isScanning = false }
 
-        var pending: [(url: URL, offset: UInt64)] = []
-        let rootPath = directory.resolvingSymlinksInPath().path + "/"
+        var pending: [(url: URL, offset: UInt64, projectKey: String?)] = []
         var current: [URL: Progress] = [:]
-        for file in Self.transcriptFiles(in: directory, modifiedSince: cutoff) {
-            var offset = progress[file.url]?.offset ?? 0
-            // A replaced or shortened file is read again from the start;
-            // answers read before are recognized by their key.
-            if file.size < offset || progress[file.url]?.fileID != file.id {
-                offset = 0
-            }
-            current[file.url] = Progress(offset: offset, fileID: file.id)
-            if file.size > offset {
-                pending.append((file.url, offset))
+        var roots: Set<String> = []
+        for directory in directories {
+            // The enumerator lists nothing for a symbolic link, such as a
+            // projects folder moved to another disk; resolved on every scan.
+            let root = directory.resolvingSymlinksInPath()
+            // A folder linked to one read before is read once.
+            guard roots.insert(root.path).inserted else { continue }
+            let rootPath = root.path + "/"
+            for file in Self.transcriptFiles(in: root, modifiedSince: cutoff) where current[file.url] == nil {
+                var offset = progress[file.url]?.offset ?? 0
+                // A replaced or shortened file is read again from the start;
+                // answers read before are recognized by their key.
+                if file.size < offset || progress[file.url]?.fileID != file.id {
+                    offset = 0
+                }
+                current[file.url] = Progress(offset: offset, fileID: file.id)
+                if file.size > offset {
+                    pending.append((file.url, offset, Self.projectKey(of: file.url, under: rootPath)))
+                }
             }
         }
 
-        let results = await withTaskGroup(of: (URL, UInt64, [TranscriptLine.Usage]).self) { group in
-            for (url, offset) in pending {
-                // The first folder below the root stands for the session's project.
-                // Both paths resolved alike: the enumerator may report /private/var
-                // where the resolved root says /var.
-                let path = url.resolvingSymlinksInPath().path
-                let projectKey = path.hasPrefix(rootPath)
-                    ? path.dropFirst(rootPath.count).split(separator: "/").first.map(String.init) : nil
-                group.addTask { Self.read(url, from: offset, projectKey: projectKey) }
+        let results = await withTaskGroup(of: (Int, UInt64, [TranscriptLine.Usage]).self) { group in
+            for (index, file) in pending.enumerated() {
+                group.addTask {
+                    let (offset, usages) = Self.read(file.url, from: file.offset, projectKey: file.projectKey)
+                    return (index, offset, usages)
+                }
             }
-            var results: [(URL, UInt64, [TranscriptLine.Usage])] = []
+            var results: [(Int, UInt64, [TranscriptLine.Usage])] = []
             for await result in group {
                 results.append(result)
             }
-            return results
+            // In the order of the folders rather than as the reads finish:
+            // the first folder's copy of an answer counts, on every launch.
+            return results.sorted { $0.0 < $1.0 }
         }
-        for (url, offset, usages) in results {
-            current[url]?.offset = offset
+        for (index, offset, usages) in results {
+            current[pending[index].url]?.offset = offset
             for usage in usages {
                 add(usage)
             }
@@ -100,12 +116,22 @@ actor TranscriptScanner {
         (Array(keyed.values) + unkeyed).filter { $0.date >= cutoff }.sorted { $0.date < $1.date }
     }
 
+    /// The first folder below the projects folder stands for the session's
+    /// project, in every profile alike: the same project in two profiles is
+    /// one. Both paths resolved alike: the enumerator may report /private/var
+    /// where the resolved root says /var.
+    private static func projectKey(of url: URL, under rootPath: String) -> String? {
+        let path = url.resolvingSymlinksInPath().path
+        guard path.hasPrefix(rootPath) else { return nil }
+        return path.dropFirst(rootPath.count).split(separator: "/").first.map(String.init)
+    }
+
+    /// The transcripts below `directory`, a projects folder with its links
+    /// resolved; none for a folder that isn't there.
     private static func transcriptFiles(in directory: URL, modifiedSince cutoff: Date) -> [(url: URL, size: UInt64, id: UInt64?)] {
         let keys: [URLResourceKey] = [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey, .fileIdentifierKey]
-        // The enumerator lists nothing for a symbolic link, such as a
-        // projects folder moved to another disk; resolved on every scan.
         guard let enumerator = FileManager.default.enumerator(
-            at: directory.resolvingSymlinksInPath(), includingPropertiesForKeys: keys, options: [.skipsPackageDescendants]
+            at: directory, includingPropertiesForKeys: keys, options: [.skipsPackageDescendants]
         ) else { return [] }
         var result: [(url: URL, size: UInt64, id: UInt64?)] = []
         for case let url as URL in enumerator where url.pathExtension == "jsonl" {
@@ -122,11 +148,11 @@ actor TranscriptScanner {
     /// Reads the complete lines after `offset`. Returns the offset after the
     /// last of them and the answers found. A line Claude Code is still
     /// writing waits for the next scan.
-    private static func read(_ url: URL, from offset: UInt64, projectKey: String?) -> (URL, UInt64, [TranscriptLine.Usage]) {
+    private static func read(_ url: URL, from offset: UInt64, projectKey: String?) -> (UInt64, [TranscriptLine.Usage]) {
         let descriptor = Darwin.open(url.path, O_RDONLY)
-        guard descriptor >= 0 else { return (url, offset, []) }
+        guard descriptor >= 0 else { return (offset, []) }
         defer { Darwin.close(descriptor) }
-        guard Darwin.lseek(descriptor, off_t(offset), SEEK_SET) >= 0 else { return (url, offset, []) }
+        guard Darwin.lseek(descriptor, off_t(offset), SEEK_SET) >= 0 else { return (offset, []) }
 
         let decoder = JSONDecoder()
         var usages: [TranscriptLine.Usage] = []
@@ -163,7 +189,7 @@ actor TranscriptScanner {
             }
             filled -= lineBytes
         }
-        return (url, consumed, usages)
+        return (consumed, usages)
     }
 
     /// Passes every complete line that may hold usage to `body` and returns
@@ -245,11 +271,16 @@ final class TokenUsageStore {
     private(set) var records: [TokenUsageRecord] = []
     /// When the transcripts were last read; nil until the first scan is done.
     private(set) var lastScan: Date?
-    /// Claude Code's projects folder, where the transcripts are read from;
-    /// also where a session's transcript is looked for.
-    let directory: URL
+    /// Claude Code's projects folders, where the transcripts are read from:
+    /// the standard one first, then those of the folders added under
+    /// Einstellungen ▸ Claude Code. Also where a session's transcript is
+    /// looked for, so the context menus follow a change of the list.
+    private(set) var directories: [URL]
 
-    @ObservationIgnored private let scanner: TranscriptScanner
+    /// The projects folder read whatever else is added.
+    @ObservationIgnored private let standardDirectory: URL
+    /// Replaced with the folders: a scanner keeps what it read of each file.
+    @ObservationIgnored private var scanner: TranscriptScanner
     @ObservationIgnored private var scanTask: Task<Void, Never>?
     @ObservationIgnored private var pollingTask: Task<Void, Never>?
     @ObservationIgnored private let logger = Logger(subsystem: "eu.siekmann.ClaudeRing", category: "tokens")
@@ -262,9 +293,29 @@ final class TokenUsageStore {
     /// Opening the popover reads again when the last scan is older.
     private static let staleAfter: TimeInterval = 15
 
-    init(directory: URL = FileManager.default.homeDirectoryForCurrentUser.appending(path: ".claude/projects")) {
-        self.directory = directory
-        scanner = TranscriptScanner(directory: directory)
+    /// Reads `directory` and the projects folders of `extraConfigFolders`,
+    /// Claude Code config folders such as `~/.claude-work`.
+    init(directory: URL = TranscriptFolders.standardProjects, extraConfigFolders: [URL] = []) {
+        let directories = TranscriptFolders.projectsFolders(standardProjects: directory, extraConfigFolders: extraConfigFolders)
+        standardDirectory = directory
+        self.directories = directories
+        scanner = TranscriptScanner(directories: directories)
+    }
+
+    /// Reads the projects folders of `configFolders` besides the standard
+    /// one, such as that of a second profile. Everything is read again from
+    /// scratch, so the answers of a folder taken out go with it; what read
+    /// the transcripts before gets the new answers right away.
+    func setExtraConfigFolders(_ configFolders: [URL]) {
+        let directories = TranscriptFolders.projectsFolders(standardProjects: standardDirectory, extraConfigFolders: configFolders)
+        guard directories != self.directories else { return }
+        self.directories = directories
+        scanner = TranscriptScanner(directories: directories)
+        // A scan of the folders before must not bring back their answers.
+        scanTask?.cancel()
+        scanTask = nil
+        guard pollingTask != nil || lastScan != nil else { return }
+        Task { await scan() }
     }
 
     /// Reads now and then every two minutes. Safe to call more than once.
@@ -300,6 +351,9 @@ final class TokenUsageStore {
             await scanTask.value
             return
         }
+        // Taken now: a new list of folders replaces the scanner and cancels
+        // this task, which must not take the new scanner's turn meanwhile.
+        let scanner = scanner
         let task = Task {
             let start = Date.now
             let found = await scanner.scan(since: start.addingTimeInterval(-Self.retention))

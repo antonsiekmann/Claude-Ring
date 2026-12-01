@@ -5,7 +5,8 @@ import Observation
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let settings = AppSettings()
     private let sessions = ClaudeSessionStore()
-    private let tokenUsage = TokenUsageStore()
+    // With the folders of further profiles from the start, so the first scan reads them too.
+    private lazy var tokenUsage = TokenUsageStore(extraConfigFolders: settings.extraTranscriptFolders)
     /// Daily totals beyond the 30 days in memory, for months.
     private let costLedger = CostLedger.standard
     private let anthropicStatus = AnthropicStatusStore()
@@ -28,6 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var updateNotificationTask: Task<Void, Never>?
     private var sessionNotificationTask: Task<Void, Never>?
     private var tokenUsageTask: Task<Void, Never>?
+    private var transcriptFoldersTask: Task<Void, Never>?
     private var tokenAlertTask: Task<Void, Never>?
     private var weeklyDigestTask: Task<Void, Never>?
     private var planTask: Task<Void, Never>?
@@ -69,6 +71,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             anthropicStatus: anthropicStatus
         )
         monitor.start()
+        observeTranscriptFolders()
         observeTokenUsageSetting()
         observeTokenUsageForNotifications()
         observeWeeklyReset()
@@ -142,6 +145,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         updateNotificationTask?.cancel()
         sessionNotificationTask?.cancel()
         tokenUsageTask?.cancel()
+        transcriptFoldersTask?.cancel()
         tokenAlertTask?.cancel()
         weeklyDigestTask?.cancel()
         planTask?.cancel()
@@ -338,6 +342,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 } else {
                     tokenUsage.stop()
                 }
+            }
+        }
+    }
+
+    /// Reads the transcripts of the folders added under Einstellungen ▸
+    /// Claude Code too, from scratch whenever the list changes.
+    private func observeTranscriptFolders() {
+        let settings = settings
+        let tokenUsage = tokenUsage
+        transcriptFoldersTask = Task {
+            for await folders in Observations({ settings.extraTranscriptFolders }) {
+                tokenUsage.setExtraConfigFolders(folders)
             }
         }
     }
