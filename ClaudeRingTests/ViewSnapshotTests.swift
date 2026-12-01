@@ -400,6 +400,38 @@ struct ViewSnapshotTests {
                        name: "settings-notifications-forecast")
     }
 
+    /// The quiet hours switched on in the Mitteilungen tab, then the
+    /// popover's line while they hold notifications back, and while a pause
+    /// does. Built step by step for the CI's compiler.
+    @Test(.enabled(if: directory != nil))
+    func `Render the quiet hours in the settings and the popover`() async throws {
+        let settings = AppSettings(defaults: store.defaults)
+        settings.notificationsEnabled = true
+        settings.quietHoursEnabled = true
+        let notifier = UsageNotifier(settings: settings, defaults: store.defaults, authorizationStatus: { .authorized })
+        await notifier.refreshAuthorization()
+        try Self.write(NotificationSettingsView(settings: settings, notifier: notifier).frame(width: 520),
+                       name: "settings-notifications-quiet-hours")
+
+        // Around the real clock, which the popover goes by.
+        let minute: Int = QuietHours.minute(of: .now)
+        settings.quietHoursStart = (minute + QuietHours.minutesPerDay - 60) % QuietHours.minutesPerDay
+        settings.quietHoursEnd = (minute + 60) % QuietHours.minutesPerDay
+        let updater = AppUpdater(settings: settings, defaults: store.defaults)
+        let sessions = ClaudeSessionStore(directory: FileManager.default.temporaryDirectory.appending(path: "none-\(UUID())"))
+        let session = UsageWindowInfo(id: "session", usedPercent: 45, resetsAt: Date.now.addingTimeInterval(8_040))
+        let weekly = UsageWindowInfo(id: "weekly", usedPercent: 64, resetsAt: Date.now.addingTimeInterval(300_000))
+        let monitor = UsageMonitor(settings: settings)
+        monitor.showPreview(snapshot: UsageSnapshot(session: session, weekly: weekly, scopedWeekly: [], breakdown: [], planName: "Max 20x"))
+        try Self.write(UsagePopoverView(monitor: monitor, settings: settings, sessions: sessions, updater: updater, openSettings: {}),
+                       name: "popover-quiet-hours")
+
+        settings.quietHoursEnabled = false
+        settings.notificationsPausedUntil = Date.now.addingTimeInterval(4 * 3_600)
+        try Self.write(UsagePopoverView(monitor: monitor, settings: settings, sessions: sessions, updater: updater, openSettings: {}),
+                       name: "popover-paused")
+    }
+
     /// The Kosten tab with notifications off: the note that leads to the
     /// Mitteilungen tab above the dimmed groups, which keep their amounts.
     /// Then with notifications on and everything in it switched on.

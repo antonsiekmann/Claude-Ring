@@ -40,6 +40,8 @@ struct NotificationSettingsView: View {
                 }
             }
 
+            QuietHoursSection(settings: settings)
+
             Section {
                 Picker("Warnung", selection: $settings.warningThreshold) {
                     ForEach(Self.warningOptions, id: \.self) { percent in
@@ -139,6 +141,41 @@ struct NotificationSettingsView: View {
         .formStyle(.grouped)
         .task { await notifier.refreshAuthorization() }
         .notificationPermissionRequest(settings: settings, notifier: notifier)
+    }
+}
+
+/// A daily time without notifications, such as the night, from–to on the
+/// clock; it may span midnight.
+private struct QuietHoursSection: View {
+    @Bindable var settings: AppSettings
+
+    var body: some View {
+        Section {
+            Toggle("Keine Mitteilungen in der Ruhezeit", isOn: $settings.quietHoursEnabled)
+            LabeledContent("Täglich") {
+                HStack(spacing: 6) {
+                    DatePicker("Von", selection: time(\.quietHoursStart), displayedComponents: .hourAndMinute)
+                    Text("bis")
+                    DatePicker("Bis", selection: time(\.quietHoursEnd), displayedComponents: .hourAndMinute)
+                }
+                .labelsHidden()
+            }
+            .disabled(!settings.quietHoursEnabled)
+        } header: {
+            Text("Ruhezeiten")
+        } footer: {
+            Text("Wie in einer Pause kommen Budgets, teure Sitzungen sowie Tages- und Monatsrückblick danach, wenn sie dann noch gelten; die übrigen Mitteilungen entfallen. Währenddessen nennen Popover und Rechtsklick-Menü das Ende der Ruhezeit.")
+                .foregroundStyle(.secondary)
+        }
+        .disabled(!settings.notificationsEnabled)
+    }
+
+    /// One of the times, in minutes after midnight, as the date a picker shows.
+    private func time(_ minutes: ReferenceWritableKeyPath<AppSettings, Int>) -> Binding<Date> {
+        Binding(
+            get: { QuietHours.pickerDate(minute: settings[keyPath: minutes]) },
+            set: { settings[keyPath: minutes] = QuietHours.minute(of: $0) }
+        )
     }
 }
 

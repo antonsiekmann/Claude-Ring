@@ -385,6 +385,9 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         menu.addItem(welcome)
         menu.addItem(.separator())
         if let pause = pauseItem() {
+            if let quietHours = quietHoursItem() {
+                menu.addItem(quietHours)
+            }
             menu.addItem(pause)
             menu.addItem(.separator())
         }
@@ -451,6 +454,21 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         calendar.isDate(end, inSameDayAs: now)
             ? end.formatted(date: .omitted, time: .shortened)
             : end.formatted(.dateTime.weekday(.abbreviated).hour().minute())
+    }
+
+    /// "Ruhezeit bis 7:00", greyed out above the pause, while the quiet
+    /// hours hold notifications back and no pause outlasts them.
+    private func quietHoursItem() -> NSMenuItem? {
+        guard case .quietHours(let end)? = settings.notificationHold() else { return nil }
+        // Without an action the menu shows it greyed out, as a note.
+        return NSMenuItem(title: Self.quietHoursText(until: end), action: nil, keyEquivalent: "")
+    }
+
+    /// "Ruhezeit bis 7:00": the time alone, as the quiet hours end within a day.
+    nonisolated static func quietHoursText(until end: Date, calendar: Calendar = .current) -> String {
+        var style = Date.FormatStyle(date: .omitted, time: .shortened)
+        style.timeZone = calendar.timeZone
+        return String(localized: "Ruhezeit bis \(end.formatted(style))")
     }
 
     @objc private func showSettings() {

@@ -372,44 +372,47 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
 
     /// Call after each scan with today's cost at API prices.
     func dailyCostChanged(_ todayCost: Double, now: Date = .now, calendar: Calendar = .current) {
-        // Asked only while it can go out: a pause keeps the day's notification for later.
-        guard settings.notificationsEnabled, !settings.notificationsArePaused(at: now), isAuthorized,
+        // Asked only while it can go out: a pause or the quiet hours keep the day's notification for later.
+        guard settings.notificationsEnabled, !settings.notificationsArePaused(at: now, calendar: calendar), isAuthorized,
               let alert = BudgetAlert.alert(todayCost: todayCost, budget: settings.dailyBudget, now: now, calendar: calendar, defaults: defaults)
         else { return }
-        post(id: BudgetAlert.notificationID, title: alert.title, body: alert.body)
+        post(id: BudgetAlert.notificationID, title: alert.title, body: alert.body, now: now, calendar: calendar)
     }
 
     /// Call after each scan with the cost at API prices since `week` began.
-    /// Only asked while it can go out, so a pause or missing permission
-    /// keeps the week's notification for later.
-    func weeklyCostChanged(_ cost: Double, in week: WeeklyBudgetAlert.Week, now: Date = .now) {
-        guard settings.notificationsEnabled, !settings.notificationsArePaused(at: now), isAuthorized,
+    /// Only asked while it can go out, so a pause, the quiet hours or
+    /// missing permission keep the week's notification for later.
+    func weeklyCostChanged(_ cost: Double, in week: WeeklyBudgetAlert.Week, now: Date = .now, calendar: Calendar = .current) {
+        guard settings.notificationsEnabled, !settings.notificationsArePaused(at: now, calendar: calendar), isAuthorized,
               let alert = WeeklyBudgetAlert.alert(cost: cost, budget: settings.weeklyBudget, week: week, now: now, defaults: defaults)
         else { return }
-        post(id: WeeklyBudgetAlert.notificationID, title: alert.title, body: alert.body)
+        post(id: WeeklyBudgetAlert.notificationID, title: alert.title, body: alert.body, now: now, calendar: calendar)
     }
 
     /// Call after each scan with the transcripts' answers. A project whose
     /// cost since the first of the month passes its budget gets one
     /// notification that month; see `ProjectBudgetAlert`. Only asked while
-    /// it can go out, so a pause or missing permission keeps it for later.
+    /// it can go out, so a pause, the quiet hours or missing permission
+    /// keep it for later.
     func checkProjectBudgets(records: [TokenUsageRecord], now: Date = .now, calendar: Calendar = .current) {
-        guard settings.notificationsEnabled, !settings.notificationsArePaused(at: now), isAuthorized else { return }
+        guard settings.notificationsEnabled, !settings.notificationsArePaused(at: now, calendar: calendar), isAuthorized else { return }
         let due = ProjectBudgetAlert.due(budgets: settings.projectBudgets, records: records, now: now, calendar: calendar,
                                          defaults: defaults)
         for item in due {
             let text = ProjectBudgetAlert.text(for: item)
             post(id: ProjectBudgetAlert.notificationPrefix + item.budget.project, title: text.title, body: text.body,
-                 userInfo: [Self.projectKey: item.budget.project], threadIdentifier: "project-budget")
+                 userInfo: [Self.projectKey: item.budget.project], threadIdentifier: "project-budget", now: now, calendar: calendar)
         }
     }
 
     /// Call after each scan with the running sessions and their usage. A
     /// session that passes the amount from the settings gets one
     /// notification; see `SessionCostAlert`. Only asked while it can go out,
-    /// so a pause or missing permission keeps it for later.
-    func sessionCostChanged(sessions: [ClaudeSession], usage: [String: SessionUsage], now: Date = .now) {
-        guard settings.notificationsEnabled, !settings.notificationsArePaused(at: now), isAuthorized,
+    /// so a pause, the quiet hours or missing permission keep it for later.
+    func sessionCostChanged(
+        sessions: [ClaudeSession], usage: [String: SessionUsage], now: Date = .now, calendar: Calendar = .current
+    ) {
+        guard settings.notificationsEnabled, !settings.notificationsArePaused(at: now, calendar: calendar), isAuthorized,
               let amount = settings.expensiveSessionAmount
         else { return }
         // A session without an id can't be found in the transcripts.
@@ -426,7 +429,7 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
                  title: String(localized: "Teure Sitzung"),
                  body: String(localized: "„\(session.projectName)“ hat schon \(cost) zu API-Preisen gekostet."),
                  userInfo: [Self.pidKey: Int(session.pid)],
-                 threadIdentifier: "session-cost")
+                 threadIdentifier: "session-cost", now: now, calendar: calendar)
         }
     }
 
@@ -438,26 +441,28 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
     }
 
     /// After each scan: the month before, once. Only asked while it can go
-    /// out, so a pause or missing permission keeps it for later.
+    /// out, so a pause, the quiet hours or missing permission keep it for later.
     func checkMonthlyDigest(ledger: CostLedger, monthlyPrice: Double?, now: Date = .now, calendar: Calendar = .current) {
-        guard settings.notificationsEnabled, settings.notifiesMonthlyDigest, !settings.notificationsArePaused(at: now), isAuthorized,
+        guard settings.notificationsEnabled, settings.notifiesMonthlyDigest,
+              !settings.notificationsArePaused(at: now, calendar: calendar), isAuthorized,
               let summary = MonthlyDigest.endedMonth(in: ledger, monthlyPrice: monthlyPrice, now: now, calendar: calendar,
                                                      defaults: defaults)
         else { return }
         let text = MonthlyDigest.text(for: summary, calendar: calendar)
-        post(id: MonthlyDigest.notificationID, title: text.title, body: text.body)
+        post(id: MonthlyDigest.notificationID, title: text.title, body: text.body, now: now, calendar: calendar)
     }
 
     /// After each scan: today's summary once, from the hour in the settings
-    /// on. Only asked while it can go out, so a pause or missing permission
-    /// keeps the day for later.
+    /// on. Only asked while it can go out, so a pause, the quiet hours or
+    /// missing permission keep the day for later.
     func checkDailyDigest(records: [TokenUsageRecord], samples: [UsageSample], now: Date = .now, calendar: Calendar = .current) {
-        guard settings.notificationsEnabled, settings.notifiesDailyDigest, !settings.notificationsArePaused(at: now), isAuthorized,
+        guard settings.notificationsEnabled, settings.notifiesDailyDigest,
+              !settings.notificationsArePaused(at: now, calendar: calendar), isAuthorized,
               let summary = DailyDigest.due(hour: settings.dailyDigestHour, records: records, samples: samples, now: now,
                                             calendar: calendar, defaults: defaults)
         else { return }
         let text = DailyDigest.text(for: summary)
-        post(id: DailyDigest.notificationID, title: text.title, body: text.body)
+        post(id: DailyDigest.notificationID, title: text.title, body: text.body, now: now, calendar: calendar)
     }
 
     /// Once that version or a newer one runs, its announcement goes from the
@@ -533,13 +538,19 @@ final class UsageNotifier: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
+    /// - Parameters:
+    ///   - now: When the caller checked that it may go out, so both checks
+    ///     agree about the pause and the quiet hours.
     private func post(
         id: String, title: String, body: String,
-        userInfo: [String: Any] = [:], threadIdentifier: String = "", ignoresPause: Bool = false
+        userInfo: [String: Any] = [:], threadIdentifier: String = "", ignoresPause: Bool = false,
+        now: Date = .now, calendar: Calendar = .current
     ) {
-        // Paused from the status item's menu: dropped, not queued for later.
-        // The test notification was asked for and comes anyway.
-        guard ignoresPause || !settings.notificationsArePaused() else { return }
+        // Paused from the status item's menu or within the quiet hours:
+        // dropped, not queued for later; what comes once per period asks
+        // before and stays due. The test notification was asked for and
+        // comes anyway.
+        guard ignoresPause || !settings.notificationsArePaused(at: now, calendar: calendar) else { return }
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
