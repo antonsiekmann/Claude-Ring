@@ -9,79 +9,57 @@ Release-Job ab.
 
 ## 1.3.1
 
-### Neu
+### Statistik
 
-- Menüleiste: „Kosten der Sitzung“ zeigt, was Claude Code seit Beginn der laufenden 5-Stunden-Sitzung zu
-  API-Listenpreisen gekostet hätte; „Reset der Woche in“ zählt bis zum Reset des Wochenlimits herunter
-  (unter einem Tag als 5:03, sonst etwa „3d 4h“).
-- Statistik: Die Karte „Was wäre, wenn …“ zeigt, was dieselben Tokens mit Fable 5.2, Opus 5.5, Sonnet 5.5
-  oder Haiku 5.5 gekostet hätten, mit der Differenz zum tatsächlichen Betrag.
-- Statistik: Im Verlauf der Limits setzt eine gestrichelte Linie Sitzung und Woche als Vorhersage fort.
-- Statistik: „Monate als CSV exportieren …“ sichert Kosten und Tokens jedes Monats.
-- Der Tooltip der Zeile „Heute“ im Token-Verbrauch nennt die drei teuersten Projekte des Tages.
-- Statistik: Die Karte „Wochen“ zeigt Kosten und Tokens der letzten 8 Kalenderwochen.
-- Kurzbefehle: „Claude-Status abfragen“ sagt, ob status.claude.com eine Störung bei Claude meldet, mit
-  dem neuesten Vorfall.
-- Einstellungen ▸ Allgemein: „Gesammelte Daten löschen …“ löscht nach einer Rückfrage den Verlauf der
-  Limits und die Tagessummen; gesammelt wird danach ab dem nächsten Tag. Einstellungen und die
-  Protokolle von Claude Code bleiben.
-- Popover: Die Karte „Claude Code“ nennt das Modell jeder Sitzung, wenn Platz ist, sonst im Tooltip.
-- Ein Rechtsklick auf eine Sitzung, im Popover und in der Statistik, zeigt ihr Protokoll im Finder.
-- Kosten: „Wochenbudget überwachen“ meldet sich einmal pro Woche, wenn die Kosten seit dem
-  Reset des Wochenlimits den Betrag übersteigen; die Token-Karte zeigt es wie das Tagesbudget.
-- Statistik: Unter „Kosten pro Tag“ steht, von wann die eingebauten Listenpreise sind, mit einem Link zur
-  Preisseite von Anthropic.
-- Statistik: Die Karte „Arbeitszeit“ zeigt, wie lange Claude Code gearbeitet hat, und was eine
-  Arbeitsstunde zu API-Listenpreisen gekostet hat.
-- Kosten: „Teure Sitzungen melden“ meldet sich einmal pro laufender Sitzung, sobald sie
-  samt Subagenten mehr als den eingestellten Betrag gekostet hat.
-- Kosten: „Tagesrückblick am Abend“ fasst ab einer wählbaren Uhrzeit (standardmäßig
-  20 Uhr) zusammen, was Claude Code heute gekostet hat, mit Tokens, Arbeitszeit und dem Anteil am
-  Wochenlimit; ein Klick öffnet die Statistik.
-- Token-Verbrauch: Der Tooltip der Zeile „Monat“ rechnet die Kosten ab dem dritten Tag beim bisherigen
-  Tempo auf den ganzen Monat hoch; die Statistik zeigt die Hochrechnung unter dem laufenden Monat.
-- Statistik: „Wochenlimit pro Tag“ unter dem Verlauf der Limits zeigt, wie viel vom Wochenlimit jeder
-  der letzten 7 Tage verbraucht hat.
-- Statistik: Ein Menü neben dem Titel beschränkt das Fenster auf ein Projekt, ebenso ein Klick auf eine
-  Zeile der Karte „Projekte“; Zusammenfassung und CSV-Export gelten dann für das Projekt.
-- Statistik: Die Karte „Jahresübersicht“ zeigt die letzten 53 Wochen als Kalender, je kräftiger ein Tag,
-  desto teurer; darüber die Tage mit Claude Code, die längste und die aktuelle Serie und der teuerste Tag.
-- Statistik: Die Karte „Wochen“ zeigt bei jeder Woche die Veränderung zur Vorwoche.
-- Token-Verbrauch: Der Tooltip der Zeile „Woche“ vergleicht mit der Vorwoche bis zu diesem Zeitpunkt und
-  nennt die drei teuersten Projekte der Woche; der von „Heute“ nennt die Arbeitszeit des Tages.
-- Statistik: Die Karte „Teuerste Antworten“ zeigt die fünf teuersten einzelnen Antworten mit Zeitpunkt,
-  Projekt, Modell und Kosten, dazu die Zahl der Antworten und den Schnitt pro Antwort; der Tooltip teilt
-  eine Antwort in Eingabe, Cache-Lesen, Cache-Schreiben und Ausgabe auf.
-- Statistik: Das Menü neben „Zusammenfassung kopieren“ teilt die Zahlen auch als Bild oder kopiert es.
-- Kurzbefehle: „Arbeitszeit von Claude Code“ und „Tagesrückblick von Claude Code“ sind neu; „API-Kosten
-  von Claude Code“ lässt sich auf ein Projekt der letzten 30 Tage beschränken.
-- Statistik: Die Karte „Wochenlimit pro Woche“ zeigt für bis zu 12 Wochen, wie viel vom Wochenlimit jede
-  genutzt hat; ab 4 Wochen schätzt ein Hinweis grob, ob ein kleinerer Plan gereicht hätte oder ein
-  größerer mehr Spielraum gäbe.
-- Statistik: Ein Klick auf eine Sitzung zeigt ihren Verlauf: Kosten pro Antwort, Subagenten, den
-  wachsenden Kontext und wo Claude Code komprimiert hat.
-- Statistik: Die Karte „Branches“ zeigt, was Claude Code auf jedem Git-Branch gekostet hat.
-- Statistik: „Kosten pro Tag“ teilt die Balken auf Wunsch nach Art der Tokens auf: Eingabe, Cache
-  schreiben, Cache lesen, Ausgabe und Aufpreise.
-- Statistik: „Bericht als PDF sichern …“ legt einen Bericht der 30 Tage als PDF ab, etwa für eine
-  Spesenabrechnung, auf Wunsch für ein Projekt.
-- Statistik: Die Karte „Störungen bei Claude“ zeigt die Vorfälle der letzten 30 Tage laut Statusseite.
-- Statistik: Die Karte „Arbeitszeit“ zeigt die Arbeitszeit pro Projekt und den Tagesverlauf; „Arbeitszeit
-  als CSV exportieren …“ schreibt Stunden und Kosten pro Tag und Projekt, etwa für eine Abrechnung.
-- Popover: Die Wochenkarte nennt den Tagesanteil des Wochenlimits („Gleichmäßig verteilt: heute noch etwa
-  9 %“); die Menüleiste kann „Arbeitszeit heute“ zeigen.
-- Kosten: „Projektbudgets“ melden sich einmal im Monat, wenn ein Projekt sein Budget
-  überschreitet.
-- Einstellungen: Der neue Tab „Kosten“ sammelt Budgets, teure Sitzungen und Rückblicke, die bisher unter
+- Ein Umschalter „7 Tage | 30 Tage“ und ein Projektfilter (Menü neben dem Titel oder Klick auf eine
+  Projektzeile) gelten für alle Karten aus den Protokollen; Zusammenfassung, Bild, CSV-Exporte und
+  PDF-Bericht folgen beiden.
+- Das Menü „Karten“ springt zu einer Karte und blendet Karten aus, auch über einen Neustart hinweg.
+- „Kosten pro Tag“ teilt die Balken nach Modell, Projekt oder Art der Tokens auf; darunter stehen das
+  Datum der eingebauten Listenpreise, „Eingebaute Preise“ mit allen Preisen und ein Link zu Anthropic.
+- „Arbeitszeit“ zeigt, wie lange Claude Code gearbeitet hat, was eine Arbeitsstunde zu API-Preisen
+  gekostet hat, die Arbeitszeit pro Projekt und den Tagesverlauf; „Arbeitszeit als CSV exportieren …“
+  schreibt Stunden und Kosten pro Tag und Projekt, etwa für eine Abrechnung.
+- Neue Karten: „Was wäre, wenn …“ (dieselben Tokens mit anderen Modellen), „Branches“ (Kosten pro
+  Git-Branch), „Teuerste Antworten“ und „Störungen bei Claude“ (Vorfälle der letzten 30 Tage).
+- Ein Klick auf eine Sitzung zeigt ihren Verlauf mit Kosten pro Antwort, Subagenten, dem wachsenden
+  Kontext und Komprimierungen; ein Rechtsklick zeigt ihr Protokoll im Finder.
+- „Monate“ und „Wochen“ zeigen die Veränderung zur Vorperiode, der laufende Monat seine Hochrechnung;
+  „Monate als CSV exportieren …“ sichert alle Monate. Die „Jahresübersicht“ zeigt 53 Wochen als
+  Kalender mit Serien, dem teuersten Tag und der Gesamtsumme seit Beginn der Aufzeichnung.
+- Limits: Eine gestrichelte Linie setzt Sitzung und Woche als Vorhersage fort; „Wochenlimit pro Tag“
+  und „Wochenlimit pro Woche“ zeigen den Verbrauch, ab 4 Wochen mit einem groben Hinweis, ob ein
+  anderer Plan besser passen würde.
+- Die Zusammenfassung lässt sich auch als Bild teilen oder kopieren; „Bericht als PDF sichern …“ legt
+  einen Bericht für eine Spesenabrechnung oder einen Kunden ab.
+
+### Popover und Menüleiste
+
+- Neben dem Ring kann „Kosten der Sitzung“, „Reset der Woche in“ oder „Arbeitszeit heute“ stehen.
+- Die Tooltips des Token-Verbrauchs nennen die teuersten Projekte von heute und der Woche, die
+  Arbeitszeit heute, den Vergleich mit der Vorwoche bis zu diesem Zeitpunkt und die Hochrechnung des
+  Monats.
+- Die Wochenkarte nennt den Tagesanteil des Wochenlimits („Gleichmäßig verteilt: heute noch etwa 4 %“)
+  und zeigt ein Wochenbudget wie das Tagesbudget.
+- Die Karte „Claude Code“ nennt das Modell jeder Sitzung; ein Rechtsklick zeigt ihr Protokoll im Finder.
+
+### Mitteilungen und Kosten
+
+- Der neue Einstellungs-Tab „Kosten“ sammelt Budgets, teure Sitzungen und Rückblicke, die bisher unter
   Mitteilungen standen.
-- Statistik: Das Menü „Karten“ springt zu einer Karte und blendet Karten aus.
-- Statistik: „Eingebaute Preise“ zeigt die Listenpreise aller Modelle, mit denen die App rechnet.
-- Statistik: Ein Umschalter „7 Tage | 30 Tage“ wählt den Zeitraum der Karten aus den Protokollen; die
-  Exporte folgen ihm.
-- Statistik: Die Karte „Monate“ zeigt die Veränderung zum Vormonat, die Jahresübersicht die Gesamtkosten
-  seit Beginn der Aufzeichnung.
-- Mitteilungen: „Ruhezeiten“ halten Mitteilungen jeden Tag zu einer festen Zeit zurück, standardmäßig von
-  22 bis 7 Uhr.
+- Neu sind ein Wochenbudget, Budgets pro Projekt und Monat, „Teure Sitzungen melden“ für eine laufende
+  Sitzung über einem Betrag und der „Tagesrückblick am Abend“ mit Kosten, Tokens, Arbeitszeit und dem
+  Anteil am Wochenlimit.
+- „Ruhezeiten“ halten Mitteilungen jeden Tag zu einer festen Zeit zurück, standardmäßig von 22 bis 7 Uhr;
+  Budgets und Rückblicke kommen danach, wie nach einer Pause.
+
+### Kurzbefehle und Einstellungen
+
+- Kurzbefehle: „Claude-Status abfragen“, „Arbeitszeit von Claude Code“ und „Tagesrückblick von Claude
+  Code“ sind neu; „API-Kosten von Claude Code“ lässt sich auf ein Projekt beschränken.
+- Einstellungen ▸ Allgemein: „Gesammelte Daten löschen …“ löscht nach einer Rückfrage den Verlauf der
+  Limits, die Tagessummen und die Wochenhöchststände; Einstellungen und die Protokolle von Claude Code
+  bleiben.
 
 ### Behoben
 
