@@ -382,8 +382,9 @@ final class TokenUsageStore {
         return low
     }
 
-    /// The answers from `start` up to now.
-    func totals(since start: Date) -> TokenUsageTotals {
+    /// The answers from `start` up to now, only those of one project if
+    /// `project` names the key of its transcripts folder.
+    func totals(since start: Date, project: String? = nil) -> TokenUsageTotals {
         // Binary search for the first answer at or after `start`.
         var low = records.startIndex
         var high = records.endIndex
@@ -395,7 +396,8 @@ final class TokenUsageStore {
                 high = middle
             }
         }
-        return TokenUsageTotals(records: records[low...])
+        guard let project else { return TokenUsageTotals(records: records[low...]) }
+        return TokenUsageTotals(records: records[low...].lazy.filter { $0.projectKey == project })
     }
 
     /// The most expensive projects from `start` up to now, at most `limit`,

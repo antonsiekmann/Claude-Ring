@@ -33,17 +33,30 @@ struct ClaudeUsageIntent: AppIntent {
     }
 }
 
-/// What Claude Code's tokens would have cost at API list prices.
+/// What Claude Code's tokens would have cost at API list prices, of all
+/// projects or of one.
 struct ClaudeCodeCostIntent: AppIntent {
     static let title: LocalizedStringResource = "API-Kosten von Claude Code"
-    static let description: IntentDescription? = "Was die Tokens von Claude Code auf diesem Mac zu API-Listenpreisen gekostet hätten, für heute, 7 Tage, diesen Monat oder 30 Tage. Mit dem Abo zahlst du diesen Betrag nicht."
+    static let description: IntentDescription? = "Was die Tokens von Claude Code auf diesem Mac zu API-Listenpreisen gekostet hätten, für heute, 7 Tage, diesen Monat oder 30 Tage, auf Wunsch nur für ein Projekt. Mit dem Abo zahlst du diesen Betrag nicht."
     static let supportedModes: IntentModes = .background
 
     @Parameter(title: "Zeitraum", default: .today)
     var period: CostPeriod
 
+    /// Nil for all projects, as before there was a choice.
+    @Parameter(title: "Projekt")
+    var project: ClaudeCodeProjectEntity?
+
     static var parameterSummary: some ParameterSummary {
-        Summary("API-Kosten von Claude Code für \(\.$period)")
+        // Without a project the summary stays as it was, and the project
+        // waits among the action's further options.
+        When(\.$project, .hasAnyValue) {
+            Summary("API-Kosten von Claude Code für \(\.$period) im Projekt \(\.$project)")
+        } otherwise: {
+            Summary("API-Kosten von Claude Code für \(\.$period)") {
+                \.$project
+            }
+        }
     }
 
     @Dependency private var tokenUsage: TokenUsageStore
@@ -56,8 +69,57 @@ struct ClaudeCodeCostIntent: AppIntent {
         // Reads only what Claude Code wrote since the last scan, or waits for
         // the first one right after launch.
         await tokenUsage.scan()
-        let report = CostReport(totals: tokenUsage.totals(since: period.start(now: .now)), period: period)
+        let totals = tokenUsage.totals(since: period.start(now: .now), project: project?.id)
+        let report = CostReport(totals: totals, period: period, project: project?.name)
         return .result(value: ClaudeCodeCostEntity(report), dialog: "\(report.summary)")
+    }
+}
+
+/// How long Claude Code worked, measured like the statistics' working time.
+struct ClaudeCodeWorkingTimeIntent: AppIntent {
+    static let title: LocalizedStringResource = "Arbeitszeit von Claude Code"
+    static let description: IntentDescription? = "Wie lange Claude Code auf diesem Mac gearbeitet hat, für heute, 7 Tage, diesen Monat oder 30 Tage, gemessen wie in der Statistik: die Zeit zwischen den Antworten einer Sitzung, ohne Pausen über 5 Minuten."
+    static let supportedModes: IntentModes = .background
+
+    @Parameter(title: "Zeitraum", default: .today)
+    var period: CostPeriod
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Arbeitszeit von Claude Code für \(\.$period)")
+    }
+
+    @Dependency private var tokenUsage: TokenUsageStore
+    @Dependency private var settings: AppSettings
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ReturnsValue<ClaudeCodeWorkingTimeEntity> & ProvidesDialog {
+        guard settings.readsTokenUsage else { throw ClaudeRingIntentError.tokenUsageOff }
+        await tokenUsage.scan()
+        let now = Date.now
+        let report = WorkingTimeReport(seconds: tokenUsage.workingTime(since: period.start(now: now), now: now), period: period)
+        return .result(value: ClaudeCodeWorkingTimeEntity(report), dialog: "\(report.summary)")
+    }
+}
+
+/// Today's summary, like the daily digest's notification in the evening, at
+/// any time of the day.
+struct ClaudeCodeDailyDigestIntent: AppIntent {
+    static let title: LocalizedStringResource = "Tagesrückblick von Claude Code"
+    static let description: IntentDescription? = "Was Claude Code heute auf diesem Mac getan hat, wie im Tagesrückblick am Abend: Kosten zu API-Preisen, Tokens, Arbeitszeit und, soweit der Verlauf es kennt, wie viel vom Wochenlimit heute genutzt wurde."
+    static let supportedModes: IntentModes = .background
+
+    @Dependency private var tokenUsage: TokenUsageStore
+    @Dependency private var monitor: UsageMonitor
+    @Dependency private var settings: AppSettings
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
+        guard settings.readsTokenUsage else { throw ClaudeRingIntentError.tokenUsageOff }
+        await tokenUsage.scan()
+        let summary = DailyDigest.summary(records: tokenUsage.records, samples: monitor.history?.samples ?? [],
+                                          now: .now, calendar: .current)
+        let report = DailyDigestReport(summary: summary)
+        return .result(value: report.summary, dialog: "\(report.summary)")
     }
 }
 
@@ -164,6 +226,71 @@ extension CostPeriod: AppEnum {
     ]
 }
 
+/// A project of Claude Code on this Mac, to ask for its cost alone.
+struct ClaudeCodeProjectEntity: AppEntity {
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Projekt"
+    static let defaultQuery = ClaudeCodeProjectQuery()
+
+    /// The key of the project's transcripts folder, as two projects can
+    /// share a name.
+    let id: String
+    /// The project's name, as in the projects card.
+    let name: String
+    /// The name, and where two projects share it, the folder each lies in,
+    /// as in the statistics window's menu.
+    let title: String
+
+    var displayRepresentation: DisplayRepresentation {
+        DisplayRepresentation(title: "\(title)")
+    }
+}
+
+/// The projects to choose: those of the statistics' 30 days, the most
+/// expensive first, like the statistics window's menu.
+struct ClaudeCodeProjectQuery: EntityQuery {
+    @Dependency private var tokenUsage: TokenUsageStore
+    @Dependency private var settings: AppSettings
+
+    @MainActor
+    func entities(for identifiers: [String]) async throws -> [ClaudeCodeProjectEntity] {
+        Self.entities(for: identifiers, among: try await projects())
+    }
+
+    @MainActor
+    func suggestedEntities() async throws -> [ClaudeCodeProjectEntity] {
+        try await projects()
+    }
+
+    @MainActor
+    private func projects() async throws -> [ClaudeCodeProjectEntity] {
+        guard settings.readsTokenUsage else { throw ClaudeRingIntentError.tokenUsageOff }
+        await tokenUsage.scan()
+        return Self.projects(in: tokenUsage.records, now: .now)
+    }
+
+    /// The projects with answers in the 30 days up to `now`, the most
+    /// expensive first; answers without a project count for none.
+    static func projects(in records: [TokenUsageRecord], now: Date, calendar: Calendar = .current) -> [ClaudeCodeProjectEntity] {
+        ProjectFilter.options(in: TokenStatistics(records: records, now: now, calendar: calendar)).map { option in
+            ClaudeCodeProjectEntity(id: option.id, name: option.name, title: option.title)
+        }
+    }
+
+    /// The projects with these keys, in their order. One without answers in
+    /// the 30 days is named by its key: a shortcut that asks for it still
+    /// gets its cost, nothing, rather than that of all projects.
+    static func entities(for identifiers: [String], among projects: [ClaudeCodeProjectEntity]) -> [ClaudeCodeProjectEntity] {
+        identifiers.compactMap { id in
+            if let project = projects.first(where: { $0.id == id }) {
+                return project
+            }
+            guard !id.isEmpty else { return nil }
+            let name = TokenStatistics.projectName(key: id, folder: nil)
+            return ClaudeCodeProjectEntity(id: id, name: name, title: name)
+        }
+    }
+}
+
 /// The usage values one by one, for further steps in a shortcut.
 struct ClaudeUsageEntity: TransientAppEntity {
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Claude-Nutzung"
@@ -229,6 +356,34 @@ struct ClaudeCodeCostEntity: TransientAppEntity {
     init(_ report: CostReport) {
         cost = report.cost
         tokens = report.tokens
+        summary = report.summary
+    }
+}
+
+/// The working time of a period, for further steps in a shortcut.
+struct ClaudeCodeWorkingTimeEntity: TransientAppEntity {
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Arbeitszeit"
+
+    @Property(title: "Minuten")
+    var minutes: Int
+    @Property(title: "Stunden")
+    var hours: Double
+    @Property(title: "Zusammenfassung")
+    var summary: String
+
+    var displayRepresentation: DisplayRepresentation {
+        DisplayRepresentation(title: "\(summary)")
+    }
+
+    init() {
+        minutes = 0
+        hours = 0
+        summary = ""
+    }
+
+    init(_ report: WorkingTimeReport) {
+        minutes = report.minutes
+        hours = report.hours
         summary = report.summary
     }
 }
@@ -308,6 +463,25 @@ struct ClaudeRingShortcuts: AppShortcutsProvider {
             ],
             shortTitle: "API-Kosten",
             systemImageName: "dollarsign.circle"
+        )
+        AppShortcut(
+            intent: ClaudeCodeWorkingTimeIntent(),
+            phrases: [
+                "\(.applicationName) Arbeitszeit",
+                "Arbeitszeit von Claude Code mit \(.applicationName)",
+                "\(.applicationName) Arbeitszeit \(\.$period)",
+            ],
+            shortTitle: "Arbeitszeit",
+            systemImageName: "clock"
+        )
+        AppShortcut(
+            intent: ClaudeCodeDailyDigestIntent(),
+            phrases: [
+                "\(.applicationName) Tagesrückblick",
+                "Tagesrückblick von Claude Code mit \(.applicationName)",
+            ],
+            shortTitle: "Tagesrückblick",
+            systemImageName: "calendar.day.timeline.left"
         )
         AppShortcut(
             intent: ClaudeStatusIntent(),

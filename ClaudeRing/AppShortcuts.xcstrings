@@ -26,6 +26,54 @@
         }
       }
     },
+    "${applicationName} Arbeitszeit" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "new",
+            "values" : [
+              "${applicationName} Arbeitszeit",
+              "Arbeitszeit von Claude Code mit ${applicationName}",
+              "${applicationName} Arbeitszeit ${period}"
+            ]
+          }
+        },
+        "en" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName} working time",
+              "Claude Code working time with ${applicationName}",
+              "${applicationName} working time ${period}"
+            ]
+          }
+        }
+      }
+    },
+    "${applicationName} Tagesrückblick" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "new",
+            "values" : [
+              "${applicationName} Tagesrückblick",
+              "Tagesrückblick von Claude Code mit ${applicationName}"
+            ]
+          }
+        },
+        "en" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName} daily summary",
+              "Claude Code daily summary with ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
     "${applicationName} Status abfragen" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {

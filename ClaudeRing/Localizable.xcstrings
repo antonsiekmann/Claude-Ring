@@ -3941,6 +3941,16 @@
         }
       }
     },
+    "API-Kosten von Claude Code für ${period} im Projekt ${project}" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code API cost for ${period} in the project ${project}"
+          }
+        }
+      }
+    },
     "Zeitraum" : {
       "localizations" : {
         "en" : {
@@ -4137,6 +4147,216 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Claude Code in the last 30 days: %1$@ at API list prices, %2$@ tokens."
+          }
+        }
+      }
+    },
+    "Claude Code im Projekt „%@“ heute: %@ zu API-Listenpreisen, %@ Tokens." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code in the project “%1$@” today: %2$@ at API list prices, %3$@ tokens."
+          }
+        }
+      }
+    },
+    "Claude Code im Projekt „%@“ in den letzten 7 Tagen: %@ zu API-Listenpreisen, %@ Tokens." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code in the project “%1$@” in the last 7 days: %2$@ at API list prices, %3$@ tokens."
+          }
+        }
+      }
+    },
+    "Claude Code im Projekt „%@“ diesen Monat: %@ zu API-Listenpreisen, %@ Tokens." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code in the project “%1$@” this month: %2$@ at API list prices, %3$@ tokens."
+          }
+        }
+      }
+    },
+    "Claude Code im Projekt „%@“ in den letzten 30 Tagen: %@ zu API-Listenpreisen, %@ Tokens." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code in the project “%1$@” in the last 30 days: %2$@ at API list prices, %3$@ tokens."
+          }
+        }
+      }
+    },
+    "Arbeitszeit von Claude Code" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code Working Time"
+          }
+        }
+      }
+    },
+    "Wie lange Claude Code auf diesem Mac gearbeitet hat, für heute, 7 Tage, diesen Monat oder 30 Tage, gemessen wie in der Statistik: die Zeit zwischen den Antworten einer Sitzung, ohne Pausen über 5 Minuten." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How long Claude Code worked on this Mac, for today, 7 days, this month or 30 days, measured like in the statistics: the time between a session’s answers, without pauses of more than 5 minutes."
+          }
+        }
+      }
+    },
+    "Arbeitszeit von Claude Code für ${period}" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code working time for ${period}"
+          }
+        }
+      }
+    },
+    "Minuten" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minutes"
+          }
+        }
+      }
+    },
+    "Stunden" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hours"
+          }
+        }
+      }
+    },
+    "Claude Code hat heute %@ gearbeitet." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code worked %@ today."
+          }
+        }
+      }
+    },
+    "Claude Code hat in den letzten 7 Tagen %@ gearbeitet." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code worked %@ in the last 7 days."
+          }
+        }
+      }
+    },
+    "Claude Code hat diesen Monat %@ gearbeitet." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code worked %@ this month."
+          }
+        }
+      }
+    },
+    "Claude Code hat in den letzten 30 Tagen %@ gearbeitet." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code worked %@ in the last 30 days."
+          }
+        }
+      }
+    },
+    "Claude Code hat heute noch nicht gearbeitet." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code hasn’t worked yet today."
+          }
+        }
+      }
+    },
+    "Claude Code hat in den letzten 7 Tagen nicht gearbeitet." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code hasn’t worked in the last 7 days."
+          }
+        }
+      }
+    },
+    "Claude Code hat diesen Monat noch nicht gearbeitet." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code hasn’t worked yet this month."
+          }
+        }
+      }
+    },
+    "Claude Code hat in den letzten 30 Tagen nicht gearbeitet." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code hasn’t worked in the last 30 days."
+          }
+        }
+      }
+    },
+    "Tagesrückblick von Claude Code" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code Daily Summary"
+          }
+        }
+      }
+    },
+    "Was Claude Code heute auf diesem Mac getan hat, wie im Tagesrückblick am Abend: Kosten zu API-Preisen, Tokens, Arbeitszeit und, soweit der Verlauf es kennt, wie viel vom Wochenlimit heute genutzt wurde." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What Claude Code did on this Mac today, like in the daily summary in the evening: the cost at API prices, tokens, working time and, as far as the history knows, how much of the weekly limit was used today."
+          }
+        }
+      }
+    },
+    "Tagesrückblick" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daily summary"
+          }
+        }
+      }
+    },
+    "Claude Code hat heute auf diesem Mac noch nichts getan." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code hasn’t done anything on this Mac yet today."
           }
         }
       }
@@ -5391,12 +5611,12 @@
         }
       }
     },
-    "Was die Tokens von Claude Code auf diesem Mac zu API-Listenpreisen gekostet hätten, für heute, 7 Tage, diesen Monat oder 30 Tage. Mit dem Abo zahlst du diesen Betrag nicht." : {
+    "Was die Tokens von Claude Code auf diesem Mac zu API-Listenpreisen gekostet hätten, für heute, 7 Tage, diesen Monat oder 30 Tage, auf Wunsch nur für ein Projekt. Mit dem Abo zahlst du diesen Betrag nicht." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "What Claude Code’s tokens on this Mac would have cost at API list prices, for today, 7 days, this month or 30 days. With a subscription, you don’t pay this amount."
+            "value" : "What Claude Code’s tokens on this Mac would have cost at API list prices, for today, 7 days, this month or 30 days, optionally for one project only. With a subscription, you don’t pay this amount."
           }
         }
       }
