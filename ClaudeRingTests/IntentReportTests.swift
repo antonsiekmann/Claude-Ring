@@ -365,9 +365,11 @@ struct PauseAnswerTests {
 }
 
 /// The projects the cost action offers, and how it finds them again by key.
+@MainActor
 struct ClaudeCodeProjectQueryTests {
     /// 30 Nov 2026, 09:00 in Berlin.
     private let now = Date(timeIntervalSince1970: 1_796_025_600)
+    private let folder = TemporaryFolder("ClaudeRingProjectQuery")
 
     /// An answer in `project`, whose folder is `/Users/me/<project>` unless
     /// `folder` says otherwise; nil for an answer without a project folder.
@@ -378,8 +380,21 @@ struct ClaudeCodeProjectQueryTests {
                                 cost: cost, sessionID: "\(project ?? "none")-\(hoursAgo)", projectKey: key, cwd: cwd)
     }
 
+    /// The projects of a store holding `records`, as after a scan.
     private func projects(_ records: [TokenUsageRecord]) -> [ClaudeCodeProjectEntity] {
-        ClaudeCodeProjectQuery.projects(in: records, now: now, calendar: Berlin.calendar)
+        let store = TokenUsageStore(directory: folder.url.appending(path: "projects"))
+        store.showPreview(records: records)
+        return ClaudeCodeProjectQuery.projects(in: store, now: now, calendar: Berlin.calendar)
+    }
+
+    /// Writes an answer of `project` to its transcripts in `projects`, as
+    /// Claude Code logs it.
+    private func writeAnswer(_ id: String, project: String, at date: Date, in projects: URL) throws {
+        let timestamp = Date.ISO8601FormatStyle(includingFractionalSeconds: true).format(date)
+        let line = #"{"type":"assistant","sessionId":"\#(id)","cwd":"/Users/me/\#(project)","message":{"model":"claude-opus-5-5","id":"\#(id)","role":"assistant","usage":{"input_tokens":10,"output_tokens":20}},"requestId":"req_1","timestamp":"\#(timestamp)"}"#
+        let url = projects.appending(path: "-Users-me-\(project)/\(id).jsonl")
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data((line + "\n").utf8).write(to: url)
     }
 
     @Test func `Suggests the 30 days' projects, the most expensive first`() {
@@ -437,6 +452,49 @@ struct ClaudeCodeProjectQueryTests {
         #expect(found.map(\.id) == ["-Users-me-old", "-Users-me-web"])
         #expect(found.map(\.name) == ["-Users-me-old", "web"])
         #expect(found.map(\.title) == ["-Users-me-old", "web"])
+    }
+
+    /// Summed up in one pass over the store's answers, the projects come in
+    /// the order and with the names that statistics of the same days give.
+    @Test func `Offers the projects of statistics over the same days`() {
+        let records: [TokenUsageRecord] = [
+            record(1, cost: 3, project: "work-api", folder: "/Volumes/Work/api"),
+            record(2, cost: 2, project: "home-api", folder: "/Volumes/Home/api"),
+            record(3, cost: 2, project: "web", folder: "/Users/me/web/src"),
+            record(4, cost: 2, project: "web"),
+            record(5, cost: 4, project: "app"),
+            record(6, cost: 9, project: nil),
+            record(30 * 24 + 2, cost: 1, project: "month"),
+            record(31 * 24 + 10, cost: 40, project: "old"),
+        ]
+        let statistics = TokenStatistics(records: records, now: now, calendar: Berlin.calendar, dayCount: TokenStatistics.dayCount + 1)
+        let expected: [ProjectFilter.Option] = ProjectFilter.options(in: statistics)
+
+        let suggested = projects(records)
+
+        #expect(suggested.map(\.id) == expected.map(\.id))
+        #expect(suggested.map(\.name) == expected.map(\.name))
+        #expect(suggested.map(\.title) == expected.map(\.title))
+        // Equal costs go by name; the shorter folder names a project.
+        #expect(suggested.map(\.title) == ["app", "web", "api (/Volumes/Work)", "api (/Volumes/Home)", "month"])
+    }
+
+    /// Running a shortcut resolves its project right before the action reads
+    /// what is new itself: a scan of the last minute names the projects.
+    @Test func `Names the projects from a recent scan without reading again`() async throws {
+        let projectsFolder = folder.url.appending(path: "projects")
+        let written = Date.now
+        try writeAnswer("s1", project: "web", at: written.addingTimeInterval(-60), in: projectsFolder)
+        let store = TokenUsageStore(directory: projectsFolder)
+        await store.scan()
+        let scanned = try #require(store.lastScan)
+        try writeAnswer("s2", project: "app", at: written.addingTimeInterval(-30), in: projectsFolder)
+
+        let recent = await ClaudeCodeProjectQuery.projects(readingIfStale: store, now: scanned.addingTimeInterval(30))
+        #expect(recent.map(\.name) == ["web"])
+
+        let stale = await ClaudeCodeProjectQuery.projects(readingIfStale: store, now: scanned.addingTimeInterval(90))
+        #expect(stale.map(\.name).sorted() == ["app", "web"])
     }
 }
 

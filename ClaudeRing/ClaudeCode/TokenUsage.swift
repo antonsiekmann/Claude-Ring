@@ -40,6 +40,9 @@ struct TokenUsageRecord: Equatable, Sendable {
     var cost: Double
     /// The model's prices aren't known and were estimated from its family.
     var isEstimate = false
+    /// Answered for a subagent, which has a context of its own. Next to the
+    /// other flag, as each alone would take up 8 bytes with its padding.
+    var isSidechain = false
     /// The Claude Code session the answer belongs to.
     var sessionID: String?
     /// The folder of the session's transcripts under `~/.claude/projects`,
@@ -51,12 +54,34 @@ struct TokenUsageRecord: Equatable, Sendable {
     /// The git branch Claude Code saw when it answered; nil where it saw
     /// none. The scanner keeps one copy per name for all answers on it.
     var gitBranch: String?
-    /// Answered for a subagent, which has a context of its own.
-    var isSidechain = false
     /// For an answer of several sampling rounds: the tokens of the rounds
     /// whose own prompt is longer than `APIPricing.longPromptThreshold`.
     /// Nil for a single round, where the whole answer's prompt decides.
-    var longRoundCounts: TokenCounts?
+    var longRoundCounts: TokenCounts? {
+        get { longRounds?.counts }
+        set { longRounds = newValue.map(LongRounds.init) }
+    }
+    /// Kept apart, as almost every answer has a single round: inline, the
+    /// optional counts made each of the many records 48 bytes larger.
+    private var longRounds: LongRounds?
+
+    init(
+        date: Date, model: String, counts: TokenCounts, cost: Double, isEstimate: Bool = false, sessionID: String? = nil,
+        projectKey: String? = nil, cwd: String? = nil, gitBranch: String? = nil, isSidechain: Bool = false,
+        longRoundCounts: TokenCounts? = nil
+    ) {
+        self.date = date
+        self.model = model
+        self.counts = counts
+        self.cost = cost
+        self.isEstimate = isEstimate
+        self.sessionID = sessionID
+        self.projectKey = projectKey
+        self.cwd = cwd
+        self.gitBranch = gitBranch
+        self.isSidechain = isSidechain
+        longRounds = longRoundCounts.map(LongRounds.init)
+    }
 
     /// The tokens priced at long-prompt rates where a model has them.
     var longPromptCounts: TokenCounts {
@@ -65,6 +90,20 @@ struct TokenUsageRecord: Equatable, Sendable {
 
     /// Tokens the request sent: what filled the context window at that point.
     var promptTokens: Int { counts.input + counts.cacheRead + counts.cacheWrite }
+
+    /// Never changed once made, so copies of a record share it. Equal by its
+    /// tokens, so records compare as they did with the counts inline.
+    private final class LongRounds: Equatable, Sendable {
+        let counts: TokenCounts
+
+        init(_ counts: TokenCounts) {
+            self.counts = counts
+        }
+
+        static func == (lhs: LongRounds, rhs: LongRounds) -> Bool {
+            lhs.counts == rhs.counts
+        }
+    }
 }
 
 /// The tokens and costs of a time window.
