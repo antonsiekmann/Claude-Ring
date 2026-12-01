@@ -78,6 +78,14 @@ jobs:
             # (many matches) would end the step here, without the annotation;
             # without a matching line, the end of the log stands in.
             failures=$(grep -E "error:|failed on|recorded an issue|encountered an error" "$RUNNER_TEMP/test.log" | grep -v "^ld: warning" | head -30) || true
+            # Swift Testing writes why a test failed only into the result
+            # bundle; its failure messages lead the annotation.
+            xcresult=$(command ls -td "$HOME"/Library/Developer/Xcode/DerivedData/*/Logs/Test/*.xcresult 2>/dev/null | head -1) || true
+            if [ -n "$xcresult" ]; then
+              details=$(xcrun xcresulttool get test-results tests --path "$xcresult" 2>/dev/null \
+                | python3 scripts/test-failures.py | head -20) || true
+              [ -z "$details" ] || failures="${details}"$'\n'"${failures}"
+            fi
             [ -n "$failures" ] || failures=$(tail -n 25 "$RUNNER_TEMP/test.log")
             failures=${failures:0:4000}
             failures=${failures//'%'/'%25'}; failures=${failures//$'\r'/'%0D'}; failures=${failures//$'\n'/'%0A'}

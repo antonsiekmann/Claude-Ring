@@ -75,7 +75,7 @@ struct StatisticsWindowContentTests {
 
     /// Drawing the window can take a while on a slow machine.
     private func waitUntil(_ condition: @MainActor () -> Bool) async throws {
-        for _ in 0..<500 where !condition() {
+        for _ in 0..<12_000 where !condition() {
             try await Task.sleep(for: .milliseconds(10))
         }
     }

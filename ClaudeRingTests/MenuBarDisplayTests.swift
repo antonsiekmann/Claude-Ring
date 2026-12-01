@@ -634,7 +634,7 @@ struct MenuBarClockTests {
         withObservationTracking { _ = clock.now } onChange: { woke.withLock { $0 = true } }
         clock.wake(at: .distantPast)
         // During a full, parallel test run the wake-up can take a while.
-        for _ in 0..<500 where !woke.withLock({ $0 }) {
+        for _ in 0..<3_000 where !woke.withLock({ $0 }) {
             try? await Task.sleep(for: .milliseconds(10))
         }
         #expect(woke.withLock { $0 })

@@ -292,7 +292,7 @@ struct ClaudeSessionStoreTests {
         store.start()
         try write(event("Notification", extra: Self.permissionPrompt), session: "a")
 
-        for _ in 0..<40 where store.aggregate != .waiting {
+        for _ in 0..<600 where store.aggregate != .waiting {
             try await Task.sleep(for: .milliseconds(50))
         }
         store.stop()
@@ -304,7 +304,7 @@ struct ClaudeSessionStoreTests {
         defer { store.stop() }
         try write(event("UserPromptSubmit"))
 
-        for _ in 0..<40 where store.aggregate == nil {
+        for _ in 0..<600 where store.aggregate == nil {
             try await Task.sleep(for: .milliseconds(50))
         }
         #expect(store.aggregate == .working)

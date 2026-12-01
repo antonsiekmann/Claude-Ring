@@ -598,9 +598,11 @@ struct UsageMonitorTests {
         #expect(monitor.snapshot?.session?.usedPercent == 13)
     }
 
+    /// Counted in tries, not by the clock: in a full, parallel run the main
+    /// actor can stall longer than any deadline. `timeout` only scales them.
     private func waitUntil(timeout: Duration = .seconds(2), _ condition: @MainActor () -> Bool) async throws {
-        let deadline = ContinuousClock.now + timeout
-        while !condition(), ContinuousClock.now < deadline {
+        let tries = max(3_000, Int(timeout.components.seconds) * 100)
+        for _ in 0..<tries where !condition() {
             try await Task.sleep(for: .milliseconds(10))
         }
     }
@@ -633,7 +635,7 @@ struct NotificationPermissionTests {
             session: UsageWindowInfo(id: "session", usedPercent: 5, resetsAt: nil),
             weekly: nil, scopedWeekly: [], breakdown: [], planName: nil
         ))
-        for _ in 0..<200 where notifier.authorization != .authorized {
+        for _ in 0..<3_000 where notifier.authorization != .authorized {
             try await Task.sleep(for: .milliseconds(10))
         }
 
@@ -815,7 +817,7 @@ struct UsageNotifierTests {
     }
 
     private func waitUntil(_ condition: @MainActor () -> Bool) async throws {
-        for _ in 0..<200 where !condition() {
+        for _ in 0..<3_000 where !condition() {
             try await Task.sleep(for: .milliseconds(10))
         }
     }

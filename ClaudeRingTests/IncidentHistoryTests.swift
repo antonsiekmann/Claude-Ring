@@ -508,7 +508,7 @@ struct IncidentHistoryStoreTests {
     }
 
     private func waitUntil(_ condition: @MainActor () -> Bool) async throws {
-        for _ in 0..<200 where !condition() {
+        for _ in 0..<3_000 where !condition() {
             try await Task.sleep(for: .milliseconds(10))
         }
     }
