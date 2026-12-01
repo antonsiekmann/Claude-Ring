@@ -90,6 +90,19 @@ struct WorkingTime: Equatable, Sendable {
         self.init(records: records, days: statistics.days, end: statistics.end, pauseLimit: pauseLimit)
     }
 
+    /// Seconds of work within `interval`, measured like a day of the
+    /// statistics, such as today's for the popover. Only answers within a
+    /// pause of the interval can reach into it, so the others aren't sorted
+    /// into timelines at all; the interval is then the period's only day.
+    static func seconds(
+        in interval: DateInterval, records: some Sequence<TokenUsageRecord>, pauseLimit: TimeInterval = Self.pauseLimit
+    ) -> TimeInterval {
+        let earliest = interval.start.addingTimeInterval(-pauseLimit)
+        let latest = interval.end.addingTimeInterval(pauseLimit)
+        let nearby = records.lazy.filter { $0.date >= earliest && $0.date <= latest }
+        return WorkingTime(records: nearby, days: [interval.start], end: interval.end, pauseLimit: pauseLimit).total
+    }
+
     // MARK: - Texts
 
     /// "3 Std., 12 Min." like other durations in the app, whole hours from

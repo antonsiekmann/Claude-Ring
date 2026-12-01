@@ -74,10 +74,10 @@ struct TodayProjectsTests {
         records.append(record(today(hour: 9), cost: 12, project: "-Users-me-shop", cwd: "/Users/me/shop"))
         records.append(record(today(hour: 10), cost: 3, project: "-Users-me-notes", cwd: "/Users/me/notes"))
         let totals = TokenUsageTotals(records: records)
-        let projects = store(records).topProjects(since: midnight, limit: TokenUsageCard.projectLimit)
+        let projects = store(records).topProjects(since: midnight, limit: TokenUsageWindow.projectLimit)
 
-        let todayRow = TokenUsageCard.details(TokenUsageWindow(id: .today, totals: totals), todayProjects: projects)
-        let monthRow = TokenUsageCard.details(TokenUsageWindow(id: .month, totals: totals), todayProjects: projects)
+        let todayRow = TokenUsageCard.details(TokenUsageWindow(id: .today, totals: totals, topProjects: projects))
+        let monthRow = TokenUsageCard.details(TokenUsageWindow(id: .month, totals: totals, topProjects: projects))
 
         let shop = 12.0.formatted(.currency(code: "USD"))
         let notes = 3.0.formatted(.currency(code: "USD"))

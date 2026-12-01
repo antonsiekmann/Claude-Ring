@@ -716,14 +716,14 @@ struct ViewSnapshotTests {
         ledger.update(from: ledgerRecords, coveredSince: today.addingTimeInterval(-151 * 86_400))
         try Self.write(StatisticsContent(tokenUsage: tokens, settings: settings, monitor: monitor, ledger: ledger).padding(20)
             .frame(width: 720), name: "statistics")
-        // The weeks alone at the window's minimum width; the oldest of them
-        // is known from its third day on.
+        // The weeks alone at the window's minimum width, with their changes;
+        // the oldest of them is known from its third day on.
         let thisWeek: Date = Calendar.current.dateInterval(of: .weekOfYear, for: .now)?.start ?? today
         let partWeek: Date = Calendar.current.date(byAdding: .day, value: -7 * 7 + 1, to: thisWeek) ?? today
         let recent = CostLedger(fileURL: nil)
         recent.update(from: ledgerRecords, coveredSince: partWeek)
-        try Self.write(WeeksSection(weeks: recent.weeks()).padding(20).frame(width: StatisticsView.minimumSize.width),
-                       name: "statistics-weeks-narrow")
+        try Self.write(WeeksSection(weeks: recent.weeks(), comparisons: recent.weekComparisons()).padding(20)
+            .frame(width: StatisticsView.minimumSize.width), name: "statistics-weeks-narrow")
 
         settings.monthlyPlanPrice = 200
         let twoDaysAgo = Calendar.current.date(byAdding: .day, value: -2, to: Calendar.current.startOfDay(for: .now))
@@ -818,6 +818,43 @@ struct ViewSnapshotTests {
         try Self.write(YearOverviewSection(days: days, coveredSince: coveredSince, now: now, initialSelection: notCollected)
             .environment(\.calendar, sundays)
             .padding(20).frame(width: 880), name: "statistics-year-sundays")
+    }
+
+    /// The weeks card on the afternoon of Wednesday 25 November, each week
+    /// with its change against the week before: the running one against the
+    /// first three days of it, a quiet week at -100 %, none for the week after
+    /// it, for the oldest week, known from its fourth day on, and for the week
+    /// after that one. At the window's minimum width and wider. Built step by
+    /// step for the CI's compiler.
+    @Test(.enabled(if: directory != nil))
+    func `Render the week comparisons in the statistics`() throws {
+        let calendar: Calendar = .current
+        let now: Date = try #require(calendar.date(from: DateComponents(year: 2026, month: 11, day: 25, hour: 15)))
+        let today: Date = calendar.startOfDay(for: now)
+        let thisWeek: Date = try #require(calendar.dateInterval(of: .weekOfYear, for: now)?.start)
+        // The weeks by how many lie between them and this one, busier or quieter.
+        let pace: [Double] = [1.3, 1.0, 1.4, 1.1, 0, 0.9, 1.2, 1.0]
+        var records: [TokenUsageRecord] = []
+        for offset in (0..<60).reversed() {
+            let day: Date = try #require(calendar.date(byAdding: .day, value: -offset, to: today))
+            let week: Date = try #require(calendar.dateInterval(of: .weekOfYear, for: day)?.start)
+            let weeksAgo: Int = (calendar.dateComponents([.day], from: week, to: thisWeek).day ?? 0) / 7
+            let factor: Double = weeksAgo < pace.count ? pace[weeksAgo] : 1
+            guard factor > 0 else { continue }
+            let cost: Double = factor * Double(12 + (offset * 7) % 23)
+            let tokens: Int = Int(cost * 150_000)
+            let date: Date = day.addingTimeInterval(offset == 0 ? 36_000 : 43_200)
+            records.append(TokenUsageRecord(date: date, model: "claude-opus-5-5", counts: TokenCounts(output: tokens), cost: cost))
+        }
+        let firstDay: Date = try #require(calendar.date(byAdding: .day, value: -7 * 7 + 2, to: thisWeek))
+        let ledger = CostLedger(fileURL: nil)
+        ledger.update(from: records, coveredSince: firstDay, now: now, calendar: calendar)
+        let weeks: [CostLedger.Week] = ledger.weeks(now: now, calendar: calendar)
+        let comparisons: [Date: WeekComparison] = ledger.weekComparisons(now: now, calendar: calendar)
+        try Self.write(WeeksSection(weeks: weeks, comparisons: comparisons, now: now).padding(20)
+            .frame(width: StatisticsView.minimumSize.width), name: "statistics-weeks-comparison-narrow")
+        try Self.write(WeeksSection(weeks: weeks, comparisons: comparisons, now: now).padding(20).frame(width: 720),
+                       name: "statistics-weeks-comparison")
     }
 
     /// 30 days of a busy month: lighter Sundays, a main model with a few

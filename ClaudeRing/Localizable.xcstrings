@@ -5810,6 +5810,76 @@
           }
         }
       }
+    },
+    "Teuerste Projekte der Woche:" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Top projects this week:"
+          }
+        }
+      }
+    },
+    "Teuerste Projekte der letzten 7 Tage:" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Top projects in the last 7 days:"
+          }
+        }
+      }
+    },
+    "Arbeitszeit heute: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Working time today: %@"
+          }
+        }
+      }
+    },
+    "Vorwoche bis zu diesem Zeitpunkt: %@ (%@)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Previous week up to this point: %@ (%@)"
+          }
+        }
+      }
+    },
+    "Die 7 Tage davor: %@ (%@)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The 7 days before: %@ (%@)"
+          }
+        }
+      }
+    },
+    "Vorwoche: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Previous week: %@"
+          }
+        }
+      }
+    },
+    "Vorwoche bis %@: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Previous week through %@: %@"
+          }
+        }
+      }
     }
   },
   "version" : "1.3"

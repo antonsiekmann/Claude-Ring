@@ -86,9 +86,7 @@ struct UsagePopoverView: View {
                     lastHourCost: tokenUsage.lastScan == nil ? nil : tokenUsage.totals(since: .now.addingTimeInterval(-3_600)).cost,
                     dailyBudget: settings.dailyBudget,
                     weeklyBudget: settings.weeklyBudget,
-                    monthlyPrice: settings.monthlyPlanPrice ?? SubscriptionValue.suggestedMonthlyPrice(forPlan: monitor.planName),
-                    todayProjects: tokenUsage.topProjects(since: Calendar.current.startOfDay(for: .now),
-                                                          limit: TokenUsageCard.projectLimit)
+                    monthlyPrice: settings.monthlyPlanPrice ?? SubscriptionValue.suggestedMonthlyPrice(forPlan: monitor.planName)
                 )
             }
 
@@ -429,12 +427,7 @@ struct TokenUsageCard: View {
     var weeklyBudget: Double?
     /// The subscription's price, for the month's tooltip.
     var monthlyPrice: Double?
-    /// Today's most expensive projects, for today's tooltip.
-    var todayProjects: [UsageShare] = []
     @Environment(\.locale) private var locale
-
-    /// A few names keep the tooltip short; the statistics list them all.
-    static let projectLimit = 3
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -453,7 +446,7 @@ struct TokenUsageCard: View {
                             Text(window.totals.cost, format: .currency(code: "USD"))
                                 .gridColumnAlignment(.trailing)
                         }
-                        .help(Self.details(window, monthlyPrice: monthlyPrice, todayProjects: todayProjects))
+                        .help(Self.details(window, monthlyPrice: monthlyPrice))
                         .accessibilityElement(children: .combine)
                     }
                 }
@@ -492,12 +485,12 @@ struct TokenUsageCard: View {
 
     /// The tooltip: tokens by kind and the cost per model; for the month
     /// also how it compares with the subscription and, from its third day,
-    /// what it comes to at the pace so far; for today the most expensive
-    /// projects. `now` and `calendar` should match those the month's window
-    /// was worked out with.
+    /// what it comes to at the pace so far; for the week how it compares
+    /// with a week earlier; for today the working time; for today and the
+    /// week the most expensive projects. `now` and `calendar` should match
+    /// those the month's window was worked out with.
     static func details(
-        _ window: TokenUsageWindow, monthlyPrice: Double? = nil, todayProjects: [UsageShare] = [], now: Date = .now,
-        calendar: Calendar = .current
+        _ window: TokenUsageWindow, monthlyPrice: Double? = nil, now: Date = .now, calendar: Calendar = .current
     ) -> String {
         let totals = window.totals
         let counts = totals.counts
@@ -519,11 +512,48 @@ struct TokenUsageCard: View {
         if window.id == .month, let projected = MonthProjection.cost(soFar: totals.cost, now: now, calendar: calendar) {
             lines.append(projectionLine(projected, monthlyPrice: monthlyPrice))
         }
-        if window.id == .today, !todayProjects.isEmpty {
-            lines.append(String(localized: "Teuerste Projekte heute:"))
-            lines += todayProjects.map { "\($0.name): \($0.cost.formatted(.currency(code: "USD")))" }
+        if let comparison = comparisonLine(window) {
+            lines.append(comparison)
+        }
+        // Below a minute it would read "0 Min.".
+        if window.id == .today, let workingTime = window.workingTime, workingTime >= 60 {
+            lines.append(String(localized: "Arbeitszeit heute: \(WorkingTime.text(workingTime))"))
+        }
+        if let heading = projectsHeading(window.id), !window.topProjects.isEmpty {
+            lines.append(heading)
+            lines += window.topProjects.map { "\($0.name): \($0.cost.formatted(.currency(code: "USD")))" }
         }
         return lines.joined(separator: "\n")
+    }
+
+    /// For the week: "Vorwoche bis zu diesem Zeitpunkt: 335,20 $ (+23 %)",
+    /// the limit's week against the week before up to the same point; the
+    /// last 7 days against the 7 days before them. Nil for the other rows
+    /// and when the span a week earlier cost nothing.
+    private static func comparisonLine(_ window: TokenUsageWindow) -> String? {
+        guard let previousCost = window.previousWeekCost,
+              let comparison = WeekComparison(cost: window.totals.cost, previousCost: previousCost)
+        else { return nil }
+        let amount = previousCost.formatted(.currency(code: "USD"))
+        switch window.id {
+        case .week:
+            return String(localized: "Vorwoche bis zu diesem Zeitpunkt: \(amount) (\(comparison.text))")
+        case .sevenDays:
+            return String(localized: "Die 7 Tage davor: \(amount) (\(comparison.text))")
+        case .session, .today, .month, .thirtyDays:
+            return nil
+        }
+    }
+
+    /// The heading above a row's most expensive projects; nil for the rows
+    /// that don't list them.
+    private static func projectsHeading(_ id: TokenUsageWindow.ID) -> String? {
+        switch id {
+        case .today: String(localized: "Teuerste Projekte heute:")
+        case .week: String(localized: "Teuerste Projekte der Woche:")
+        case .sevenDays: String(localized: "Teuerste Projekte der letzten 7 Tage:")
+        case .session, .month, .thirtyDays: nil
+        }
     }
 
     /// "Hochgerechnet auf den Monat: etwa 1.900 $", next to the subscription
